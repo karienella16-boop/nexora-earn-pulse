@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowRight, BadgeCheck, Ban, Bell, CircleCheck, CircleDollarSign, CircleX, FileClock, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, UserCheck, UserMinus, UserX, Users, WalletCards, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleCheck, CircleDollarSign, CircleX, FileClock, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, UserCheck, UserMinus, UserX, Users, WalletCards, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -126,6 +126,9 @@ export function AdminPage({ section }: { section: string }) {
       </header>
       <main>
         <div className="shell space-y-6 py-7">
+          {section !== "dashboard" && (
+            <button type="button" onClick={() => { if (typeof window !== "undefined" && window.history.length > 1) window.history.back(); else void navigate({ to: "/admin/dashboard" }); }} className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"><ArrowLeft className="size-4" />Back</button>
+          )}
           <div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-2xl font-bold capitalize sm:text-3xl">{label}</h1></div>
           {section === "dashboard" && <AdminDashboard />}
           {section === "users" && <AdminUsers />}
