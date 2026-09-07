@@ -410,7 +410,17 @@ export const adminSaveCode = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
-    const payload = { code: data.code.toUpperCase(), label: data.label, price: data.price, active: data.active, status: data.status, assigned_user_id: data.assignedUserId ?? null };
+    const payload = {
+      code: data.code.toUpperCase(),
+      label: data.label,
+      price: data.price,
+      active: data.active,
+      status: data.status,
+      assigned_user_id: data.assignedUserId ?? null,
+      description: data.description ?? "",
+      expires_at: data.expiresAt ? new Date(data.expiresAt).toISOString() : null,
+      maximum_uses: data.maximumUses ?? null,
+    };
     if (data.id) {
       const { error } = await supabaseAdmin.from("withdrawal_codes").update(payload).eq("id", data.id);
       if (error) throw new Error("Unable to update this code");
