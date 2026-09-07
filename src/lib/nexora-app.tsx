@@ -153,10 +153,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
               )}
               <Button disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
             </form>
-            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-            <Button variant="outline" className="h-12 w-full" onClick={async () => { const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); if (result.error) toast.error(result.error.message); }}>
-              <span className="grid size-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background">G</span>Continue with Google
-            </Button>
             <p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p>
           </div>
         </main>
