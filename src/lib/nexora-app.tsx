@@ -102,7 +102,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
         });
     setBusy(false);
     if (result.error) { toast.error(result.error.message); return; }
-    if (!isLogin) toast.success("Account created. Welcome to Nexora Earnings.");
+    if (!isLogin) { toast.success("Account created. Welcome to Nexora Earnings."); await navigate({ to: "/welcome" }); return; }
     await navigate({ to: "/dashboard" });
   };
   return (
