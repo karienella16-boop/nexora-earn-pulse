@@ -862,7 +862,27 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   const [reference, setReference] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [livePayments, setLivePayments] = useState<Payment[]>(payments);
+  const [myCodes, setMyCodes] = useState<{ code: string; status: string; active: boolean }[]>([]);
+
+  const refresh = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const [paymentResult, codeResult] = await Promise.all([
+      supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30),
+      supabase.from("withdrawal_codes").select("code, status, active").eq("assigned_user_id", user.id).order("created_at", { ascending: false }),
+    ]);
+    setLivePayments((paymentResult.data ?? []) as Payment[]);
+    setMyCodes((codeResult.data ?? []) as { code: string; status: string; active: boolean }[]);
+  };
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 20000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
   const submit = async () => {
     if (!method) { toast.error("No payment account is available right now"); return; }
@@ -871,14 +891,19 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     try {
       const path = await uploadReceipt(receipt);
       await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: reference.trim(), receiptPath: path } });
-      setSent(true);
-      toast.success("Receipt uploaded. Your payment is pending review.");
+      setReference("");
+      setReceipt(null);
+      await refresh();
+      toast.success("Receipt uploaded. Your payment is under review.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
     }
     setBusy(false);
   };
-  const codePayments = payments.filter((item) => item.kind === "deposit");
+  const codePayments = livePayments.filter((item) => item.kind === "deposit");
+  const latest = codePayments[0] ?? null;
+  const activeCode = myCodes.find((item) => item.active && item.status !== "used") ?? myCodes[0] ?? null;
+
 
   return (
     <div className="space-y-6">
