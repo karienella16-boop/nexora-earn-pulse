@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowRight, Bell, CircleDollarSign, FileClock, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, Users, WalletCards, Zap } from "lucide-react";
+import { ArrowRight, BadgeCheck, Ban, Bell, CircleCheck, CircleDollarSign, CircleX, FileClock, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, UserCheck, UserMinus, UserX, Users, WalletCards, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,14 +27,14 @@ import {
 } from "@/lib/nexora.functions";
 
 const adminNav = [
-  ["Dashboard", "/admin/dashboard", LayoutDashboard],
+  ["Overview", "/admin/dashboard", LayoutDashboard],
   ["Users", "/admin/users", Users],
   ["Payments", "/admin/payments", CircleDollarSign],
   ["Withdrawals", "/admin/withdrawals", WalletCards],
-  ["Withdrawal codes", "/admin/withdrawal-codes", KeyRound],
+  ["Nexora code", "/admin/nexora-code", KeyRound],
   ["Support", "/admin/support", Ticket],
+  ["Audit", "/admin/audit-logs", FileClock],
   ["Settings", "/admin/settings", Settings],
-  ["Audit logs", "/admin/audit-logs", FileClock],
 ] as const;
 
 const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -99,26 +99,39 @@ export function AdminPage({ section }: { section: string }) {
   const label = adminNav.find(([, path]) => path === location.pathname)?.[0] ?? section.replaceAll("-", " ");
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block">
-        <Link to="/admin/dashboard" className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap className="size-5 fill-current" /></span><span className="font-heading font-bold">nexora <span className="text-primary">admin</span></span></Link>
-        <p className="nav-label mt-12">Control center</p>
-        <div className="mt-3 space-y-1">{adminNav.map(([item, path, Icon]) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[17px]" />{item}</Link>)}</div>
-        <Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={async () => { await supabase.auth.signOut(); await navigate({ to: "/admin/login", replace: true }); }}><LogOut />Sign out</Button>
-      </aside>
-      <main className="lg:pl-64">
-        <header className="border-b border-border/70">
-          <div className="flex h-16 items-center justify-between px-5 sm:px-8">
-            <div><p className="text-xs uppercase tracking-[0.16em] text-primary">ADMIN</p><p className="mt-1 font-medium capitalize">{label}</p></div>
-            <div className="flex items-center gap-3"><Bell className="size-4 text-muted-foreground" /><span className="avatar">N</span></div>
+      <header className="border-b border-border/70 bg-[linear-gradient(135deg,oklch(0.13_0.05_258),oklch(0.095_0.025_253))]">
+        <div className="shell py-6">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-5 fill-current" /></span>
+              <div className="min-w-0">
+                <p className="truncate font-heading text-xl font-bold sm:text-2xl">Nexora Earnings</p>
+                <p className="truncate text-sm text-muted-foreground">Welcome back, Admin</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Bell className="size-4 text-muted-foreground" />
+              <Button variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); await navigate({ to: "/admin/login", replace: true }); }}><LogOut />Sign out</Button>
+            </div>
           </div>
-        </header>
-        <div className="shell space-y-7 py-8">
-          <div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-3xl font-bold capitalize">{label}</h1></div>
+          <p className="mt-3 text-sm text-muted-foreground">Manage users, payments and platform settings.</p>
+          <nav className="scroll-row mt-5">
+            {adminNav.map(([item, path, Icon]) => (
+              <Link key={path} to={path} className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${location.pathname === path ? "border-primary/60 bg-primary/15 text-foreground shadow-glow" : "border-border/70 bg-card text-muted-foreground"}`}>
+                <Icon className="size-[16px]" />{item}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main>
+        <div className="shell space-y-6 py-7">
+          <div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-2xl font-bold capitalize sm:text-3xl">{label}</h1></div>
           {section === "dashboard" && <AdminDashboard />}
           {section === "users" && <AdminUsers />}
           {section === "payments" && <AdminPayments />}
           {section === "withdrawals" && <AdminWithdrawals />}
-          {section === "withdrawal-codes" && <AdminCodes />}
+          {(section === "withdrawal-codes" || section === "nexora-code") && <AdminCodes />}
           {section === "support" && <AdminSupport />}
           {section === "settings" && <AdminSettings />}
           {section === "audit-logs" && <AdminAudit />}
@@ -138,11 +151,30 @@ function Empty({ text }: { text: string }) { return <p className="p-10 text-cent
 function AdminDashboard() {
   const [stats, setStats] = useState<Record<string, number> | null>(null);
   useEffect(() => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }, []);
-  const cards: [string, keyof NonNullable<typeof stats>][] = [["Total users", "totalUsers"], ["Active users", "activeUsers"], ["Suspended users", "suspendedUsers"], ["Pending payments", "pendingPayments"], ["Approved payments", "approvedPayments"], ["Rejected payments", "rejectedPayments"], ["Pending withdrawals", "pendingWithdrawals"], ["Approved withdrawals", "approvedWithdrawals"], ["Rejected withdrawals", "rejectedWithdrawals"], ["Open support tickets", "openTickets"]];
+  const cards: [string, string, typeof Users, boolean?][] = [
+    ["Total users", "totalUsers", Users],
+    ["Active users", "activeUsers", UserCheck],
+    ["Suspended users", "suspendedUsers", UserMinus],
+    ["Banned users", "bannedUsers", UserX],
+    ["Pending payments", "pendingPayments", FileClock],
+    ["Approved payments", "approvedPayments", CircleCheck],
+    ["Rejected payments", "rejectedPayments", CircleX],
+    ["Pending withdrawals", "pendingWithdrawals", WalletCards],
+    ["Approved withdrawals", "approvedWithdrawals", BadgeCheck],
+    ["Rejected withdrawals", "rejectedWithdrawals", Ban],
+    ["Total wallet balance", "totalWalletBalance", CircleDollarSign, true],
+    ["Total admins", "totalAdmins", ShieldCheck],
+  ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map(([label, key]) => (
-        <div key={key} className="surface p-5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-heading text-3xl font-bold">{stats ? stats[key] ?? 0 : "—"}</p></div>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+      {cards.map(([label, key, Icon, isMoney]) => (
+        <div key={key} className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 shadow-glow">
+          <div className="flex items-center gap-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Icon className="size-4" /></span>
+            <p className="min-w-0 truncate text-xs text-muted-foreground">{label}</p>
+          </div>
+          <p className="mt-3 font-heading text-xl font-bold sm:text-2xl">{stats ? (isMoney ? money(stats[key] ?? 0) : stats[key] ?? 0) : "—"}</p>
+        </div>
       ))}
     </div>
   );
@@ -293,44 +325,64 @@ function AdminWithdrawals() {
   );
 }
 
+const emptyCode = { id: "", code: "", label: "Nexora code", price: "0", active: true, description: "", expiresAt: "", maximumUses: "" };
+
 function AdminCodes() {
   const [rows, setRows] = useState<any[]>([]);
-  const [form, setForm] = useState({ id: "", code: "", label: "Withdrawal code", price: "0", active: true });
+  const [form, setForm] = useState({ ...emptyCode });
   const load = useCallback(async () => { try { setRows(await adminListCodes() as any[]); } catch { toast.error("Unable to load codes"); } }, []);
   useEffect(() => { void load(); }, [load]);
+  const payload = (source: typeof form) => ({
+    code: source.code,
+    label: source.label,
+    price: Number(source.price),
+    active: source.active,
+    status: "available" as const,
+    description: source.description,
+    expiresAt: source.expiresAt || null,
+    maximumUses: source.maximumUses ? Number(source.maximumUses) : null,
+  });
   const save = async () => {
     try {
-      await adminSaveCode({ data: { ...(form.id ? { id: form.id } : {}), code: form.code, label: form.label, price: Number(form.price), active: form.active, status: "available" } });
+      await adminSaveCode({ data: { ...(form.id ? { id: form.id } : {}), ...payload(form) } });
       toast.success("Code saved");
-      setForm({ id: "", code: "", label: "Withdrawal code", price: "0", active: true });
+      setForm({ ...emptyCode });
       await load();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); }
   };
+  const editRow = (row: any) => ({ id: row.id, code: row.code, label: row.label, price: String(row.price), active: row.active, description: row.description ?? "", expiresAt: row.expires_at ? String(row.expires_at).slice(0, 10) : "", maximumUses: row.maximum_uses ? String(row.maximum_uses) : "" });
   return (
     <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
       <div className="surface space-y-4 p-6">
-        <h2 className="font-heading text-xl font-semibold">{form.id ? "Edit code" : "Create code"}</h2>
-        <div><label className="field-label">Code</label><Input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="NEX-2026" /></div>
-        <div><label className="field-label">Label</label><Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} /></div>
+        <h2 className="font-heading text-xl font-semibold">{form.id ? "Edit Nexora code" : "Add Nexora code"}</h2>
+        <div><label className="field-label">Code name</label><Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} placeholder="Nexora code" /></div>
+        <div><label className="field-label">Code</label><Input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="NEXORA50" /></div>
         <div><label className="field-label">Price shown to members</label><Input value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value.replace(/\D/g, "") })} /></div>
+        <div><label className="field-label">Description (what the member receives)</label><Textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="field-label">Expiry date</label><Input type="date" value={form.expiresAt} onChange={(event) => setForm({ ...form, expiresAt: event.target.value })} /></div>
+          <div><label className="field-label">Maximum uses</label><Input value={form.maximumUses} onChange={(event) => setForm({ ...form, maximumUses: event.target.value.replace(/\D/g, "") })} placeholder="Unlimited" /></div>
+        </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Active</label>
-        <p className="text-xs leading-5 text-muted-foreground">Code prices are always shown to members before purchase. A paid code is never a hidden requirement to release money.</p>
-        <Button onClick={save}>Save code</Button>
+        <p className="text-xs leading-5 text-muted-foreground">Code prices and what the member receives are always shown before purchase. A paid code is never a hidden requirement to release money.</p>
+        <div className="flex gap-2"><Button onClick={save}>Save code</Button>{form.id && <Button variant="outline" onClick={() => setForm({ ...emptyCode })}>New code</Button>}</div>
       </div>
       <Panel>
-        <table className="w-full min-w-[620px] text-sm">
-          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Assigned</Th><Th>{""}</Th></tr></thead>
+        <table className="w-full min-w-[820px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code name</Th><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Expiry</Th><Th>Max uses</Th><Th>{""}</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
             {rows.map((row) => (
               <tr key={row.id}>
+                <Td>{row.label}</Td>
                 <Td>{row.code}</Td>
                 <Td>{money(row.price)}</Td>
                 <Td><span className="chip capitalize">{row.active ? row.status : "inactive"}</span></Td>
-                <Td>{row.assigned_user_id ? "Assigned" : "—"}</Td>
+                <Td>{row.expires_at ? new Date(row.expires_at).toLocaleDateString() : "—"}</Td>
+                <Td>{row.maximum_uses ?? "—"}</Td>
                 <Td>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setForm({ id: row.id, code: row.code, label: row.label, price: String(row.price), active: row.active })}>Edit</Button>
-                    <Button size="sm" variant="outline" onClick={async () => { await adminSaveCode({ data: { id: row.id, code: row.code, label: row.label, price: Number(row.price), active: !row.active, status: row.status } }); await load(); }}>{row.active ? "Deactivate" : "Activate"}</Button>
+                    <Button size="sm" variant="outline" onClick={() => setForm(editRow(row))}>Edit</Button>
+                    <Button size="sm" variant="outline" onClick={async () => { await adminSaveCode({ data: { ...payload(editRow(row)), id: row.id, active: !row.active, status: row.status } }); await load(); }}>{row.active ? "Deactivate" : "Activate"}</Button>
                     <Button size="sm" variant="outline" onClick={async () => { await adminDeleteCode({ data: { id: row.id } }); await load(); }}>Delete</Button>
                   </div>
                 </Td>
@@ -338,7 +390,7 @@ function AdminCodes() {
             ))}
           </tbody>
         </table>
-        {!rows.length && <Empty text="No withdrawal codes created yet." />}
+        {!rows.length && <Empty text="No Nexora codes created yet." />}
       </Panel>
     </div>
   );

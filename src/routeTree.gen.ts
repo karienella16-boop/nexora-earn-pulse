@@ -29,6 +29,7 @@ import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminNexoraCodeRouteImport } from './routes/admin.nexora-code'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
@@ -136,6 +137,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/admin/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminNexoraCodeRoute = AdminNexoraCodeRouteImport.update({
+  id: '/admin/nexora-code',
+  path: '/admin/nexora-code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/admin/payments',
   path: '/admin/payments',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/nexora-code': typeof AdminNexoraCodeRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/nexora-code': typeof AdminNexoraCodeRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/nexora-code': typeof AdminNexoraCodeRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/nexora-code'
     | '/admin/payments'
     | '/admin/settings'
     | '/admin/support'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/nexora-code'
     | '/admin/payments'
     | '/admin/settings'
     | '/admin/support'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/admin/audit-logs'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/nexora-code'
     | '/admin/payments'
     | '/admin/settings'
     | '/admin/support'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminNexoraCodeRoute: typeof AdminNexoraCodeRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSupportRoute: typeof AdminSupportRoute
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/nexora-code': {
+      id: '/admin/nexora-code'
+      path: '/admin/nexora-code'
+      fullPath: '/admin/nexora-code'
+      preLoaderRoute: typeof AdminNexoraCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/payments': {
       id: '/admin/payments'
       path: '/admin/payments'
@@ -576,6 +596,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminNexoraCodeRoute: AdminNexoraCodeRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSupportRoute: AdminSupportRoute,

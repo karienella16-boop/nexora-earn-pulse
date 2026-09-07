@@ -179,10 +179,11 @@ export const adminOverview = createServerFn({ method: "GET" })
       const { count: total } = await query;
       return total ?? 0;
     };
-    const [totalUsers, activeUsers, suspendedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets] = await Promise.all([
+    const [totalUsers, activeUsers, suspendedUsers, bannedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets, totalAdmins] = await Promise.all([
       count("profiles"),
       count("profiles", (q) => q.eq("account_status", "active")),
-      count("profiles", (q) => q.in("account_status", ["suspended", "banned"])),
+      count("profiles", (q) => q.eq("account_status", "suspended")),
+      count("profiles", (q) => q.eq("account_status", "banned")),
       count("payments", (q) => q.eq("status", "pending")),
       count("payments", (q) => q.eq("status", "approved")),
       count("payments", (q) => q.eq("status", "rejected")),
@@ -190,8 +191,11 @@ export const adminOverview = createServerFn({ method: "GET" })
       count("withdrawals", (q) => q.eq("status", "approved")),
       count("withdrawals", (q) => q.eq("status", "rejected")),
       count("support_tickets", (q) => q.eq("status", "open")),
+      count("user_roles", (q) => q.eq("role", "admin")),
     ]);
-    return { totalUsers, activeUsers, suspendedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets };
+    const { data: walletRows } = await supabaseAdmin.from("wallets").select("available_balance");
+    const totalWalletBalance = (walletRows ?? []).reduce((sum: number, row: any) => sum + Number(row.available_balance ?? 0), 0);
+    return { totalUsers, activeUsers, suspendedUsers, bannedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets, totalAdmins, totalWalletBalance };
   });
 
 export const adminListUsers = createServerFn({ method: "POST" })
@@ -400,6 +404,9 @@ export const adminSaveCode = createServerFn({ method: "POST" })
         active: z.boolean(),
         status: z.enum(["available", "assigned", "used", "disabled"]),
         assignedUserId: z.string().uuid().nullable().optional(),
+        description: z.string().trim().max(300).optional(),
+        expiresAt: z.string().trim().max(40).nullable().optional(),
+        maximumUses: z.number().int().min(0).max(1_000_000).nullable().optional(),
       })
       .parse(data),
   )
@@ -407,7 +414,17 @@ export const adminSaveCode = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
-    const payload = { code: data.code.toUpperCase(), label: data.label, price: data.price, active: data.active, status: data.status, assigned_user_id: data.assignedUserId ?? null };
+    const payload = {
+      code: data.code.toUpperCase(),
+      label: data.label,
+      price: data.price,
+      active: data.active,
+      status: data.status,
+      assigned_user_id: data.assignedUserId ?? null,
+      description: data.description ?? "",
+      expires_at: data.expiresAt ? new Date(data.expiresAt).toISOString() : null,
+      maximum_uses: data.maximumUses ?? null,
+    };
     if (data.id) {
       const { error } = await supabaseAdmin.from("withdrawal_codes").update(payload).eq("id", data.id);
       if (error) throw new Error("Unable to update this code");
