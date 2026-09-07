@@ -189,6 +189,9 @@ function AdminDashboard() {
 
 
 function AdminUsers() {
+  const location = useLocation();
+  const initialStatus = String((location.search as any)?.status ?? "all");
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<any[]>([]);
   const [detail, setDetail] = useState<any | null>(null);
@@ -200,9 +203,12 @@ function AdminUsers() {
     try { await adminSetUserStatus({ data: { userId, status } }); toast.success("Member updated"); await load(search); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
   };
+  const visible = statusFilter === "all" ? rows : rows.filter((row) => row.account_status === statusFilter);
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">{["all", "active", "suspended", "banned"].map((item) => <Button key={item} size="sm" variant={statusFilter === item ? "default" : "outline"} onClick={() => setStatusFilter(item)} className="capitalize">{item}</Button>)}</div>
       <div className="flex gap-3"><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name, phone or country" className="h-11 sm:max-w-sm" /><Button onClick={() => void load(search)}>Search</Button></div>
+
       <Panel>
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Phone</Th><Th>Country</Th><Th>Balance</Th><Th>Status</Th><Th>Actions</Th></tr></thead>
