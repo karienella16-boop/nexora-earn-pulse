@@ -807,7 +807,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
           </span>
           <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal under review</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your request of <span className="font-semibold text-foreground">{money(latest?.amount)}</span> to {latest?.bank_name} · {latest?.account_number} is being verified.
+            Your request of <span className="font-semibold text-foreground">{money(latest?.amount)}</span> to {latest?.bank_name} · {latest?.account_number_last4} is being verified.
           </p>
           <p className="mt-3 text-xs text-muted-foreground">This page updates automatically once a decision is made. You can’t start another withdrawal until then.</p>
           {latest?.admin_note && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Note: {latest.admin_note}</p>}
@@ -826,7 +826,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
           </span>
           <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal successful</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {money(latest?.amount)} has been approved for payout to {latest?.account_name} · {latest?.bank_name} ({latest?.account_number}).
+            {money(latest?.amount)} has been approved for payout to {latest?.account_name} · {latest?.bank_name} ({latest?.account_number_last4}).
           </p>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Button asChild size="sm"><Link to="/dashboard">Back to dashboard</Link></Button>
