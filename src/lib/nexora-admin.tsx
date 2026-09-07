@@ -500,10 +500,12 @@ function AdminSettings() {
       <div className="surface space-y-4 p-6">
         <h2 className="font-heading text-xl font-semibold">Support details</h2>
         <div><label className="field-label">Support email</label><Input value={value("support_email")} onChange={(event) => setSettings({ ...settings, support_email: event.target.value })} /></div>
-        <div><label className="field-label">Telegram</label><Input value={value("support_telegram")} onChange={(event) => setSettings({ ...settings, support_telegram: event.target.value })} /></div>
+        <div><label className="field-label">WhatsApp link</label><Input value={value("support_whatsapp")} onChange={(event) => setSettings({ ...settings, support_whatsapp: event.target.value })} /></div>
+        <div><label className="field-label">Telegram link</label><Input value={value("support_telegram")} onChange={(event) => setSettings({ ...settings, support_telegram: event.target.value })} /></div>
+        <div><label className="field-label">Channel link</label><Input value={value("support_channel")} onChange={(event) => setSettings({ ...settings, support_channel: event.target.value })} /></div>
         <div><label className="field-label">Phone</label><Input value={value("support_phone")} onChange={(event) => setSettings({ ...settings, support_phone: event.target.value })} /></div>
         <div><label className="field-label">Support message</label><Textarea value={value("support_message")} onChange={(event) => setSettings({ ...settings, support_message: event.target.value })} /></div>
-        <Button disabled={saving === "support"} onClick={() => void saveSettings("support", { support_email: value("support_email"), support_telegram: value("support_telegram"), support_phone: value("support_phone"), support_message: value("support_message") })}>{saving === "support" ? "Saving…" : "Save support details"}</Button>
+        <Button disabled={saving === "support"} onClick={() => void saveSettings("support", { support_email: value("support_email"), support_whatsapp: value("support_whatsapp"), support_telegram: value("support_telegram"), support_channel: value("support_channel"), support_phone: value("support_phone"), support_message: value("support_message") })}>{saving === "support" ? "Saving…" : "Save support details"}</Button>
       </div>
       <div className="surface space-y-4 p-6 lg:col-span-2">
         <h2 className="font-heading text-xl font-semibold">Payment account</h2>
