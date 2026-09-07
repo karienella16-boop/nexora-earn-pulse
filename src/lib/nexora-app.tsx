@@ -441,7 +441,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
 function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) {
   return (
     <Link to={to} className="group flex flex-col items-center gap-2">
-      <span className={`grid size-14 place-items-center rounded-2xl border transition group-hover:border-primary/60 ${active ? "border-primary bg-primary text-primary-foreground shadow-glow" : "border-border bg-background/60 text-foreground"}`}><Icon className="size-6" /></span>
+      <span className={`grid size-11 place-items-center rounded-xl border transition group-hover:border-primary/60 ${active ? "border-primary bg-primary text-primary-foreground shadow-glow" : "border-border bg-background/60 text-foreground"}`}><Icon className="size-5" /></span>
       <span className="text-center text-xs text-muted-foreground group-hover:text-foreground">{label}</span>
     </Link>
   );
