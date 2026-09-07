@@ -400,6 +400,9 @@ export const adminSaveCode = createServerFn({ method: "POST" })
         active: z.boolean(),
         status: z.enum(["available", "assigned", "used", "disabled"]),
         assignedUserId: z.string().uuid().nullable().optional(),
+        description: z.string().trim().max(300).optional(),
+        expiresAt: z.string().trim().max(40).nullable().optional(),
+        maximumUses: z.number().int().min(0).max(1_000_000).nullable().optional(),
       })
       .parse(data),
   )
