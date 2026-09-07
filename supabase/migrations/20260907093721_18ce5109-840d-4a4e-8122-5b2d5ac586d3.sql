@@ -1,0 +1,34 @@
+-- Member-facing tables: row-level security policies still decide exactly which rows each member can reach.
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.wallets TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.transactions TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.payments TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.receipts TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.withdrawals TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.notifications TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.support_tickets TO authenticated;
+GRANT SELECT ON public.car_plans TO authenticated;
+GRANT SELECT ON public.payment_methods TO authenticated;
+GRANT SELECT ON public.withdrawal_codes TO authenticated;
+GRANT SELECT ON public.settings TO authenticated;
+GRANT SELECT ON public.user_roles TO authenticated;
+-- Service role (secure backend) keeps full access everywhere.
+GRANT ALL ON public.profiles TO service_role;
+GRANT ALL ON public.wallets TO service_role;
+GRANT ALL ON public.transactions TO service_role;
+GRANT ALL ON public.payments TO service_role;
+GRANT ALL ON public.receipts TO service_role;
+GRANT ALL ON public.withdrawals TO service_role;
+GRANT ALL ON public.notifications TO service_role;
+GRANT ALL ON public.support_tickets TO service_role;
+GRANT ALL ON public.car_plans TO service_role;
+GRANT ALL ON public.payment_methods TO service_role;
+GRANT ALL ON public.withdrawal_codes TO service_role;
+GRANT ALL ON public.settings TO service_role;
+GRANT ALL ON public.user_roles TO service_role;
+GRANT ALL ON public.admin_users TO service_role;
+GRANT ALL ON public.audit_logs TO service_role;
+GRANT ALL ON public.deposits TO service_role;
+GRANT ALL ON public.nexora_codes TO service_role;
+GRANT ALL ON public.reward_spins TO service_role;
+GRANT ALL ON public.reward_transactions TO service_role;
