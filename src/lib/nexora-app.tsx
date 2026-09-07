@@ -1041,3 +1041,99 @@ export function NexoraApp({ page }: { page: string }) {
   if (page === "register") return <AuthPage mode="register" />;
   return <AppShell page={page} />;
 }
+
+type Withdrawal = Database["public"]["Tables"]["withdrawals"]["Row"];
+type WithdrawalCode = Database["public"]["Tables"]["withdrawal_codes"]["Row"];
+
+function PortalStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="surface p-5">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 font-heading text-2xl font-bold">{value}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function MemberPortal({ payments }: { payments: Payment[] }) {
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [codes, setCodes] = useState<WithdrawalCode[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { if (active) setLoading(false); return; }
+      const [withdrawalResult, codeResult] = await Promise.all([
+        supabase.from("withdrawals").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
+        supabase.from("withdrawal_codes").select("*").eq("assigned_user_id", user.id).order("created_at", { ascending: false }),
+      ]);
+      if (!active) return;
+      setWithdrawals(withdrawalResult.data ?? []);
+      setCodes(codeResult.data ?? []);
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const pendingPayments = payments.filter((item) => item.status === "pending");
+  const pendingWithdrawals = withdrawals.filter((item) => item.status === "pending" || item.status === "under_review");
+  const availableCodes = codes.filter((item) => item.active && item.status !== "used");
+
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="MEMBER PORTAL" title="Your requests at a glance" text="Track your pending payments, withdrawal requests and Nexora codes instantly — no approval needed to view them." />
+      <section className="grid gap-4 sm:grid-cols-3">
+        <PortalStat label="Pending payments" value={String(pendingPayments.length)} hint="Awaiting review" />
+        <PortalStat label="Pending withdrawals" value={String(pendingWithdrawals.length)} hint="Pending or under review" />
+        <PortalStat label="Nexora code balance" value={String(availableCodes.length)} hint={availableCodes.length ? "Ready to use at withdrawal" : "Buy a code to withdraw"} />
+      </section>
+
+      <section>
+        <SectionHeading title="Pending payments" action={<Link to="/nexora-code" className="text-sm text-primary">Buy a code</Link>} />
+        <div className="surface divide-y divide-border/70">
+          {pendingPayments.length ? pendingPayments.map((payment) => (
+            <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Nexora code payment"} · {payment.reference}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)} · {new Date(payment.created_at).toLocaleString()}</p>
+              </div>
+              <StatusChip status={payment.status} />
+            </div>
+          )) : <EmptyState icon={ReceiptText} title="No pending payments" text="Payments you submit will appear here while they await review." />}
+        </div>
+      </section>
+
+      <section>
+        <SectionHeading title="Withdrawal requests" action={<Link to="/withdraw" className="text-sm text-primary">New withdrawal</Link>} />
+        <div className="surface divide-y divide-border/70">
+          {loading ? <div className="px-5 py-6 text-sm text-muted-foreground">Loading your requests…</div> : withdrawals.length ? withdrawals.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{money(item.amount)} · {item.bank_name} ••{item.account_number_last4}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}{item.admin_note ? ` · ${item.admin_note}` : ""}</p>
+              </div>
+              <StatusChip status={item.status} />
+            </div>
+          )) : <EmptyState icon={ArrowUpRight} title="No withdrawal requests" text="Requests you submit will show their live status here." />}
+        </div>
+      </section>
+
+      <section>
+        <SectionHeading title="Nexora codes" />
+        <div className="surface divide-y divide-border/70">
+          {loading ? <div className="px-5 py-6 text-sm text-muted-foreground">Loading your codes…</div> : codes.length ? codes.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{item.label} · {item.code}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{item.active ? "Active" : "Deactivated"} · {money(item.price)}</p>
+              </div>
+              <StatusChip status={item.status} />
+            </div>
+          )) : <EmptyState icon={ScanLine} title="No Nexora code yet" text="Buy a Nexora code to complete withdrawal verification." />}
+        </div>
+      </section>
+    </div>
+  );
+}
