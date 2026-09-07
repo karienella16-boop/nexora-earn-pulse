@@ -848,7 +848,10 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
           <div><label className="field-label">First name</label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div><label className="field-label">Country</label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" /></div>
         </div>
-        <Button onClick={save} className="mt-6">Save changes <Check /></Button>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Button onClick={save}>Save changes <Check /></Button>
+          <Button variant="outline" onClick={async () => { await supabase.auth.signOut(); window.location.href = "/login"; }}><LogOut />Log out</Button>
+        </div>
       </div>
     </div>
   );
