@@ -312,14 +312,14 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
           {page === "profile" && <ProfilePage profile={profile} email={email} />}
           {page === "security" && <SecurityPage />}
           {page === "support" && <SupportPage settings={settings} />}
           {page === "deposit" && <DepositPage methods={methods} />}
-          {page === "nexora-code" && <WithdrawalCodePage />}
+          {page === "nexora-code" && <WithdrawalCodePage methods={methods} price={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} payments={payments} />}
           {["terms", "privacy"].includes(page) && <LegalPage page={page} />}
         </main>
         <BottomNav active={location.pathname} />
