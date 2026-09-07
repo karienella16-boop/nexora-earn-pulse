@@ -68,7 +68,7 @@ function Field({ label, name, placeholder, type = "text", required = true }: { l
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      <Input id={name} name={name} type={type} placeholder={placeholder} className="h-12" required={required} />
+      <Input id={name} name={name} type={type} placeholder={placeholder} className="h-10" required={required} />
     </div>
   );
 }
@@ -125,11 +125,11 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                 <div className="grid grid-cols-[0.4fr_1fr] gap-3">
                   <div>
                     <label className="field-label" htmlFor="countryCode">Code</label>
-                    <Input id="countryCode" name="countryCode" defaultValue="+234" className="h-12" required />
+                    <Input id="countryCode" name="countryCode" defaultValue="+234" className="h-10" required />
                   </div>
                   <div>
                     <label className="field-label" htmlFor="phone">Phone number</label>
-                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-12" required />
+                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-10" required />
                   </div>
                 </div>
               )}
@@ -179,7 +179,7 @@ function HomePage() {
             <p className="mt-7 max-w-xl text-lg leading-8 text-muted-foreground">Manage your wallet, car order plans, payments and withdrawals from one simple dashboard.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-12 shadow-glow"><Link to="/register">Get started <ArrowRight /></Link></Button>
-              <Button asChild size="lg" variant="outline" className="h-12"><Link to="/login">Sign in</Link></Button>
+              <Button asChild size="lg" variant="outline" className="h-10"><Link to="/login">Sign in</Link></Button>
             </div>
             <div className="mt-10 flex flex-wrap gap-6 text-sm text-muted-foreground">
               <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" />Secure by design</span>
@@ -270,22 +270,22 @@ function AppShell({ page }: { page: string }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
-        <p className="nav-label mt-12">Workspace</p>
+        <p className="nav-label mt-8">Workspace</p>
         <div className="mt-3 space-y-1">{navItems.map(({ label, path, icon: Icon }) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[18px]" />{label}</Link>)}</div>
-        <p className="nav-label mt-10">Account</p>
+        <p className="nav-label mt-6">Account</p>
         <div className="mt-3 space-y-1">
           <Link to="/portal" className={`side-link ${location.pathname === "/portal" ? "side-link-active" : ""}`}><ReceiptText className="size-[18px]" />Member portal</Link>
           <Link to="/notifications" className="side-link"><Bell className="size-[18px]" />Notifications</Link>
           <Link to="/security" className="side-link"><ShieldCheck className="size-[18px]" />Security</Link>
           <Link to="/support" className="side-link"><CircleHelp className="size-[18px]" />Support</Link>
         </div>
-        <Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={signOut}><LogOut />Sign out</Button>
+        <Button variant="ghost" className="absolute bottom-5 left-4 justify-start" onClick={signOut}><LogOut />Sign out</Button>
       </aside>
-      <div className="lg:pl-64">
+      <div className="lg:pl-56">
         <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
-          <div className="flex h-16 items-center justify-between px-5 sm:px-8">
+          <div className="flex h-14 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button>
               <div className="lg:hidden"><Logo compact /></div>
@@ -304,7 +304,7 @@ function AppShell({ page }: { page: string }) {
             <div className="mt-10 space-y-2">{navItems.map(({ label, path, icon: Icon }) => <Link onClick={() => setMenuOpen(false)} key={path} to={path} className="side-link text-base"><Icon />{label}</Link>)}</div>
           </div>
         )}
-        <main className="shell py-7 pb-28 sm:py-10 lg:pb-10">
+        <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
@@ -331,10 +331,10 @@ function titleFor(page: string) {
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
       <div>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+        <h1 className="mt-1.5 font-heading text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
         {text && <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{text}</p>}
       </div>
       {action}
@@ -351,7 +351,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   const [hidden, setHidden] = useState(false);
   const latestPayment = payments[0];
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <section className="balance-card !p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -405,7 +405,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
       </section>
 
       {latestPayment && (
-        <section className="surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <section className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="eyebrow">LATEST PAYMENT</p>
             <h3 className="mt-2 font-heading text-lg font-semibold">{latestPayment.status === "approved" ? "Payment approved" : latestPayment.status === "rejected" ? "Payment rejected" : "Payment verification pending"}</h3>
@@ -447,11 +447,11 @@ function BalanceStat({ label, value }: { label: string; value: string }) {
   return <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>;
 }
 function Metric({ icon: Icon, label, value }: { icon: typeof Trophy; label: string; value: string }) {
-  return <div className="metric-card"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Icon /></span><p className="mt-4 text-xs text-muted-foreground">{label}</p><p className="mt-1 whitespace-nowrap font-heading text-lg font-bold">{value}</p></div>;
+  return <div className="metric-card"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Icon /></span><p className="mt-3 text-xs text-muted-foreground">{label}</p><p className="mt-1 whitespace-nowrap font-heading text-lg font-bold">{value}</p></div>;
 }
 function TransactionRow({ item }: { item: Transaction }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+    <div className="flex items-center gap-3 px-4 py-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/10 text-success"><ArrowDownLeft /></span>
       <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.description}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.type.replaceAll("_", " ")}</p></div>
       <div className="text-right"><p className="text-sm font-semibold text-success">+{money(item.amount)}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.status}</p></div>
@@ -459,15 +459,15 @@ function TransactionRow({ item }: { item: Transaction }) {
   );
 }
 function SectionHeading({ title, action }: { title: string; action?: React.ReactNode }) {
-  return <div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{title}</h2>{action}</div>;
+  return <div className="mb-3 flex items-center justify-between"><h2 className="font-heading text-base font-semibold">{title}</h2>{action}</div>;
 }
 
 function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Transaction[] }) {
   const eligible = Number(wallet.withdrawable_balance);
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="YOUR MONEY" title="Wallet" text="Keep your balance and eligible amount in clear view." action={<Button asChild><Link to="/deposit"><Plus />Add funds</Link></Button>} />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <div className="balance-card">
           <p className="text-sm text-muted-foreground">Available balance</p>
           <p className="mt-3 font-heading text-4xl font-bold">{money(wallet.available_balance)}</p>
@@ -595,7 +595,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
   }
 
   if (selected) return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => setSelected(null)}>← Change plan</Button>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface overflow-hidden">
@@ -624,26 +624,26 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
           </div>
           <div>
             <label className="field-label" htmlFor="plan-amount">Payment amount</label>
-            <Input id="plan-amount" value={money(selected.price)} readOnly className="h-12" />
+            <Input id="plan-amount" value={money(selected.price)} readOnly className="h-10" />
           </div>
           <div>
             <label className="field-label" htmlFor="plan-reference">Payment reference</label>
-            <Input id="plan-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" />
+            <Input id="plan-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" />
           </div>
           <div>
             <p className="field-label">Payment receipt</p>
             <ReceiptPicker receipt={receipt} onChange={setReceipt} />
           </div>
-          <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
+          <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="ORDER CAR" title="Order car" text="Choose a published plan. Promotional rewards are only applied after an administrator approves your payment, and no profit is guaranteed." />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {plans.map((plan) => (
           <article key={plan.id} className="surface overflow-hidden">
             <img src={carImages[plan.image_key] ?? car1} alt={plan.name} className="h-52 w-full object-cover" loading="lazy" width={1024} height={640} />
@@ -710,7 +710,7 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   );
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="FUND YOUR WALLET" title="Add funds" text="The add funds amount is fixed. Your wallet will not increase until the payment is confirmed." />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface p-6">
@@ -738,13 +738,13 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
             </div>
             <div>
               <label className="field-label" htmlFor="deposit-reference">Payment reference</label>
-              <Input id="deposit-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" />
+              <Input id="deposit-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" />
             </div>
             <div>
               <p className="field-label">Payment receipt</p>
               <ReceiptPicker receipt={receipt} onChange={setReceipt} />
             </div>
-            <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
+            <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
           </div>
         )}
       </div>
@@ -866,7 +866,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
 
 function TransactionsPage({ transactions, payments }: { transactions: Transaction[]; payments: Payment[] }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="MONEY MOVEMENT" title="Activity" text="A clear ledger of promotional credits, rewards, payments and withdrawals." />
       {payments.length > 0 && (
         <section>
@@ -896,7 +896,7 @@ function NotificationsPage() {
   const [items, setItems] = useState<Database["public"]["Tables"]["notifications"]["Row"][]>([]);
   useEffect(() => { void (async () => { const { data } = await supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(50); setItems(data ?? []); })(); }, []);
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="STAY INFORMED" title="Notifications" text="Important updates about your wallet and account." />
       <div className="surface divide-y divide-border/70">
         {items.length ? items.map((item) => (
@@ -919,7 +919,7 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
     if (error) toast.error(error.message); else toast.success("Profile updated");
   };
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="YOUR ACCOUNT" title="Profile" text="Keep your account information current." />
       <div className="surface max-w-2xl p-6">
         <div className="flex items-center gap-4 border-b border-border/70 pb-6">
@@ -943,9 +943,9 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
 
 function SecurityPage() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="PROTECT YOUR ACCOUNT" title="Security" text="Manage the checks that protect your Nexora account." />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <SecurityCard icon={LockKeyhole} title="Password" text="Your password is stored securely by the account service and never in plain text." action="Change password" />
         <SecurityCard icon={ShieldCheck} title="Withdrawal codes" text="No paid code is required to release your money." action="View codes" />
         <SecurityCard icon={BadgeCheck} title="Account review" text="Payments and withdrawals are reviewed by our team before any balance changes." action="Learn more" />
@@ -1013,7 +1013,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
 
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Buy your Nexora code" text="A Nexora code is required as a verification step when you request a withdrawal." />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="surface p-6">
@@ -1062,17 +1062,17 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
               <h2 className="mt-5 font-heading text-2xl font-bold">Payment rejected</h2>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">{latest.rejection_reason || "An administrator could not confirm this payment."} You can upload a new receipt below.</p>
               <div className="mt-7 space-y-5 text-left">
-                <div><label className="field-label" htmlFor="code-reference-retry">Payment reference</label><Input id="code-reference-retry" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" /></div>
+                <div><label className="field-label" htmlFor="code-reference-retry">Payment reference</label><Input id="code-reference-retry" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" /></div>
                 <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
-                <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Upload new receipt"} <ArrowRight /></Button>
+                <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Upload new receipt"} <ArrowRight /></Button>
               </div>
             </div>
           ) : (
             <>
               <h2 className="font-heading text-lg font-semibold">Upload payment receipt</h2>
-              <div><label className="field-label" htmlFor="code-reference">Payment reference</label><Input id="code-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" /></div>
+              <div><label className="field-label" htmlFor="code-reference">Payment reference</label><Input id="code-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" /></div>
               <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
-              <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Upload receipt"} <ArrowRight /></Button>
+              <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Upload receipt"} <ArrowRight /></Button>
               <p className="text-xs leading-5 text-muted-foreground">Uploading a receipt does not credit your wallet or release a code automatically.</p>
             </>
           )}
@@ -1131,7 +1131,7 @@ function SupportPage({ settings }: { settings: Record<string, unknown> }) {
     if (error) toast.error(error.message); else setSent(true);
   };
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="WE’RE HERE TO HELP" title="Support" text={text("support_message", "Our team will follow up in your account.")} />
       <div className="surface grid max-w-2xl gap-3 p-6 text-sm">
         <div className="flex justify-between gap-4"><span className="text-muted-foreground">Email</span><span className="font-medium">{text("support_email", "support@nexoraearnings.com")}</span></div>
@@ -1283,7 +1283,7 @@ function MemberPortal({ payments }: { payments: Payment[] }) {
   const availableCodes = codes.filter((item) => item.active && item.status !== "used");
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader eyebrow="MEMBER PORTAL" title="Your requests at a glance" text="Track your pending payments, withdrawal requests and Nexora codes instantly — no approval needed to view them." />
       <section className="grid gap-4 sm:grid-cols-3">
         <PortalStat label="Pending payments" value={String(pendingPayments.length)} hint="Awaiting review" />
