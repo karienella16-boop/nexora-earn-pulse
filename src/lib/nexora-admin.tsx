@@ -149,36 +149,44 @@ function Td({ children }: { children: React.ReactNode }) { return <td className=
 function Empty({ text }: { text: string }) { return <p className="p-10 text-center text-sm text-muted-foreground">{text}</p>; }
 
 function AdminDashboard() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState<Record<string, number> | null>(null);
   useEffect(() => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }, []);
-  const cards: [string, string, typeof Users, boolean?][] = [
-    ["Total users", "totalUsers", Users],
-    ["Active users", "activeUsers", UserCheck],
-    ["Suspended users", "suspendedUsers", UserMinus],
-    ["Banned users", "bannedUsers", UserX],
-    ["Pending payments", "pendingPayments", FileClock],
-    ["Approved payments", "approvedPayments", CircleCheck],
-    ["Rejected payments", "rejectedPayments", CircleX],
-    ["Pending withdrawals", "pendingWithdrawals", WalletCards],
-    ["Approved withdrawals", "approvedWithdrawals", BadgeCheck],
-    ["Rejected withdrawals", "rejectedWithdrawals", Ban],
-    ["Total wallet balance", "totalWalletBalance", CircleDollarSign, true],
-    ["Total admins", "totalAdmins", ShieldCheck],
+  const cards: [string, string, typeof Users, string, Record<string, string>, boolean?][] = [
+    ["Total users", "totalUsers", Users, "/admin/users", { status: "all" }],
+    ["Active users", "activeUsers", UserCheck, "/admin/users", { status: "active" }],
+    ["Suspended users", "suspendedUsers", UserMinus, "/admin/users", { status: "suspended" }],
+    ["Banned users", "bannedUsers", UserX, "/admin/users", { status: "banned" }],
+    ["Pending payments", "pendingPayments", FileClock, "/admin/payments", { status: "pending" }],
+    ["Approved payments", "approvedPayments", CircleCheck, "/admin/payments", { status: "approved" }],
+    ["Rejected payments", "rejectedPayments", CircleX, "/admin/payments", { status: "rejected" }],
+    ["Pending withdrawals", "pendingWithdrawals", WalletCards, "/admin/withdrawals", { status: "pending" }],
+    ["Approved withdrawals", "approvedWithdrawals", BadgeCheck, "/admin/withdrawals", { status: "approved" }],
+    ["Rejected withdrawals", "rejectedWithdrawals", Ban, "/admin/withdrawals", { status: "rejected" }],
+    ["Total wallet balance", "totalWalletBalance", CircleDollarSign, "/admin/users", { status: "all" }, true],
+    ["Total admins", "totalAdmins", ShieldCheck, "/admin/users", { status: "all" }],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-      {cards.map(([label, key, Icon, isMoney]) => (
-        <div key={key} className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 shadow-glow">
+      {cards.map(([label, key, Icon, path, search, isMoney]) => (
+        <button
+          type="button"
+          key={key}
+          onClick={() => void navigate({ to: path, search } as any)}
+          className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 text-left shadow-glow transition hover:border-primary/60 hover:brightness-110 active:scale-[0.98]"
+        >
           <div className="flex items-center gap-2">
             <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Icon className="size-4" /></span>
             <p className="min-w-0 truncate text-xs text-muted-foreground">{label}</p>
           </div>
           <p className="mt-3 font-heading text-xl font-bold sm:text-2xl">{stats ? (isMoney ? money(stats[key] ?? 0) : stats[key] ?? 0) : "—"}</p>
-        </div>
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-primary">View <ArrowRight className="size-3" /></p>
+        </button>
       ))}
     </div>
   );
 }
+
 
 function AdminUsers() {
   const [search, setSearch] = useState("");
