@@ -742,19 +742,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
     <div className="space-y-6">
       <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Enter your payout details and your Nexora code. Every request is checked before payout." />
       {(
-        <div className="grid gap-5 lg:grid-cols-[0.75fr_1.25fr]">
-          <div className="balance-card">
-            <p className="text-sm text-success">Eligible balance</p>
-            <p className="mt-2 font-heading text-3xl font-bold">{money(eligible)}</p>
-            <p className="mt-2 text-xs text-muted-foreground">A valid Nexora code is required to complete any withdrawal.</p>
-            {!available && (
-              <div className="mt-4">
-                <div className="flex items-center gap-2 text-xs text-warning"><LockKeyhole className="size-4" /> Minimum balance {money(WITHDRAWAL_THRESHOLD)}</div>
-                <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-3" />
-              </div>
-            )}
-          </div>
-
+        <div>
           <form onSubmit={submit} className="surface space-y-4 p-6">
             <h2 className="font-heading text-lg font-semibold">Withdrawal details</h2>
             <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
