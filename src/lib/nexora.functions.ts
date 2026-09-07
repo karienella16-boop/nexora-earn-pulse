@@ -139,6 +139,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .single();
     if (error || !withdrawal) throw new Error("Unable to create withdrawal request");
     await supabaseAdmin.from("wallets").update({ withdrawable_balance: eligible - data.amount, pending_balance: data.amount }).eq("user_id", userId);
+    if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
     return withdrawal;
   });
 
