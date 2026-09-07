@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, ChevronRight, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
@@ -153,10 +152,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
               )}
               <Button disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
             </form>
-            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-            <Button variant="outline" className="h-12 w-full" onClick={async () => { const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); if (result.error) toast.error(result.error.message); }}>
-              <span className="grid size-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background">G</span>Continue with Google
-            </Button>
             <p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p>
           </div>
         </main>
@@ -867,7 +862,27 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   const [reference, setReference] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [livePayments, setLivePayments] = useState<Payment[]>(payments);
+  const [myCodes, setMyCodes] = useState<{ code: string; status: string; active: boolean }[]>([]);
+
+  const refresh = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const [paymentResult, codeResult] = await Promise.all([
+      supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30),
+      supabase.from("withdrawal_codes").select("code, status, active").eq("assigned_user_id", user.id).order("created_at", { ascending: false }),
+    ]);
+    setLivePayments((paymentResult.data ?? []) as Payment[]);
+    setMyCodes((codeResult.data ?? []) as { code: string; status: string; active: boolean }[]);
+  };
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 20000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
   const submit = async () => {
     if (!method) { toast.error("No payment account is available right now"); return; }
@@ -876,14 +891,19 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     try {
       const path = await uploadReceipt(receipt);
       await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: reference.trim(), receiptPath: path } });
-      setSent(true);
-      toast.success("Receipt uploaded. Your payment is pending review.");
+      setReference("");
+      setReceipt(null);
+      await refresh();
+      toast.success("Receipt uploaded. Your payment is under review.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
     }
     setBusy(false);
   };
-  const codePayments = payments.filter((item) => item.kind === "deposit");
+  const codePayments = livePayments.filter((item) => item.kind === "deposit");
+  const latest = codePayments[0] ?? null;
+  const activeCode = myCodes.find((item) => item.active && item.status !== "used") ?? myCodes[0] ?? null;
+
 
   return (
     <div className="space-y-6">
@@ -903,12 +923,42 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
           </div>
         </div>
         <div className="surface space-y-5 p-6">
-          {sent ? (
+          {latest?.status === "pending" ? (
             <div className="py-6 text-center">
               <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
-              <h2 className="mt-5 font-heading text-2xl font-bold">Receipt received</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment is pending review. You will be notified once it is approved or rejected.</p>
-              <Button asChild variant="outline" className="mt-6"><Link to="/withdraw">Go to withdrawal</Link></Button>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Payment under review</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">We received your receipt for {money(latest.amount)}. Your Nexora code appears here as soon as an administrator confirms the payment.</p>
+              <Button variant="outline" className="mt-6" onClick={() => void refresh()}>Refresh status</Button>
+            </div>
+          ) : latest?.status === "approved" ? (
+            <div className="py-6 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success/10 text-success"><CircleCheck /></span>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Payment confirmed</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment for {money(latest.amount)} was confirmed. Use the Nexora code below when you request a withdrawal.</p>
+              {activeCode ? (
+                <div className="mt-6 rounded-xl border border-primary/40 bg-primary/10 p-5">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Your Nexora code</p>
+                  <p className="mt-2 font-heading text-2xl font-bold tracking-[0.2em]">{activeCode.code}</p>
+                  <button type="button" onClick={() => void copy(activeCode.code)} className="mt-2 text-xs font-medium text-primary">Copy code</button>
+                </div>
+              ) : (
+                <p className="mt-6 text-sm text-muted-foreground">Your code is being issued. Tap refresh in a moment.</p>
+              )}
+              <div className="mt-6 flex justify-center gap-2">
+                <Button asChild><Link to="/withdraw">Go to withdrawal</Link></Button>
+                <Button variant="outline" onClick={() => void refresh()}>Refresh</Button>
+              </div>
+            </div>
+          ) : latest?.status === "rejected" ? (
+            <div className="py-6 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><X /></span>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Payment rejected</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{latest.rejection_reason || "An administrator could not confirm this payment."} You can upload a new receipt below.</p>
+              <div className="mt-7 space-y-5 text-left">
+                <div><label className="field-label" htmlFor="code-reference-retry">Payment reference</label><Input id="code-reference-retry" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" /></div>
+                <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
+                <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Upload new receipt"} <ArrowRight /></Button>
+              </div>
             </div>
           ) : (
             <>
@@ -1032,18 +1082,26 @@ function WelcomePage() {
     return () => { active = false; };
   }, [navigate]);
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-5 py-10 text-center">
-      <div className="w-full max-w-md">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-primary"><BadgeCheck className="h-8 w-8" /></div>
-        <p className="eyebrow mt-6">WELCOME TO NEXORA EARNINGS</p>
-        <h1 className="mt-3 font-heading text-3xl font-bold">Welcome{name ? `, ${name}` : ""}!</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your account is ready. You have received a {money(30000)} welcome bonus as promotional credit — it is shown separately from cash you add and becomes withdrawable once your eligible balance and account review conditions are met.</p>
-        <div className="surface mt-7 space-y-3 p-5 text-left text-sm text-muted-foreground">
-          <p className="flex items-start gap-3"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Promotional welcome bonus credited to your wallet.</p>
-          <p className="flex items-start gap-3"><Car className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Order a car plan to earn promotional rewards.</p>
-          <p className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Withdrawals need a valid Nexora code and account review.</p>
+    <div className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+      <div className="w-full max-w-md text-center">
+        <div className="mx-auto grid size-28 place-items-center rounded-full bg-primary/10 shadow-[0_0_90px_oklch(0.58_0.24_259/45%)]">
+          <span className="grid size-24 place-items-center rounded-full bg-[oklch(0.16_0.05_258)]">
+            <CircleCheck className="size-12 text-primary" strokeWidth={2.4} />
+          </span>
         </div>
-        <Button className="mt-7 h-12 w-full" onClick={() => void navigate({ to: "/dashboard" })}>Continue to dashboard <ArrowRight className="ml-1 h-4 w-4" /></Button>
+        <h1 className="mt-10 font-heading text-4xl font-bold leading-tight tracking-tight">Welcome to Nexora Earnings</h1>
+        <p className="mt-5 text-base leading-7 text-muted-foreground">
+          {name ? `${name}, your` : "Your"} account has been created successfully.
+          <br />
+          You&apos;re ready to start managing your wallet and earning rewards.
+        </p>
+        <button
+          type="button"
+          onClick={() => void navigate({ to: "/dashboard" })}
+          className="mt-10 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[linear-gradient(100deg,oklch(0.55_0.24_262),oklch(0.68_0.16_255))] text-base font-bold text-primary-foreground shadow-[0_0_50px_oklch(0.58_0.24_259/40%)] transition hover:brightness-110"
+        >
+          Continue to Dashboard <ArrowRight className="size-5" />
+        </button>
       </div>
     </div>
   );

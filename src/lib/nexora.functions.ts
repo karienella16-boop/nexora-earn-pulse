@@ -324,10 +324,57 @@ export const adminReviewPayment = createServerFn({ method: "POST" })
       }
     }
 
+    let issuedCode: string | null = null;
+    if (data.decision === "approved" && payment.kind === "deposit") {
+      const { data: existing } = await supabaseAdmin
+        .from("withdrawal_codes")
+        .select("id, code")
+        .eq("assigned_user_id", payment.user_id)
+        .eq("active", true)
+        .limit(1);
+      if (existing && existing.length) {
+        issuedCode = existing[0].code;
+      } else {
+        const { data: free } = await supabaseAdmin
+          .from("withdrawal_codes")
+          .select("id, code")
+          .is("assigned_user_id", null)
+          .eq("active", true)
+          .eq("status", "available")
+          .limit(1);
+        if (free && free.length) {
+          await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: payment.user_id }).eq("id", free[0].id);
+          issuedCode = free[0].code;
+        } else {
+          const generated = `NEXORA${Math.floor(100000 + Math.random() * 900000)}`;
+          const { data: created } = await supabaseAdmin
+            .from("withdrawal_codes")
+            .insert({
+              code: generated,
+              label: "Nexora withdrawal code",
+              description: "Issued after your Nexora code payment was confirmed. Use it when requesting a withdrawal.",
+              price: Number(payment.amount),
+              active: true,
+              status: "assigned",
+              assigned_user_id: payment.user_id,
+              created_by: context.userId,
+            })
+            .select("code")
+            .single();
+          issuedCode = created?.code ?? generated;
+        }
+      }
+    }
+
     await supabaseAdmin.from("notifications").insert({
       user_id: payment.user_id,
-      title: data.decision === "approved" ? "Payment approved" : "Payment rejected",
-      message: data.decision === "approved" ? `Your payment ${payment.reference} was approved and the published promotional reward has been applied.` : `Your payment ${payment.reference} was rejected. Reason: ${data.reason}`,
+      title: data.decision === "approved" ? "Payment confirmed" : "Payment rejected",
+      message:
+        data.decision === "approved"
+          ? issuedCode
+            ? `Your payment ${payment.reference} was confirmed. Your Nexora code is ${issuedCode}.`
+            : `Your payment ${payment.reference} was approved and the published promotional reward has been applied.`
+          : `Your payment ${payment.reference} was rejected. Reason: ${data.reason}`,
       type: data.decision === "approved" ? "success" : "warning",
     });
     await logAction({ admin_id: context.userId, action: `payment_${data.decision}`, target: payment.id, reason: data.reason ?? null, previous_value: { status: "pending" }, new_value: { status: data.decision, amount: payment.amount } });
