@@ -842,8 +842,10 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button onClick={save}>Save changes <Check /></Button>
+          <Button asChild variant="outline"><Link to="/admin/login"><ShieldCheck />Admin dashboard</Link></Button>
           <Button variant="outline" onClick={async () => { await supabase.auth.signOut(); window.location.href = "/login"; }}><LogOut />Log out</Button>
         </div>
+
       </div>
     </div>
   );
