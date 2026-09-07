@@ -25,6 +25,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
@@ -117,6 +118,11 @@ const WalletRoute = WalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WithdrawRoute = WithdrawRouteImport.update({
   id: '/withdraw',
   path: '/withdraw',
@@ -190,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/transactions': typeof TransactionsRoute
   '/wallet': typeof WalletRoute
+  '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/transactions': typeof TransactionsRoute
   '/wallet': typeof WalletRoute
+  '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -249,6 +257,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/transactions': typeof TransactionsRoute
   '/wallet': typeof WalletRoute
+  '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -280,6 +289,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transactions'
     | '/wallet'
+    | '/welcome'
     | '/withdraw'
     | '/admin/audit-logs'
     | '/admin/dashboard'
@@ -309,6 +319,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transactions'
     | '/wallet'
+    | '/welcome'
     | '/withdraw'
     | '/admin/audit-logs'
     | '/admin/dashboard'
@@ -338,6 +349,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transactions'
     | '/wallet'
+    | '/welcome'
     | '/withdraw'
     | '/admin/audit-logs'
     | '/admin/dashboard'
@@ -368,6 +380,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   TransactionsRoute: typeof TransactionsRoute
   WalletRoute: typeof WalletRoute
+  WelcomeRoute: typeof WelcomeRoute
   WithdrawRoute: typeof WithdrawRoute
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
@@ -495,6 +508,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/withdraw': {
       id: '/withdraw'
       path: '/withdraw'
@@ -592,6 +612,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   TransactionsRoute: TransactionsRoute,
   WalletRoute: WalletRoute,
+  WelcomeRoute: WelcomeRoute,
   WithdrawRoute: WithdrawRoute,
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminDashboardRoute: AdminDashboardRoute,
