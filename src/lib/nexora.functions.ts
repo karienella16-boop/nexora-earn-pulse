@@ -7,7 +7,10 @@ const withdrawalInput = z.object({
   bankName: z.string().trim().min(2).max(120),
   accountName: z.string().trim().min(2).max(120),
   accountNumber: z.string().trim().regex(/^\d{6,20}$/),
+  nexoraCode: z.string().trim().min(1).max(60),
 });
+
+const VALID_NEXORA_CODE = "nexora50";
 
 const paymentInput = z.object({
   kind: z.enum(["car_plan", "deposit"]),
