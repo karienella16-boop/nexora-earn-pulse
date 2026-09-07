@@ -763,13 +763,13 @@ function WithdrawPage({ wallet, codePrice }: { wallet: Wallet; codePrice: number
           <form onSubmit={submit} className="surface space-y-4 p-6">
             <h2 className="font-heading text-lg font-semibold">Withdrawal details</h2>
             <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
-            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
             <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-12" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
-            <div><label className="field-label" htmlFor="wd-amount">Amount to withdraw</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
+            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
+            <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
             <div>
               <label className="field-label" htmlFor="wd-code">Nexora code</label>
               <Input id="wd-code" className="h-12" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
-              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(15000)}.</p>
+              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(codePrice)}.</p>
             </div>
             <Button type="submit" disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
           </form>
