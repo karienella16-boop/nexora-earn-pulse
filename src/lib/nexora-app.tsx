@@ -355,56 +355,56 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   const latestPayment = payments[0];
   return (
     <div className="space-y-6">
-      <section className="balance-card">
-        <div className="flex items-start justify-between gap-4">
+      <section className="balance-card !p-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">Total Balance</p>
-            <p className="mt-2 font-heading text-4xl font-bold tracking-tight sm:text-5xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
+            <p className="text-xs text-muted-foreground">Total Balance</p>
+            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
           </div>
-          <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
+          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-background/60 p-4"><p className="text-sm text-muted-foreground">Available</p><p className="mt-1.5 font-heading text-xl font-bold">{hidden ? "₦••••••" : money(wallet.available_balance)}</p></div>
-          <div className="rounded-2xl bg-background/60 p-4"><p className="text-sm text-muted-foreground">Pending</p><p className="mt-1.5 font-heading text-xl font-bold">{hidden ? "₦••••••" : money(wallet.pending_balance)}</p></div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.available_balance)}</p></div>
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.pending_balance)}</p></div>
         </div>
-        <div className="mt-7 grid grid-cols-4 gap-2 sm:gap-4">
-          <QuickAction to="/deposit" icon={Plus} label="Add Funds" active />
+        <div className="mt-5 grid grid-cols-4 gap-2">
+          <QuickAction to="/nexora-code" icon={ShieldCheck} label="Nexora" active />
           <QuickAction to="/withdraw" icon={ArrowUpRight} label="Withdraw" />
           <QuickAction to="/earn" icon={Zap} label="Earn Now" />
           <QuickAction to="/transactions" icon={History} label="History" />
         </div>
       </section>
 
-      <Link to="/earn" className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-5 shadow-glow transition hover:brightness-110">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white/20"><Zap className="size-6 text-white" /></span>
+      <Link to="/earn" className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-4 shadow-glow transition hover:brightness-110">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20"><Zap className="size-4 text-white" /></span>
         <span className="min-w-0">
-          <span className="block font-heading text-lg font-bold text-white">Earn Now</span>
-          <span className="mt-0.5 block truncate text-sm text-white/80">Order a car plan and earn promotional rewards</span>
+          <span className="block font-heading text-base font-bold text-white">Earn Now</span>
+          <span className="mt-0.5 block truncate text-xs text-white/80">Order a car plan and earn promotional rewards</span>
         </span>
-        <ChevronRight className="ml-auto size-6 shrink-0 text-white" />
+        <ChevronRight className="ml-auto size-5 shrink-0 text-white" />
       </Link>
 
-      <Link to="/earn" className="surface flex items-start gap-4 p-6 transition hover:border-primary/50">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gift className="size-6" /></span>
+      <Link to="/earn" className="surface flex items-start gap-3 p-4 transition hover:border-primary/50">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Gift className="size-4" /></span>
         <span className="min-w-0">
-          <span className="block font-heading text-lg font-bold">Discover New Income</span>
-          <span className="mt-1 block text-sm leading-6 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</span>
-          <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary">Explore Rewards <ArrowRight className="size-4" /></span>
+          <span className="block font-heading text-base font-bold">Discover New Income</span>
+          <span className="mt-1 block text-xs leading-5 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</span>
+          <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">Explore Rewards <ArrowRight className="size-3.5" /></span>
         </span>
       </Link>
 
-      <section className="welcome-card">
+      <section className="welcome-card !p-4">
         <div>
-          <div className="flex items-center gap-2 text-sm font-medium text-primary"><span>♛</span> Premium member</div>
-          <h2 className="mt-3 font-heading text-2xl font-bold">Welcome back, {profile.first_name || "there"}!</h2>
-          <p className="mt-2 font-heading text-3xl font-bold text-primary">{money(30000)} welcome bonus</p>
-          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">This is promotional credit, not cash. It is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button asChild variant="secondary"><Link to="/terms">Read the terms</Link></Button>
+          <div className="flex items-center gap-2 text-xs font-medium text-primary"><span>♛</span> Premium member</div>
+          <h2 className="mt-2 font-heading text-lg font-bold">Welcome back, {profile.first_name || "there"}!</h2>
+          <p className="mt-1 font-heading text-xl font-bold text-primary">{money(30000)} welcome bonus</p>
+          <p className="mt-2 max-w-md text-xs leading-5 text-muted-foreground">This is promotional credit, not cash. It is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button asChild size="sm" variant="secondary"><Link to="/terms">Read the terms</Link></Button>
           </div>
         </div>
-        <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-56 opacity-80 sm:block" width={1024} height={1024} />
+        <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-40 opacity-80 sm:block" width={1024} height={1024} />
       </section>
 
       {latestPayment && (
