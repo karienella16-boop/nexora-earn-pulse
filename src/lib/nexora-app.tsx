@@ -312,14 +312,14 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
           {page === "profile" && <ProfilePage profile={profile} email={email} />}
           {page === "security" && <SecurityPage />}
           {page === "support" && <SupportPage settings={settings} />}
           {page === "deposit" && <DepositPage methods={methods} />}
-          {page === "nexora-code" && <WithdrawalCodePage />}
+          {page === "nexora-code" && <WithdrawalCodePage methods={methods} price={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} payments={payments} />}
           {["terms", "privacy"].includes(page) && <LegalPage page={page} />}
         </main>
         <BottomNav active={location.pathname} />
@@ -714,7 +714,7 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   );
 }
 
-function WithdrawPage({ wallet }: { wallet: Wallet }) {
+function WithdrawPage({ wallet, codePrice }: { wallet: Wallet; codePrice: number }) {
   const eligible = Number(wallet.withdrawable_balance);
   const available = eligible >= WITHDRAWAL_THRESHOLD;
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
@@ -763,13 +763,13 @@ function WithdrawPage({ wallet }: { wallet: Wallet }) {
           <form onSubmit={submit} className="surface space-y-4 p-6">
             <h2 className="font-heading text-lg font-semibold">Withdrawal details</h2>
             <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
-            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
             <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-12" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
-            <div><label className="field-label" htmlFor="wd-amount">Amount to withdraw</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
+            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
+            <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
             <div>
               <label className="field-label" htmlFor="wd-code">Nexora code</label>
               <Input id="wd-code" className="h-12" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
-              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(15000)}.</p>
+              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(codePrice)}.</p>
             </div>
             <Button type="submit" disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
           </form>
@@ -870,29 +870,85 @@ function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKe
   return <div className="surface p-6"><span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon /></span><h2 className="mt-5 font-heading text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p><Button variant="outline" className="mt-5">{action}</Button></div>;
 }
 
-const NEXORA_CODE_PRICE = 15000;
 const NEXORA_CODE_ACCOUNT = { number: "8981352927", bank: "PALMPAY", name: "KIKELOMO OLUWASANMI" };
 
-function WithdrawalCodePage() {
+function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMethod[]; price: number; payments: Payment[] }) {
+  const method = methods[0] ?? null;
+  const account = {
+    number: method?.account_number || NEXORA_CODE_ACCOUNT.number,
+    bank: method?.bank_name || NEXORA_CODE_ACCOUNT.bank,
+    name: method?.account_name || NEXORA_CODE_ACCOUNT.name,
+  };
+  const [reference, setReference] = useState("");
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
+  const submit = async () => {
+    if (!method) { toast.error("No payment account is available right now"); return; }
+    if (!receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
+    setBusy(true);
+    try {
+      const path = await uploadReceipt(receipt);
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: reference.trim(), receiptPath: path } });
+      setSent(true);
+      toast.success("Receipt uploaded. Your payment is pending review.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
+    }
+    setBusy(false);
+  };
+  const codePayments = payments.filter((item) => item.kind === "deposit");
+
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Buy your Nexora code" text="A Nexora code is required as a verification step when you request a withdrawal." />
-      <div className="surface max-w-2xl p-6">
-        <p className="text-xs text-muted-foreground">Price</p>
-        <p className="mt-1 font-heading text-3xl font-bold">{money(NEXORA_CODE_PRICE)}</p>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Make the payment to the account below, then contact support with your payment receipt to receive your Nexora code. Paying for a code never guarantees withdrawal approval.</p>
-        <div className="mt-6 space-y-3 rounded-xl bg-muted/40 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
-          <DetailRow label="Account number" value={NEXORA_CODE_ACCOUNT.number} onCopy={() => copy(NEXORA_CODE_ACCOUNT.number)} />
-          <DetailRow label="Bank name" value={NEXORA_CODE_ACCOUNT.bank} />
-          <DetailRow label="Account name" value={NEXORA_CODE_ACCOUNT.name} />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="surface p-6">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
+          <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
+          <div className="mt-6 rounded-xl border border-border/70 bg-muted/40 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
+            <div className="mt-4 divide-y divide-border/70">
+              <div className="pb-3"><DetailRow label="Account number" value={account.number} onCopy={() => copy(account.number)} /></div>
+              <div className="py-3"><DetailRow label="Bank name" value={account.bank} /></div>
+              <div className="pt-3"><DetailRow label="Account name" value={account.name} /></div>
+            </div>
+          </div>
         </div>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button asChild><Link to="/support">Send your receipt <ArrowRight /></Link></Button>
-          <Button asChild variant="secondary"><Link to="/withdraw">Go to withdrawal</Link></Button>
+        <div className="surface space-y-5 p-6">
+          {sent ? (
+            <div className="py-6 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Receipt received</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment is pending review. You will be notified once it is approved or rejected.</p>
+              <Button asChild variant="outline" className="mt-6"><Link to="/withdraw">Go to withdrawal</Link></Button>
+            </div>
+          ) : (
+            <>
+              <h2 className="font-heading text-lg font-semibold">Upload payment receipt</h2>
+              <div><label className="field-label" htmlFor="code-reference">Payment reference</label><Input id="code-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" /></div>
+              <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
+              <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Upload receipt"} <ArrowRight /></Button>
+              <p className="text-xs leading-5 text-muted-foreground">Uploading a receipt does not credit your wallet or release a code automatically.</p>
+            </>
+          )}
         </div>
       </div>
+      {codePayments.length > 0 && (
+        <section>
+          <SectionHeading title="Your receipts" />
+          <div className="surface divide-y divide-border/70">
+            {codePayments.map((item) => (
+              <div key={item.id} className="flex items-center gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.reference}</p><p className="mt-1 text-xs text-muted-foreground">{money(item.amount)}{item.rejection_reason ? ` · ${item.rejection_reason}` : ""}</p></div>
+                <StatusChip status={item.status} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

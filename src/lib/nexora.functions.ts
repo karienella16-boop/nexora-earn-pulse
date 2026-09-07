@@ -104,7 +104,12 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
   .inputValidator((data) => withdrawalInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (data.nexoraCode.trim().toLowerCase() !== VALID_NEXORA_CODE) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
+    const submittedCode = data.nexoraCode.trim().toUpperCase();
+    const { supabaseAdmin: rawCodeAdmin } = await import("@/integrations/supabase/client.server");
+    const codeAdmin = rawCodeAdmin as AnyClient;
+    const { data: codeRow } = await codeAdmin.from("withdrawal_codes").select("id, code, active, status, assigned_user_id").ilike("code", submittedCode).maybeSingle();
+    const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
+    if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
     const [{ data: wallet }, { data: profile }] = await Promise.all([
       supabase.from("wallets").select("withdrawable_balance").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
@@ -134,6 +139,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .single();
     if (error || !withdrawal) throw new Error("Unable to create withdrawal request");
     await supabaseAdmin.from("wallets").update({ withdrawable_balance: eligible - data.amount, pending_balance: data.amount }).eq("user_id", userId);
+    if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
     return withdrawal;
   });
 
