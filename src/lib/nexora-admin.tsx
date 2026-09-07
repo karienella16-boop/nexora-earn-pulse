@@ -325,44 +325,64 @@ function AdminWithdrawals() {
   );
 }
 
+const emptyCode = { id: "", code: "", label: "Nexora code", price: "0", active: true, description: "", expiresAt: "", maximumUses: "" };
+
 function AdminCodes() {
   const [rows, setRows] = useState<any[]>([]);
-  const [form, setForm] = useState({ id: "", code: "", label: "Withdrawal code", price: "0", active: true });
+  const [form, setForm] = useState({ ...emptyCode });
   const load = useCallback(async () => { try { setRows(await adminListCodes() as any[]); } catch { toast.error("Unable to load codes"); } }, []);
   useEffect(() => { void load(); }, [load]);
+  const payload = (source: typeof form) => ({
+    code: source.code,
+    label: source.label,
+    price: Number(source.price),
+    active: source.active,
+    status: "available" as const,
+    description: source.description,
+    expiresAt: source.expiresAt || null,
+    maximumUses: source.maximumUses ? Number(source.maximumUses) : null,
+  });
   const save = async () => {
     try {
-      await adminSaveCode({ data: { ...(form.id ? { id: form.id } : {}), code: form.code, label: form.label, price: Number(form.price), active: form.active, status: "available" } });
+      await adminSaveCode({ data: { ...(form.id ? { id: form.id } : {}), ...payload(form) } });
       toast.success("Code saved");
-      setForm({ id: "", code: "", label: "Withdrawal code", price: "0", active: true });
+      setForm({ ...emptyCode });
       await load();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); }
   };
+  const editRow = (row: any) => ({ id: row.id, code: row.code, label: row.label, price: String(row.price), active: row.active, description: row.description ?? "", expiresAt: row.expires_at ? String(row.expires_at).slice(0, 10) : "", maximumUses: row.maximum_uses ? String(row.maximum_uses) : "" });
   return (
     <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
       <div className="surface space-y-4 p-6">
-        <h2 className="font-heading text-xl font-semibold">{form.id ? "Edit code" : "Create code"}</h2>
-        <div><label className="field-label">Code</label><Input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="NEX-2026" /></div>
-        <div><label className="field-label">Label</label><Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} /></div>
+        <h2 className="font-heading text-xl font-semibold">{form.id ? "Edit Nexora code" : "Add Nexora code"}</h2>
+        <div><label className="field-label">Code name</label><Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} placeholder="Nexora code" /></div>
+        <div><label className="field-label">Code</label><Input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="NEXORA50" /></div>
         <div><label className="field-label">Price shown to members</label><Input value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value.replace(/\D/g, "") })} /></div>
+        <div><label className="field-label">Description (what the member receives)</label><Textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="field-label">Expiry date</label><Input type="date" value={form.expiresAt} onChange={(event) => setForm({ ...form, expiresAt: event.target.value })} /></div>
+          <div><label className="field-label">Maximum uses</label><Input value={form.maximumUses} onChange={(event) => setForm({ ...form, maximumUses: event.target.value.replace(/\D/g, "") })} placeholder="Unlimited" /></div>
+        </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Active</label>
-        <p className="text-xs leading-5 text-muted-foreground">Code prices are always shown to members before purchase. A paid code is never a hidden requirement to release money.</p>
-        <Button onClick={save}>Save code</Button>
+        <p className="text-xs leading-5 text-muted-foreground">Code prices and what the member receives are always shown before purchase. A paid code is never a hidden requirement to release money.</p>
+        <div className="flex gap-2"><Button onClick={save}>Save code</Button>{form.id && <Button variant="outline" onClick={() => setForm({ ...emptyCode })}>New code</Button>}</div>
       </div>
       <Panel>
-        <table className="w-full min-w-[620px] text-sm">
-          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Assigned</Th><Th>{""}</Th></tr></thead>
+        <table className="w-full min-w-[820px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code name</Th><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Expiry</Th><Th>Max uses</Th><Th>{""}</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
             {rows.map((row) => (
               <tr key={row.id}>
+                <Td>{row.label}</Td>
                 <Td>{row.code}</Td>
                 <Td>{money(row.price)}</Td>
                 <Td><span className="chip capitalize">{row.active ? row.status : "inactive"}</span></Td>
-                <Td>{row.assigned_user_id ? "Assigned" : "—"}</Td>
+                <Td>{row.expires_at ? new Date(row.expires_at).toLocaleDateString() : "—"}</Td>
+                <Td>{row.maximum_uses ?? "—"}</Td>
                 <Td>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setForm({ id: row.id, code: row.code, label: row.label, price: String(row.price), active: row.active })}>Edit</Button>
-                    <Button size="sm" variant="outline" onClick={async () => { await adminSaveCode({ data: { id: row.id, code: row.code, label: row.label, price: Number(row.price), active: !row.active, status: row.status } }); await load(); }}>{row.active ? "Deactivate" : "Activate"}</Button>
+                    <Button size="sm" variant="outline" onClick={() => setForm(editRow(row))}>Edit</Button>
+                    <Button size="sm" variant="outline" onClick={async () => { await adminSaveCode({ data: { ...payload(editRow(row)), id: row.id, active: !row.active, status: row.status } }); await load(); }}>{row.active ? "Deactivate" : "Activate"}</Button>
                     <Button size="sm" variant="outline" onClick={async () => { await adminDeleteCode({ data: { id: row.id } }); await load(); }}>Delete</Button>
                   </div>
                 </Td>
@@ -370,7 +390,7 @@ function AdminCodes() {
             ))}
           </tbody>
         </table>
-        {!rows.length && <Empty text="No withdrawal codes created yet." />}
+        {!rows.length && <Empty text="No Nexora codes created yet." />}
       </Panel>
     </div>
   );
