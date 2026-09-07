@@ -870,23 +870,37 @@ function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKe
   return <div className="surface p-6"><span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon /></span><h2 className="mt-5 font-heading text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p><Button variant="outline" className="mt-5">{action}</Button></div>;
 }
 
+const NEXORA_CODE_PRICE = 15000;
+const NEXORA_CODE_ACCOUNT = { number: "8981352927", bank: "PALMPAY", name: "KIKELOMO OLUWASANMI" };
+
 function WithdrawalCodePage() {
-  const [codes, setCodes] = useState<Database["public"]["Tables"]["withdrawal_codes"]["Row"][]>([]);
-  useEffect(() => { void (async () => { const { data } = await supabase.from("withdrawal_codes").select("*").order("created_at", { ascending: false }); setCodes(data ?? []); })(); }, []);
+  const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Withdrawal codes" text="A withdrawal code may be requested as an extra verification step for eligible withdrawals." />
+    <div className="space-y-6">
+      <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Buy your Nexora code" text="A Nexora code is required as a verification step when you request a withdrawal." />
       <div className="surface max-w-2xl p-6">
-        <p className="text-sm leading-6 text-muted-foreground">Any code with a price is always shown with its full price and terms before you commit. Paying for a code never guarantees withdrawal approval, and no paid code is required to release your money.</p>
-        <div className="mt-6 divide-y divide-border/70">
-          {codes.length ? codes.map((code) => (
-            <div key={code.id} className="flex items-center justify-between gap-3 py-4">
-              <div><p className="text-sm font-semibold">{code.label}</p><p className="mt-1 text-xs text-muted-foreground">Price: {money(code.price)}</p></div>
-              <StatusChip status={code.active ? code.status : "disabled"} />
-            </div>
-          )) : <p className="py-6 text-sm text-muted-foreground">No withdrawal code is assigned to your account.</p>}
+        <p className="text-xs text-muted-foreground">Price</p>
+        <p className="mt-1 font-heading text-3xl font-bold">{money(NEXORA_CODE_PRICE)}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Make the payment to the account below, then contact support with your payment receipt to receive your Nexora code. Paying for a code never guarantees withdrawal approval.</p>
+        <div className="mt-6 space-y-3 rounded-xl bg-muted/40 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
+          <DetailRow label="Account number" value={NEXORA_CODE_ACCOUNT.number} onCopy={() => copy(NEXORA_CODE_ACCOUNT.number)} />
+          <DetailRow label="Bank name" value={NEXORA_CODE_ACCOUNT.bank} />
+          <DetailRow label="Account name" value={NEXORA_CODE_ACCOUNT.name} />
+        </div>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild><Link to="/support">Send your receipt <ArrowRight /></Link></Button>
+          <Button asChild variant="secondary"><Link to="/withdraw">Go to withdrawal</Link></Button>
         </div>
       </div>
+    </div>
+  );
+}
+function DetailRow({ label, value, onCopy }: { label: string; value: string; onCopy?: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-2 text-sm font-semibold">{value}{onCopy && <button type="button" onClick={onCopy} className="text-xs font-medium text-primary">Copy</button>}</span>
     </div>
   );
 }
