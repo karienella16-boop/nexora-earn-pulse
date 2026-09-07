@@ -923,12 +923,42 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
           </div>
         </div>
         <div className="surface space-y-5 p-6">
-          {sent ? (
+          {latest?.status === "pending" ? (
             <div className="py-6 text-center">
               <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
-              <h2 className="mt-5 font-heading text-2xl font-bold">Receipt received</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment is pending review. You will be notified once it is approved or rejected.</p>
-              <Button asChild variant="outline" className="mt-6"><Link to="/withdraw">Go to withdrawal</Link></Button>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Payment under review</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">We received your receipt for {money(latest.amount)}. Your Nexora code appears here as soon as an administrator confirms the payment.</p>
+              <Button variant="outline" className="mt-6" onClick={() => void refresh()}>Refresh status</Button>
+            </div>
+          ) : latest?.status === "approved" ? (
+            <div className="py-6 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success/10 text-success"><CircleCheck /></span>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Payment confirmed</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment for {money(latest.amount)} was confirmed. Use the Nexora code below when you request a withdrawal.</p>
+              {activeCode ? (
+                <div className="mt-6 rounded-xl border border-primary/40 bg-primary/10 p-5">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Your Nexora code</p>
+                  <p className="mt-2 font-heading text-2xl font-bold tracking-[0.2em]">{activeCode.code}</p>
+                  <button type="button" onClick={() => void copy(activeCode.code)} className="mt-2 text-xs font-medium text-primary">Copy code</button>
+                </div>
+              ) : (
+                <p className="mt-6 text-sm text-muted-foreground">Your code is being issued. Tap refresh in a moment.</p>
+              )}
+              <div className="mt-6 flex justify-center gap-2">
+                <Button asChild><Link to="/withdraw">Go to withdrawal</Link></Button>
+                <Button variant="outline" onClick={() => void refresh()}>Refresh</Button>
+              </div>
+            </div>
+          ) : latest?.status === "rejected" ? (
+            <div className="py-6 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><X /></span>
+              <h2 className="mt-5 font-heading text-2xl font-bold">Payment rejected</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{latest.rejection_reason || "An administrator could not confirm this payment."} You can upload a new receipt below.</p>
+              <div className="mt-7 space-y-5 text-left">
+                <div><label className="field-label" htmlFor="code-reference-retry">Payment reference</label><Input id="code-reference-retry" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" /></div>
+                <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
+                <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Upload new receipt"} <ArrowRight /></Button>
+              </div>
             </div>
           ) : (
             <>
