@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { createContext, useContext, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,6 +27,25 @@ export const FIXED_DEPOSIT_AMOUNT = 15000;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
 const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
+const ADMIN_EMAIL = "redpay313@gmail.com";
+const autoReference = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
+
+const HideBackContext = createContext<(value: boolean) => void>(() => {});
+function useHideBack(hidden: boolean) {
+  const set = useContext(HideBackContext);
+  useEffect(() => { set(hidden); return () => set(false); }, [hidden, set]);
+}
+function BackButton() {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const goBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) router.history.back();
+    else void navigate({ to: "/dashboard" });
+  };
+  return <button type="button" onClick={goBack} className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"><ArrowLeft className="size-4" />Back</button>;
+}
+
 const navItems = [
   { label: "Home", path: "/dashboard", icon: Home },
   { label: "Wallet", path: "/wallet", icon: WalletCards },
@@ -223,6 +242,7 @@ function AppShell({ page }: { page: string }) {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hideBack, setHideBack] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -269,6 +289,7 @@ function AppShell({ page }: { page: string }) {
   );
 
   return (
+    <HideBackContext.Provider value={setHideBack}>
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
@@ -305,6 +326,7 @@ function AppShell({ page }: { page: string }) {
           </div>
         )}
         <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
+          {page !== "dashboard" && !hideBack && <BackButton />}
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
@@ -322,6 +344,7 @@ function AppShell({ page }: { page: string }) {
         <BottomNav active={location.pathname} />
       </div>
     </div>
+    </HideBackContext.Provider>
   );
 }
 
@@ -409,7 +432,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
           <div>
             <p className="eyebrow">LATEST PAYMENT</p>
             <h3 className="mt-2 font-heading text-lg font-semibold">{latestPayment.status === "approved" ? "Payment approved" : latestPayment.status === "rejected" ? "Payment rejected" : "Payment verification pending"}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{money(latestPayment.amount)} · {latestPayment.reference}{latestPayment.rejection_reason ? ` · Reason: ${latestPayment.rejection_reason}` : ""}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{money(latestPayment.amount)}{latestPayment.rejection_reason ? ` · Reason: ${latestPayment.rejection_reason}` : ""}</p>
           </div>
           <StatusChip status={latestPayment.status} />
         </section>
@@ -527,7 +550,6 @@ async function uploadReceipt(receipt: File) {
 function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods: PaymentMethod[]; payments: Payment[] }) {
   const [selected, setSelected] = useState<CarPlan | null>(null);
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
-  const [reference, setReference] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -546,13 +568,16 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     return () => { stop = true; window.clearInterval(timer); };
   }, [done, submittedRef]);
 
+  useHideBack(done && (liveStatus?.status ?? "pending") === "pending");
+
   const submit = async () => {
-    if (!selected || !method || !receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
+    if (!selected || !method || !receipt) { toast.error("Upload your payment receipt"); return; }
     setBusy(true);
     try {
       const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "car_plan", carPlanId: selected.id, paymentMethodId: method.id, amount: Number(selected.price), reference: reference.trim(), receiptPath: path } });
-      setSubmittedRef(reference.trim());
+      const autoRef = autoReference("CAR");
+      await submitPayment({ data: { kind: "car_plan", carPlanId: selected.id, paymentMethodId: method.id, amount: Number(selected.price), reference: autoRef, receiptPath: path } });
+      setSubmittedRef(autoRef);
       setDone(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
@@ -578,7 +603,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><X /></span>
           <h1 className="mt-5 font-heading text-2xl font-bold">Payment rejected</h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">{liveStatus?.rejection_reason || "An administrator could not confirm this payment."}</p>
-          <Button className="mt-6 h-12 w-full" onClick={() => { setDone(false); setLiveStatus(null); setSubmittedRef(null); setReceipt(null); setReference(""); }}>Try again <ArrowRight /></Button>
+          <Button className="mt-6 h-12 w-full" onClick={() => { setDone(false); setLiveStatus(null); setSubmittedRef(null); setReceipt(null); }}>Try again <ArrowRight /></Button>
         </div>
       </div>
     );
@@ -627,10 +652,6 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
             <Input id="plan-amount" value={money(selected.price)} readOnly className="h-10" />
           </div>
           <div>
-            <label className="field-label" htmlFor="plan-reference">Payment reference</label>
-            <Input id="plan-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" />
-          </div>
-          <div>
             <p className="field-label">Payment receipt</p>
             <ReceiptPicker receipt={receipt} onChange={setReceipt} />
           </div>
@@ -667,7 +688,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
           <div className="surface divide-y divide-border/70">
             {payments.map((payment) => (
               <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{payment.reference}</p><p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.rejection_reason ? ` · ${payment.rejection_reason}` : ""}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">Car plan payment</p><p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.rejection_reason ? ` · ${payment.rejection_reason}` : ""}</p></div>
                 <StatusChip status={payment.status} />
               </div>
             ))}
@@ -686,11 +707,11 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    if (!method || !receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
+    if (!method || !receipt) { toast.error("Upload your payment receipt"); return; }
     setBusy(true);
     try {
       const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: FIXED_DEPOSIT_AMOUNT, reference: reference.trim(), receiptPath: path } });
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: FIXED_DEPOSIT_AMOUNT, reference: autoReference("DEP"), receiptPath: path } });
       setStep("done");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
@@ -737,10 +758,6 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
               {method && <div className="mt-4"><MethodDetails method={method} /></div>}
             </div>
             <div>
-              <label className="field-label" htmlFor="deposit-reference">Payment reference</label>
-              <Input id="deposit-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" />
-            </div>
-            <div>
               <p className="field-label">Payment receipt</p>
               <ReceiptPicker receipt={receipt} onChange={setReceipt} />
             </div>
@@ -773,6 +790,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
     const timer = setInterval(() => { void load(); }, 8000);
     return () => clearInterval(timer);
   }, []);
+
+  useHideBack(checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review"));
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -850,7 +869,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
         <h2 className="font-heading text-base font-semibold">Withdrawal details</h2>
         <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-10" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
         <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-10" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
-        <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-10" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
+        <div><label className="field-label" htmlFor="wd-bank">Bank name</label><select id="wd-bank" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} required><option value="">Select your bank</option>{NIGERIAN_BANKS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}</select></div>
         <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-10" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder={`Minimum ${money(minWithdrawal)}`} required /><p className="mt-1.5 text-xs text-muted-foreground">Minimum withdrawal: {money(minWithdrawal)}</p></div>
         <div>
           <label className="field-label" htmlFor="wd-code">Nexora code</label>
@@ -875,7 +894,7 @@ function TransactionsPage({ transactions, payments }: { transactions: Transactio
             {payments.map((payment) => (
               <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Add funds"} · {payment.reference}</p>
+                  <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Add funds"}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.status === "rejected" && payment.rejection_reason ? ` · Payment rejected: ${payment.rejection_reason}` : ""}</p>
                 </div>
                 <StatusChip status={payment.status} />
@@ -932,7 +951,7 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button onClick={save}>Save changes <Check /></Button>
-          <Button asChild variant="outline"><Link to="/admin/login"><ShieldCheck />Admin dashboard</Link></Button>
+          {email.trim().toLowerCase() === ADMIN_EMAIL && <Button asChild variant="outline"><Link to="/admin/login"><ShieldCheck />Admin dashboard</Link></Button>}
           <Button variant="outline" onClick={async () => { await supabase.auth.signOut(); window.location.href = "/login"; }}><LogOut />Log out</Button>
         </div>
 
@@ -966,7 +985,6 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     bank: method?.bank_name || NEXORA_CODE_ACCOUNT.bank,
     name: method?.account_name || NEXORA_CODE_ACCOUNT.name,
   };
-  const [reference, setReference] = useState("");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [livePayments, setLivePayments] = useState<Payment[]>(payments);
@@ -993,12 +1011,11 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
   const submit = async () => {
     if (!method) { toast.error("No payment account is available right now"); return; }
-    if (!receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
+    if (!receipt) { toast.error("Upload your payment receipt"); return; }
     setBusy(true);
     try {
       const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: reference.trim(), receiptPath: path } });
-      setReference("");
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: autoReference("NXC"), receiptPath: path } });
       setReceipt(null);
       await refresh();
       toast.success("Receipt uploaded. Your payment is under review.");
@@ -1062,7 +1079,6 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
               <h2 className="mt-5 font-heading text-2xl font-bold">Payment rejected</h2>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">{latest.rejection_reason || "An administrator could not confirm this payment."} You can upload a new receipt below.</p>
               <div className="mt-7 space-y-5 text-left">
-                <div><label className="field-label" htmlFor="code-reference-retry">Payment reference</label><Input id="code-reference-retry" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" /></div>
                 <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
                 <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Upload new receipt"} <ArrowRight /></Button>
               </div>
@@ -1070,7 +1086,6 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
           ) : (
             <>
               <h2 className="font-heading text-lg font-semibold">Upload payment receipt</h2>
-              <div><label className="field-label" htmlFor="code-reference">Payment reference</label><Input id="code-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-10" /></div>
               <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
               <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Upload receipt"} <ArrowRight /></Button>
               <p className="text-xs leading-5 text-muted-foreground">Uploading a receipt does not credit your wallet or release a code automatically.</p>
@@ -1084,7 +1099,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
           <div className="surface divide-y divide-border/70">
             {codePayments.map((item) => (
               <div key={item.id} className="flex items-center gap-3 px-5 py-4">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.reference}</p><p className="mt-1 text-xs text-muted-foreground">{money(item.amount)}{item.rejection_reason ? ` · ${item.rejection_reason}` : ""}</p></div>
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">Nexora code payment</p><p className="mt-1 text-xs text-muted-foreground">{money(item.amount)}{item.rejection_reason ? ` · ${item.rejection_reason}` : ""}</p></div>
                 <StatusChip status={item.status} />
               </div>
             ))}
@@ -1297,7 +1312,7 @@ function MemberPortal({ payments }: { payments: Payment[] }) {
           {pendingPayments.length ? pendingPayments.map((payment) => (
             <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Nexora code payment"} · {payment.reference}</p>
+                <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Nexora code payment"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)} · {new Date(payment.created_at).toLocaleString()}</p>
               </div>
               <StatusChip status={payment.status} />
