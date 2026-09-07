@@ -99,26 +99,39 @@ export function AdminPage({ section }: { section: string }) {
   const label = adminNav.find(([, path]) => path === location.pathname)?.[0] ?? section.replaceAll("-", " ");
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block">
-        <Link to="/admin/dashboard" className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap className="size-5 fill-current" /></span><span className="font-heading font-bold">nexora <span className="text-primary">admin</span></span></Link>
-        <p className="nav-label mt-12">Control center</p>
-        <div className="mt-3 space-y-1">{adminNav.map(([item, path, Icon]) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[17px]" />{item}</Link>)}</div>
-        <Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={async () => { await supabase.auth.signOut(); await navigate({ to: "/admin/login", replace: true }); }}><LogOut />Sign out</Button>
-      </aside>
-      <main className="lg:pl-64">
-        <header className="border-b border-border/70">
-          <div className="flex h-16 items-center justify-between px-5 sm:px-8">
-            <div><p className="text-xs uppercase tracking-[0.16em] text-primary">ADMIN</p><p className="mt-1 font-medium capitalize">{label}</p></div>
-            <div className="flex items-center gap-3"><Bell className="size-4 text-muted-foreground" /><span className="avatar">N</span></div>
+      <header className="border-b border-border/70 bg-[linear-gradient(135deg,oklch(0.13_0.05_258),oklch(0.095_0.025_253))]">
+        <div className="shell py-6">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-5 fill-current" /></span>
+              <div className="min-w-0">
+                <p className="truncate font-heading text-xl font-bold sm:text-2xl">Nexora Earnings</p>
+                <p className="truncate text-sm text-muted-foreground">Welcome back, Admin</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Bell className="size-4 text-muted-foreground" />
+              <Button variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); await navigate({ to: "/admin/login", replace: true }); }}><LogOut />Sign out</Button>
+            </div>
           </div>
-        </header>
-        <div className="shell space-y-7 py-8">
-          <div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-3xl font-bold capitalize">{label}</h1></div>
+          <p className="mt-3 text-sm text-muted-foreground">Manage users, payments and platform settings.</p>
+          <nav className="scroll-row mt-5">
+            {adminNav.map(([item, path, Icon]) => (
+              <Link key={path} to={path} className={`flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2 text-sm transition ${location.pathname === path ? "border-primary/60 bg-primary/15 text-foreground shadow-glow" : "border-border/70 bg-card text-muted-foreground"}`}>
+                <Icon className="size-[16px]" />{item}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main>
+        <div className="shell space-y-6 py-7">
+          <div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-2xl font-bold capitalize sm:text-3xl">{label}</h1></div>
           {section === "dashboard" && <AdminDashboard />}
           {section === "users" && <AdminUsers />}
           {section === "payments" && <AdminPayments />}
           {section === "withdrawals" && <AdminWithdrawals />}
-          {section === "withdrawal-codes" && <AdminCodes />}
+          {(section === "withdrawal-codes" || section === "nexora-code") && <AdminCodes />}
           {section === "support" && <AdminSupport />}
           {section === "settings" && <AdminSettings />}
           {section === "audit-logs" && <AdminAudit />}
