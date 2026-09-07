@@ -281,6 +281,7 @@ function AppShell({ page }: { page: string }) {
         <div className="mt-3 space-y-1">{navItems.map(({ label, path, icon: Icon }) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[18px]" />{label}</Link>)}</div>
         <p className="nav-label mt-10">Account</p>
         <div className="mt-3 space-y-1">
+          <Link to="/portal" className={`side-link ${location.pathname === "/portal" ? "side-link-active" : ""}`}><ReceiptText className="size-[18px]" />Member portal</Link>
           <Link to="/notifications" className="side-link"><Bell className="size-[18px]" />Notifications</Link>
           <Link to="/security" className="side-link"><ShieldCheck className="size-[18px]" />Security</Link>
           <Link to="/support" className="side-link"><CircleHelp className="size-[18px]" />Support</Link>
@@ -314,6 +315,7 @@ function AppShell({ page }: { page: string }) {
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
           {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
+          {page === "portal" && <MemberPortal payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
           {page === "profile" && <ProfilePage profile={profile} email={email} />}
           {page === "security" && <SecurityPage />}
@@ -329,7 +331,7 @@ function AppShell({ page }: { page: string }) {
 }
 
 function titleFor(page: string) {
-  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Nexora code", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
+  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", portal: "Member portal", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Nexora code", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) {
