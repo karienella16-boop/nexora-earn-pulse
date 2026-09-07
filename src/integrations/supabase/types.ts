@@ -681,8 +681,11 @@ export type Database = {
           code: string
           created_at: string
           created_by: string | null
+          description: string
+          expires_at: string | null
           id: string
           label: string
+          maximum_uses: number | null
           notes: string | null
           price: number
           status: string
@@ -694,8 +697,11 @@ export type Database = {
           code: string
           created_at?: string
           created_by?: string | null
+          description?: string
+          expires_at?: string | null
           id?: string
           label?: string
+          maximum_uses?: number | null
           notes?: string | null
           price?: number
           status?: string
@@ -707,8 +713,11 @@ export type Database = {
           code?: string
           created_at?: string
           created_by?: string | null
+          description?: string
+          expires_at?: string | null
           id?: string
           label?: string
+          maximum_uses?: number | null
           notes?: string | null
           price?: number
           status?: string
