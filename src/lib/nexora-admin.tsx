@@ -149,38 +149,49 @@ function Td({ children }: { children: React.ReactNode }) { return <td className=
 function Empty({ text }: { text: string }) { return <p className="p-10 text-center text-sm text-muted-foreground">{text}</p>; }
 
 function AdminDashboard() {
+  const navigate = useNavigate();
   const [stats, setStats] = useState<Record<string, number> | null>(null);
   useEffect(() => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }, []);
-  const cards: [string, string, typeof Users, boolean?][] = [
-    ["Total users", "totalUsers", Users],
-    ["Active users", "activeUsers", UserCheck],
-    ["Suspended users", "suspendedUsers", UserMinus],
-    ["Banned users", "bannedUsers", UserX],
-    ["Pending payments", "pendingPayments", FileClock],
-    ["Approved payments", "approvedPayments", CircleCheck],
-    ["Rejected payments", "rejectedPayments", CircleX],
-    ["Pending withdrawals", "pendingWithdrawals", WalletCards],
-    ["Approved withdrawals", "approvedWithdrawals", BadgeCheck],
-    ["Rejected withdrawals", "rejectedWithdrawals", Ban],
-    ["Total wallet balance", "totalWalletBalance", CircleDollarSign, true],
-    ["Total admins", "totalAdmins", ShieldCheck],
+  const cards: [string, string, typeof Users, string, Record<string, string>, boolean?][] = [
+    ["Total users", "totalUsers", Users, "/admin/users", { status: "all" }],
+    ["Active users", "activeUsers", UserCheck, "/admin/users", { status: "active" }],
+    ["Suspended users", "suspendedUsers", UserMinus, "/admin/users", { status: "suspended" }],
+    ["Banned users", "bannedUsers", UserX, "/admin/users", { status: "banned" }],
+    ["Pending payments", "pendingPayments", FileClock, "/admin/payments", { status: "pending" }],
+    ["Approved payments", "approvedPayments", CircleCheck, "/admin/payments", { status: "approved" }],
+    ["Rejected payments", "rejectedPayments", CircleX, "/admin/payments", { status: "rejected" }],
+    ["Pending withdrawals", "pendingWithdrawals", WalletCards, "/admin/withdrawals", { status: "pending" }],
+    ["Approved withdrawals", "approvedWithdrawals", BadgeCheck, "/admin/withdrawals", { status: "approved" }],
+    ["Rejected withdrawals", "rejectedWithdrawals", Ban, "/admin/withdrawals", { status: "rejected" }],
+    ["Total wallet balance", "totalWalletBalance", CircleDollarSign, "/admin/users", { status: "all" }, true],
+    ["Total admins", "totalAdmins", ShieldCheck, "/admin/users", { status: "all" }],
   ];
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-      {cards.map(([label, key, Icon, isMoney]) => (
-        <div key={key} className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 shadow-glow">
+      {cards.map(([label, key, Icon, path, search, isMoney]) => (
+        <button
+          type="button"
+          key={key}
+          onClick={() => void navigate({ to: path, search } as any)}
+          className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 text-left shadow-glow transition hover:border-primary/60 hover:brightness-110 active:scale-[0.98]"
+        >
           <div className="flex items-center gap-2">
             <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Icon className="size-4" /></span>
             <p className="min-w-0 truncate text-xs text-muted-foreground">{label}</p>
           </div>
           <p className="mt-3 font-heading text-xl font-bold sm:text-2xl">{stats ? (isMoney ? money(stats[key] ?? 0) : stats[key] ?? 0) : "—"}</p>
-        </div>
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-primary">View <ArrowRight className="size-3" /></p>
+        </button>
       ))}
     </div>
   );
 }
 
+
 function AdminUsers() {
+  const location = useLocation();
+  const initialStatus = String((location.search as any)?.status ?? "all");
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<any[]>([]);
   const [detail, setDetail] = useState<any | null>(null);
@@ -192,14 +203,17 @@ function AdminUsers() {
     try { await adminSetUserStatus({ data: { userId, status } }); toast.success("Member updated"); await load(search); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
   };
+  const visible = statusFilter === "all" ? rows : rows.filter((row) => row.account_status === statusFilter);
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">{["all", "active", "suspended", "banned"].map((item) => <Button key={item} size="sm" variant={statusFilter === item ? "default" : "outline"} onClick={() => setStatusFilter(item)} className="capitalize">{item}</Button>)}</div>
       <div className="flex gap-3"><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name, phone or country" className="h-11 sm:max-w-sm" /><Button onClick={() => void load(search)}>Search</Button></div>
+
       <Panel>
         <table className="w-full min-w-[900px] text-sm">
           <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Phone</Th><Th>Country</Th><Th>Balance</Th><Th>Status</Th><Th>Actions</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
-            {rows.map((row) => (
+            {visible.map((row) => (
               <tr key={row.id}>
                 <Td>{row.first_name || "—"}</Td>
                 <Td>{row.phone || "—"}</Td>
@@ -217,7 +231,7 @@ function AdminUsers() {
             ))}
           </tbody>
         </table>
-        {!rows.length && <Empty text="No members match this search." />}
+        {!visible.length && <Empty text="No members match this view." />}
       </Panel>
       {detail && (
         <div className="surface space-y-4 p-6">
@@ -236,19 +250,26 @@ function AdminUsers() {
 }
 
 function AdminPayments() {
+  const location = useLocation();
   const [rows, setRows] = useState<any[]>([]);
-  const [filter, setFilter] = useState("pending");
+  const [filter, setFilter] = useState(String((location.search as any)?.status ?? "pending"));
   const [reason, setReason] = useState<Record<string, string>>({});
+  const [viewer, setViewer] = useState<{ row: any; url: string } | null>(null);
   const load = useCallback(async (status: string) => {
     try { setRows(await adminListPayments({ data: { status } }) as any[]); } catch { toast.error("Unable to load payments"); }
   }, []);
   useEffect(() => { void load(filter); }, [filter, load]);
   const review = async (id: string, decision: "approved" | "rejected") => {
-    try { await adminReviewPayment({ data: { paymentId: id, decision, reason: reason[id] } }); toast.success(`Payment ${decision}`); await load(filter); }
+    try {
+      await adminReviewPayment({ data: { paymentId: id, decision, reason: reason[id] } });
+      toast.success(`Payment ${decision}`);
+      setViewer(null);
+      await load(filter);
+    }
     catch (error) { toast.error(error instanceof Error ? error.message : "Review failed"); }
   };
-  const openReceipt = async (path: string) => {
-    try { const { url } = await getReceiptUrl({ data: { path } }); window.open(url, "_blank", "noopener"); }
+  const openReceipt = async (row: any) => {
+    try { const { url } = await getReceiptUrl({ data: { path: row.receipt_path } }); setViewer({ row, url }); }
     catch { toast.error("Unable to open the receipt"); }
   };
   return (
@@ -268,7 +289,7 @@ function AdminPayments() {
                 <Td><span className="chip capitalize">{row.status}</span></Td>
                 <Td>
                   <div className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" disabled={!row.receipt_path} onClick={() => void openReceipt(row.receipt_path)}>Receipt</Button>
+                    <Button size="sm" variant="outline" disabled={!row.receipt_path} onClick={() => void openReceipt(row)}>View receipt</Button>
                     {row.status === "pending" && (
                       <>
                         <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason" className="h-9 w-44" />
@@ -284,12 +305,38 @@ function AdminPayments() {
         </table>
         {!rows.length && <Empty text="No payments in this view." />}
       </Panel>
+      {viewer && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setViewer(null)}>
+          <div className="surface max-h-[90vh] w-full max-w-xl overflow-y-auto p-5" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="truncate font-heading text-lg font-semibold">{viewer.row.member?.first_name || "Member"} · {money(viewer.row.amount)}</h2>
+                <p className="truncate text-xs text-muted-foreground">{viewer.row.reference} · <span className="capitalize">{viewer.row.status}</span></p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setViewer(null)}>Close</Button>
+            </div>
+            <img src={viewer.url} alt="Payment receipt uploaded by the member" className="mt-4 w-full rounded-2xl border border-border/70 bg-card object-contain" />
+            <a href={viewer.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline">Open the file in a new tab</a>
+            {viewer.row.status === "pending" && (
+              <div className="mt-4 space-y-3">
+                <Input value={reason[viewer.row.id] ?? ""} onChange={(event) => setReason({ ...reason, [viewer.row.id]: event.target.value })} placeholder="Rejection reason (shown to the member)" className="h-11" />
+                <div className="flex gap-2">
+                  <Button className="flex-1" onClick={() => void review(viewer.row.id, "approved")}>Approve payment</Button>
+                  <Button className="flex-1" variant="outline" onClick={() => void review(viewer.row.id, "rejected")}>Reject payment</Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 function AdminWithdrawals() {
+  const location = useLocation();
   const [rows, setRows] = useState<any[]>([]);
+  const [filter, setFilter] = useState(String((location.search as any)?.status ?? "all"));
   const [note, setNote] = useState<Record<string, string>>({});
   const load = useCallback(async () => { try { setRows(await adminListWithdrawals() as any[]); } catch { toast.error("Unable to load withdrawals"); } }, []);
   useEffect(() => { void load(); }, [load]);
@@ -297,33 +344,38 @@ function AdminWithdrawals() {
     try { await adminReviewWithdrawal({ data: { withdrawalId: id, status, note: note[id] } }); toast.success("Withdrawal updated"); await load(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
   };
+  const visible = filter === "all" ? rows : rows.filter((row) => row.status === filter);
   return (
-    <Panel>
-      <table className="w-full min-w-[980px] text-sm">
-        <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Reference</Th><Th>Amount</Th><Th>Destination</Th><Th>Status</Th><Th>Review</Th></tr></thead>
-        <tbody className="divide-y divide-border/70">
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <Td>{row.reference}</Td>
-              <Td>{money(row.amount)}</Td>
-              <Td>{row.bank_name} ****{row.account_number_last4}</Td>
-              <Td><span className="chip capitalize">{String(row.status).replaceAll("_", " ")}</span></Td>
-              <Td>
-                <div className="flex items-center gap-2">
-                  <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
-                  <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
-                  <Button size="sm" variant="outline" onClick={() => void review(row.id, "under_review")}>Under review</Button>
-                  <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
-                </div>
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length && <Empty text="No withdrawal requests yet." />}
-    </Panel>
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">{["all", "pending", "under_review", "approved", "rejected"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item.replaceAll("_", " ")}</Button>)}</div>
+      <Panel>
+        <table className="w-full min-w-[980px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Reference</Th><Th>Amount</Th><Th>Destination</Th><Th>Status</Th><Th>Review</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {visible.map((row) => (
+              <tr key={row.id}>
+                <Td>{row.reference}</Td>
+                <Td>{money(row.amount)}</Td>
+                <Td>{row.bank_name} ****{row.account_number_last4}</Td>
+                <Td><span className="chip capitalize">{String(row.status).replaceAll("_", " ")}</span></Td>
+                <Td>
+                  <div className="flex items-center gap-2">
+                    <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
+                    <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
+                    <Button size="sm" variant="outline" onClick={() => void review(row.id, "under_review")}>Under review</Button>
+                    <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
+                  </div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!visible.length && <Empty text="No withdrawal requests in this view." />}
+      </Panel>
+    </div>
   );
 }
+
 
 const emptyCode = { id: "", code: "", label: "Nexora code", price: "0", active: true, description: "", expiresAt: "", maximumUses: "" };
 
