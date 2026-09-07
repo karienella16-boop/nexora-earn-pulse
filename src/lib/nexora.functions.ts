@@ -106,7 +106,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
     ]);
     if (profile?.account_status !== "active") throw new Error("Your account is not currently eligible for withdrawals");
-    const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 100000);
+    const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 5000);
     const eligible = Number(wallet?.withdrawable_balance ?? 0);
     if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
     if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");

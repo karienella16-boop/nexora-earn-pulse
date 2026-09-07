@@ -23,7 +23,7 @@ type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
 type CarPlan = Database["public"]["Tables"]["car_plans"]["Row"];
 type Payment = Database["public"]["Tables"]["payments"]["Row"];
 
-export const WITHDRAWAL_THRESHOLD = 100000;
+export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 15000;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
@@ -340,7 +340,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
         <div>
           <div className="flex items-center gap-2 text-sm font-medium text-primary"><span>♛</span> Premium member</div>
           <h2 className="mt-3 font-heading text-2xl font-bold sm:text-3xl">Welcome bonus</h2>
-          <p className="mt-2 font-heading text-4xl font-bold text-primary">{money(300000)}</p>
+          <p className="mt-2 font-heading text-4xl font-bold text-primary">{money(30000)}</p>
           <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">This is promotional credit, not cash. It is added to your account at sign-up, is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button asChild variant="secondary"><Link to="/earn">Order car <ArrowRight /></Link></Button>
@@ -906,7 +906,7 @@ function LegalPage({ page }: { page: string }) {
       <article className="surface space-y-7 p-6 text-sm leading-7 text-muted-foreground sm:p-9">
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Welcome bonus and promotional rewards" : "Account information"}</h2>
-          <p className="mt-2">{terms ? `The ₦300,000.00 welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
+          <p className="mt-2">{terms ? `The ₦30,000.00 welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
         </div>
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Payments and withdrawals" : "Wallet activity"}</h2>

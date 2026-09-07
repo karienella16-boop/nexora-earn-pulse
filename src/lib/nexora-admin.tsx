@@ -382,9 +382,9 @@ function AdminSettings() {
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="surface space-y-4 p-6">
         <h2 className="font-heading text-xl font-semibold">Withdrawal & deposit</h2>
-        <div><label className="field-label">Minimum withdrawal balance</label><Input value={value("withdrawal_threshold", "100000")} onChange={(event) => setSettings({ ...settings, withdrawal_threshold: event.target.value.replace(/\D/g, "") })} /></div>
+        <div><label className="field-label">Minimum withdrawal balance</label><Input value={value("withdrawal_threshold", "5000")} onChange={(event) => setSettings({ ...settings, withdrawal_threshold: event.target.value.replace(/\D/g, "") })} /></div>
         <div><label className="field-label">Fixed add funds amount</label><Input value={value("deposit_fixed_amount", "15000")} onChange={(event) => setSettings({ ...settings, deposit_fixed_amount: event.target.value.replace(/\D/g, "") })} /></div>
-        <Button onClick={() => void saveSettings({ withdrawal_threshold: Number(value("withdrawal_threshold", "100000")), deposit_fixed_amount: Number(value("deposit_fixed_amount", "15000")) })}>Save settings</Button>
+        <Button onClick={() => void saveSettings({ withdrawal_threshold: Number(value("withdrawal_threshold", "5000")), deposit_fixed_amount: Number(value("deposit_fixed_amount", "15000")) })}>Save settings</Button>
       </div>
       <div className="surface space-y-4 p-6">
         <h2 className="font-heading text-xl font-semibold">Support details</h2>
