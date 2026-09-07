@@ -16,6 +16,7 @@ import { Route as EarnRouteImport } from './routes/earn'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NexoraCodeRouteImport } from './routes/nexora-code'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -68,6 +69,11 @@ const NexoraCodeRoute = NexoraCodeRouteImport.update({
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/nexora-code': typeof NexoraCodeRoute
   '/notifications': typeof NotificationsRoute
+  '/portal': typeof PortalRoute
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/nexora-code': typeof NexoraCodeRoute
   '/notifications': typeof NotificationsRoute
+  '/portal': typeof PortalRoute
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
@@ -224,6 +232,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/nexora-code': typeof NexoraCodeRoute
   '/notifications': typeof NotificationsRoute
+  '/portal': typeof PortalRoute
   '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/nexora-code'
     | '/notifications'
+    | '/portal'
     | '/privacy'
     | '/profile'
     | '/register'
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/nexora-code'
     | '/notifications'
+    | '/portal'
     | '/privacy'
     | '/profile'
     | '/register'
@@ -307,6 +318,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/nexora-code'
     | '/notifications'
+    | '/portal'
     | '/privacy'
     | '/profile'
     | '/register'
@@ -335,6 +347,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NexoraCodeRoute: typeof NexoraCodeRoute
   NotificationsRoute: typeof NotificationsRoute
+  PortalRoute: typeof PortalRoute
   PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
@@ -404,6 +417,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -543,6 +563,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NexoraCodeRoute: NexoraCodeRoute,
   NotificationsRoute: NotificationsRoute,
+  PortalRoute: PortalRoute,
   PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
