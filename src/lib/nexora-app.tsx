@@ -312,7 +312,7 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
           {page === "profile" && <ProfilePage profile={profile} email={email} />}
@@ -714,7 +714,7 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   );
 }
 
-function WithdrawPage({ wallet, codePrice }: { wallet: Wallet; codePrice: number }) {
+function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; codePrice: number; minWithdrawal: number }) {
   const eligible = Number(wallet.withdrawable_balance);
   const available = eligible >= WITHDRAWAL_THRESHOLD;
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
@@ -724,6 +724,8 @@ function WithdrawPage({ wallet, codePrice }: { wallet: Wallet; codePrice: number
     event.preventDefault();
     const amount = Number(form.amount);
     if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
+    if (amount < minWithdrawal) { toast.error(`The minimum withdrawal amount is ${money(minWithdrawal)}`); return; }
+    if (amount > eligible) { toast.error("Amount is higher than your eligible balance"); return; }
     setBusy(true);
     try {
       await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
@@ -765,7 +767,7 @@ function WithdrawPage({ wallet, codePrice }: { wallet: Wallet; codePrice: number
             <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
             <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-12" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
             <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
-            <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
+            <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder={`Minimum ${money(minWithdrawal)}`} required /><p className="mt-2 text-xs text-muted-foreground">Minimum withdrawal: {money(minWithdrawal)}</p></div>
             <div>
               <label className="field-label" htmlFor="wd-code">Nexora code</label>
               <Input id="wd-code" className="h-12" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
