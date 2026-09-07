@@ -116,8 +116,10 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     ]);
     if (profile?.account_status !== "active") throw new Error("Your account is not currently eligible for withdrawals");
     const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 5000);
+    const minimumWithdrawal = await readNumberSetting(supabase, "minimum_withdrawal", 20000);
     const eligible = Number(wallet?.withdrawable_balance ?? 0);
     if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
+    if (data.amount < minimumWithdrawal) throw new Error(`The minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}`);
     if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");
 
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
