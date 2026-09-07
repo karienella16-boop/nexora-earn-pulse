@@ -718,7 +718,7 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
 
 function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; codePrice: number; minWithdrawal: number }) {
   const eligible = Number(wallet.withdrawable_balance);
-  const available = eligible >= WITHDRAWAL_THRESHOLD;
+  
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
