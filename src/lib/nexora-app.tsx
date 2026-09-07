@@ -329,7 +329,7 @@ function AppShell({ page }: { page: string }) {
 }
 
 function titleFor(page: string) {
-  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Withdrawal codes", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
+  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Nexora code", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) {
@@ -355,56 +355,56 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   const latestPayment = payments[0];
   return (
     <div className="space-y-6">
-      <section className="balance-card">
-        <div className="flex items-start justify-between gap-4">
+      <section className="balance-card !p-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">Total Balance</p>
-            <p className="mt-2 font-heading text-4xl font-bold tracking-tight sm:text-5xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
+            <p className="text-xs text-muted-foreground">Total Balance</p>
+            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
           </div>
-          <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
+          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-background/60 p-4"><p className="text-sm text-muted-foreground">Available</p><p className="mt-1.5 font-heading text-xl font-bold">{hidden ? "₦••••••" : money(wallet.available_balance)}</p></div>
-          <div className="rounded-2xl bg-background/60 p-4"><p className="text-sm text-muted-foreground">Pending</p><p className="mt-1.5 font-heading text-xl font-bold">{hidden ? "₦••••••" : money(wallet.pending_balance)}</p></div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.available_balance)}</p></div>
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.pending_balance)}</p></div>
         </div>
-        <div className="mt-7 grid grid-cols-4 gap-2 sm:gap-4">
-          <QuickAction to="/deposit" icon={Plus} label="Add Funds" active />
+        <div className="mt-5 grid grid-cols-4 gap-2">
+          <QuickAction to="/nexora-code" icon={ShieldCheck} label="Nexora" active />
           <QuickAction to="/withdraw" icon={ArrowUpRight} label="Withdraw" />
           <QuickAction to="/earn" icon={Zap} label="Earn Now" />
           <QuickAction to="/transactions" icon={History} label="History" />
         </div>
       </section>
 
-      <Link to="/earn" className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-5 shadow-glow transition hover:brightness-110">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white/20"><Zap className="size-6 text-white" /></span>
+      <Link to="/earn" className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-4 shadow-glow transition hover:brightness-110">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20"><Zap className="size-4 text-white" /></span>
         <span className="min-w-0">
-          <span className="block font-heading text-lg font-bold text-white">Earn Now</span>
-          <span className="mt-0.5 block truncate text-sm text-white/80">Order a car plan and earn promotional rewards</span>
+          <span className="block font-heading text-base font-bold text-white">Earn Now</span>
+          <span className="mt-0.5 block truncate text-xs text-white/80">Order a car plan and earn promotional rewards</span>
         </span>
-        <ChevronRight className="ml-auto size-6 shrink-0 text-white" />
+        <ChevronRight className="ml-auto size-5 shrink-0 text-white" />
       </Link>
 
-      <Link to="/earn" className="surface flex items-start gap-4 p-6 transition hover:border-primary/50">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gift className="size-6" /></span>
+      <Link to="/earn" className="surface flex items-start gap-3 p-4 transition hover:border-primary/50">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Gift className="size-4" /></span>
         <span className="min-w-0">
-          <span className="block font-heading text-lg font-bold">Discover New Income</span>
-          <span className="mt-1 block text-sm leading-6 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</span>
-          <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary">Explore Rewards <ArrowRight className="size-4" /></span>
+          <span className="block font-heading text-base font-bold">Discover New Income</span>
+          <span className="mt-1 block text-xs leading-5 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</span>
+          <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">Explore Rewards <ArrowRight className="size-3.5" /></span>
         </span>
       </Link>
 
-      <section className="welcome-card">
+      <section className="welcome-card !p-4">
         <div>
-          <div className="flex items-center gap-2 text-sm font-medium text-primary"><span>♛</span> Premium member</div>
-          <h2 className="mt-3 font-heading text-2xl font-bold">Welcome back, {profile.first_name || "there"}!</h2>
-          <p className="mt-2 font-heading text-3xl font-bold text-primary">{money(30000)} welcome bonus</p>
-          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">This is promotional credit, not cash. It is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button asChild variant="secondary"><Link to="/terms">Read the terms</Link></Button>
+          <div className="flex items-center gap-2 text-xs font-medium text-primary"><span>♛</span> Premium member</div>
+          <h2 className="mt-2 font-heading text-lg font-bold">Welcome back, {profile.first_name || "there"}!</h2>
+          <p className="mt-1 font-heading text-xl font-bold text-primary">{money(30000)} welcome bonus</p>
+          <p className="mt-2 max-w-md text-xs leading-5 text-muted-foreground">This is promotional credit, not cash. It is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button asChild size="sm" variant="secondary"><Link to="/terms">Read the terms</Link></Button>
           </div>
         </div>
-        <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-56 opacity-80 sm:block" width={1024} height={1024} />
+        <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-40 opacity-80 sm:block" width={1024} height={1024} />
       </section>
 
       {latestPayment && (
@@ -441,7 +441,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
 function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) {
   return (
     <Link to={to} className="group flex flex-col items-center gap-2">
-      <span className={`grid size-14 place-items-center rounded-2xl border transition group-hover:border-primary/60 ${active ? "border-primary bg-primary text-primary-foreground shadow-glow" : "border-border bg-background/60 text-foreground"}`}><Icon className="size-6" /></span>
+      <span className={`grid size-11 place-items-center rounded-xl border transition group-hover:border-primary/60 ${active ? "border-primary bg-primary text-primary-foreground shadow-glow" : "border-border bg-background/60 text-foreground"}`}><Icon className="size-5" /></span>
       <span className="text-center text-xs text-muted-foreground group-hover:text-foreground">{label}</span>
     </Link>
   );
@@ -717,77 +717,66 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
 function WithdrawPage({ wallet }: { wallet: Wallet }) {
   const eligible = Number(wallet.withdrawable_balance);
   const available = eligible >= WITHDRAWAL_THRESHOLD;
-  const [review, setReview] = useState(false);
-  const [amount, setAmount] = useState(available ? String(eligible) : "");
-  const [bank, setBank] = useState({ bankName: "", accountName: "", accountNumber: "" });
+  const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
   const [busy, setBusy] = useState(false);
-  const submit = async () => {
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const amount = Number(form.amount);
+    if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
     setBusy(true);
     try {
-      await requestWithdrawal({ data: { amount: Number(amount), ...bank } });
+      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
       toast.success("Withdrawal request submitted and is now pending review");
-      setReview(false);
+      setForm({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Withdrawal could not be submitted");
     }
     setBusy(false);
   };
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Eligibility is checked again securely before a request is created." />
+    <div className="space-y-6">
+      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Enter your payout details and your Nexora code. Every request is checked before payout." />
       {!available ? (
-        <div className="surface border-warning/30 p-7">
+        <div className="surface border-warning/30 p-6">
           <div className="flex items-start gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-warning/10 text-warning"><LockKeyhole /></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-warning/10 text-warning"><LockKeyhole /></span>
             <div className="flex-1">
-              <h2 className="font-heading text-xl font-semibold">Withdrawal unavailable</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Keep going — you are on your way to the minimum eligible balance.</p>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <h2 className="font-heading text-lg font-semibold">Withdrawal unavailable</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">You need a minimum eligible balance of {money(WITHDRAWAL_THRESHOLD)} before you can request a withdrawal.</p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-3">
                 <BalanceStat label="Minimum balance" value={money(WITHDRAWAL_THRESHOLD)} />
                 <BalanceStat label="Eligible balance" value={money(eligible)} />
                 <BalanceStat label="Remaining" value={money(Math.max(WITHDRAWAL_THRESHOLD - eligible, 0))} />
               </div>
-              <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-6" />
+              <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-5" />
             </div>
-          </div>
-        </div>
-      ) : !review ? (
-        <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-          <div className="balance-card">
-            <p className="text-sm text-success">Withdrawal available ✓</p>
-            <p className="mt-3 font-heading text-4xl font-bold">{money(eligible)}</p>
-            <Button onClick={() => setReview(true)} size="lg" className="mt-8 h-12 w-full">Withdraw now <ArrowRight /></Button>
-          </div>
-          <div className="surface space-y-4 p-6">
-            <h2 className="font-heading text-xl font-semibold">Destination account</h2>
-            <Input aria-label="Bank name" placeholder="Bank name" value={bank.bankName} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} />
-            <Input aria-label="Account name" placeholder="Account holder name" value={bank.accountName} onChange={(e) => setBank({ ...bank, accountName: e.target.value })} />
-            <Input aria-label="Account number" placeholder="10 digit account number" value={bank.accountNumber} onChange={(e) => setBank({ ...bank, accountNumber: e.target.value.replace(/\D/g, "") })} />
-            <Input aria-label="Withdrawal amount" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-xl">
-          <div className="surface p-7">
-            <Button variant="ghost" onClick={() => setReview(false)}>← Back</Button>
-            <h2 className="mt-5 font-heading text-2xl font-bold">Review withdrawal</h2>
-            <div className="mt-6 divide-y divide-border/70 rounded-xl border border-border">
-              <ReviewRow label="Amount" value={money(amount)} />
-              <ReviewRow label="Fee" value={money(0)} />
-              <ReviewRow label="You receive" value={money(amount)} />
-              <ReviewRow label="Destination" value={`****${bank.accountNumber.slice(-4) || "0000"}`} />
-              <ReviewRow label="Processing time" value="1–3 business days" />
-            </div>
-            <p className="mt-5 rounded-xl bg-warning/10 p-4 text-sm leading-6 text-warning">No paid code is required to release your money. Any code with a price is always shown with its full price before you commit.</p>
-            <Button onClick={submit} disabled={busy} size="lg" className="mt-6 h-12 w-full">{busy ? "Submitting…" : "Confirm withdrawal"}<ShieldCheck /></Button>
+        <div className="grid gap-5 lg:grid-cols-[0.75fr_1.25fr]">
+          <div className="balance-card">
+            <p className="text-sm text-success">Withdrawal available ✓</p>
+            <p className="mt-2 font-heading text-3xl font-bold">{money(eligible)}</p>
+            <p className="mt-2 text-xs text-muted-foreground">Eligible balance you can request</p>
           </div>
+          <form onSubmit={submit} className="surface space-y-4 p-6">
+            <h2 className="font-heading text-lg font-semibold">Withdrawal details</h2>
+            <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
+            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
+            <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-12" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
+            <div><label className="field-label" htmlFor="wd-amount">Amount to withdraw</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
+            <div>
+              <label className="field-label" htmlFor="wd-code">Nexora code</label>
+              <Input id="wd-code" className="h-12" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
+              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(15000)}.</p>
+            </div>
+            <Button type="submit" disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
+          </form>
         </div>
       )}
     </div>
   );
-}
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return <div className="flex justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>;
 }
 
 function TransactionsPage({ transactions, payments }: { transactions: Transaction[]; payments: Payment[] }) {
@@ -856,7 +845,10 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
           <div><label className="field-label">First name</label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div><label className="field-label">Country</label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" /></div>
         </div>
-        <Button onClick={save} className="mt-6">Save changes <Check /></Button>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Button onClick={save}>Save changes <Check /></Button>
+          <Button variant="outline" onClick={async () => { await supabase.auth.signOut(); window.location.href = "/login"; }}><LogOut />Log out</Button>
+        </div>
       </div>
     </div>
   );
@@ -878,23 +870,37 @@ function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKe
   return <div className="surface p-6"><span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon /></span><h2 className="mt-5 font-heading text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p><Button variant="outline" className="mt-5">{action}</Button></div>;
 }
 
+const NEXORA_CODE_PRICE = 15000;
+const NEXORA_CODE_ACCOUNT = { number: "8981352927", bank: "PALMPAY", name: "KIKELOMO OLUWASANMI" };
+
 function WithdrawalCodePage() {
-  const [codes, setCodes] = useState<Database["public"]["Tables"]["withdrawal_codes"]["Row"][]>([]);
-  useEffect(() => { void (async () => { const { data } = await supabase.from("withdrawal_codes").select("*").order("created_at", { ascending: false }); setCodes(data ?? []); })(); }, []);
+  const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Withdrawal codes" text="A withdrawal code may be requested as an extra verification step for eligible withdrawals." />
+    <div className="space-y-6">
+      <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Buy your Nexora code" text="A Nexora code is required as a verification step when you request a withdrawal." />
       <div className="surface max-w-2xl p-6">
-        <p className="text-sm leading-6 text-muted-foreground">Any code with a price is always shown with its full price and terms before you commit. Paying for a code never guarantees withdrawal approval, and no paid code is required to release your money.</p>
-        <div className="mt-6 divide-y divide-border/70">
-          {codes.length ? codes.map((code) => (
-            <div key={code.id} className="flex items-center justify-between gap-3 py-4">
-              <div><p className="text-sm font-semibold">{code.label}</p><p className="mt-1 text-xs text-muted-foreground">Price: {money(code.price)}</p></div>
-              <StatusChip status={code.active ? code.status : "disabled"} />
-            </div>
-          )) : <p className="py-6 text-sm text-muted-foreground">No withdrawal code is assigned to your account.</p>}
+        <p className="text-xs text-muted-foreground">Price</p>
+        <p className="mt-1 font-heading text-3xl font-bold">{money(NEXORA_CODE_PRICE)}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Make the payment to the account below, then contact support with your payment receipt to receive your Nexora code. Paying for a code never guarantees withdrawal approval.</p>
+        <div className="mt-6 space-y-3 rounded-xl bg-muted/40 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
+          <DetailRow label="Account number" value={NEXORA_CODE_ACCOUNT.number} onCopy={() => copy(NEXORA_CODE_ACCOUNT.number)} />
+          <DetailRow label="Bank name" value={NEXORA_CODE_ACCOUNT.bank} />
+          <DetailRow label="Account name" value={NEXORA_CODE_ACCOUNT.name} />
+        </div>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild><Link to="/support">Send your receipt <ArrowRight /></Link></Button>
+          <Button asChild variant="secondary"><Link to="/withdraw">Go to withdrawal</Link></Button>
         </div>
       </div>
+    </div>
+  );
+}
+function DetailRow({ label, value, onCopy }: { label: string; value: string; onCopy?: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-2 text-sm font-semibold">{value}{onCopy && <button type="button" onClick={onCopy} className="text-xs font-medium text-primary">Copy</button>}</span>
     </div>
   );
 }
