@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Activity, ArrowDownLeft, ArrowRight, BadgeCheck, Bell, Car, Check, CircleHelp, Eye, EyeOff, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, ChevronRight, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,10 +31,30 @@ const money = (value: number | string | null | undefined) => `₦${Number(value 
 const navItems = [
   { label: "Home", path: "/dashboard", icon: Home },
   { label: "Wallet", path: "/wallet", icon: WalletCards },
-  { label: "Order car", path: "/earn", icon: Car },
-  { label: "Activity", path: "/transactions", icon: Activity },
+  { label: "Earn", path: "/earn", icon: Zap },
+  { label: "Activity", path: "/transactions", icon: History },
   { label: "Profile", path: "/profile", icon: UserRound },
 ];
+
+const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+function underThousand(n: number): string {
+  if (n < 20) return ones[n]!;
+  if (n < 100) return [tens[Math.floor(n / 10)]!, ones[n % 10]!].filter(Boolean).join(" ");
+  return [`${ones[Math.floor(n / 100)]!} Hundred`, underThousand(n % 100)].filter(Boolean).join(" ");
+}
+function nairaInWords(value: number | string | null | undefined): string {
+  const n = Math.floor(Math.abs(Number(value ?? 0)));
+  if (n === 0) return "Zero Naira";
+  const parts: string[] = [];
+  const units: [number, string][] = [[1_000_000_000, "Billion"], [1_000_000, "Million"], [1_000, "Thousand"]];
+  let rest = n;
+  for (const [unit, label] of units) {
+    if (rest >= unit) { parts.push(`${underThousand(Math.floor(rest / unit))} ${label}`); rest %= unit; }
+  }
+  if (rest > 0) parts.push(underThousand(rest));
+  return `${parts.join(" ")} Naira`;
+}
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -334,47 +354,58 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   const [hidden, setHidden] = useState(false);
   const latestPayment = payments[0];
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="PERSONAL OVERVIEW" title={`Welcome back, ${profile.first_name || "there"}.`} text="Your wallet activity, promotional rewards and next steps in one place." />
+    <div className="space-y-6">
+      <section className="balance-card">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">Total Balance</p>
+            <p className="mt-2 font-heading text-4xl font-bold tracking-tight sm:text-5xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
+          </div>
+          <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-background/60 p-4"><p className="text-sm text-muted-foreground">Available</p><p className="mt-1.5 font-heading text-xl font-bold">{hidden ? "₦••••••" : money(wallet.available_balance)}</p></div>
+          <div className="rounded-2xl bg-background/60 p-4"><p className="text-sm text-muted-foreground">Pending</p><p className="mt-1.5 font-heading text-xl font-bold">{hidden ? "₦••••••" : money(wallet.pending_balance)}</p></div>
+        </div>
+        <div className="mt-7 grid grid-cols-4 gap-2 sm:gap-4">
+          <QuickAction to="/deposit" icon={Plus} label="Add Funds" active />
+          <QuickAction to="/withdraw" icon={ArrowUpRight} label="Withdraw" />
+          <QuickAction to="/earn" icon={Zap} label="Earn Now" />
+          <QuickAction to="/transactions" icon={History} label="History" />
+        </div>
+      </section>
+
+      <Link to="/earn" className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-5 shadow-glow transition hover:brightness-110">
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white/20"><Zap className="size-6 text-white" /></span>
+        <span className="min-w-0">
+          <span className="block font-heading text-lg font-bold text-white">Earn Now</span>
+          <span className="mt-0.5 block truncate text-sm text-white/80">Order a car plan and earn promotional rewards</span>
+        </span>
+        <ChevronRight className="ml-auto size-6 shrink-0 text-white" />
+      </Link>
+
+      <Link to="/earn" className="surface flex items-start gap-4 p-6 transition hover:border-primary/50">
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gift className="size-6" /></span>
+        <span className="min-w-0">
+          <span className="block font-heading text-lg font-bold">Discover New Income</span>
+          <span className="mt-1 block text-sm leading-6 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</span>
+          <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary">Explore Rewards <ArrowRight className="size-4" /></span>
+        </span>
+      </Link>
+
       <section className="welcome-card">
         <div>
           <div className="flex items-center gap-2 text-sm font-medium text-primary"><span>♛</span> Premium member</div>
-          <h2 className="mt-3 font-heading text-2xl font-bold sm:text-3xl">Welcome bonus</h2>
-          <p className="mt-2 font-heading text-4xl font-bold text-primary">{money(30000)}</p>
-          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">This is promotional credit, not cash. It is added to your account at sign-up, is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
+          <h2 className="mt-3 font-heading text-2xl font-bold">Welcome back, {profile.first_name || "there"}!</h2>
+          <p className="mt-2 font-heading text-3xl font-bold text-primary">{money(30000)} welcome bonus</p>
+          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">This is promotional credit, not cash. It is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Button asChild variant="secondary"><Link to="/earn">Order car <ArrowRight /></Link></Button>
-            <Button asChild variant="ghost"><Link to="/terms">Read the terms</Link></Button>
+            <Button asChild variant="secondary"><Link to="/terms">Read the terms</Link></Button>
           </div>
         </div>
         <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-56 opacity-80 sm:block" width={1024} height={1024} />
       </section>
-
-      <section className="balance-card">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground">Total balance</p>
-            <div className="mt-3 flex items-center gap-3">
-              <p className="font-heading text-4xl font-bold">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
-              <Button variant="ghost" size="icon" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff /> : <Eye />}</Button>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">Includes promotional credit of {money(wallet.promotional_balance)}</p>
-          </div>
-          <WalletCards className="size-7 text-primary" />
-        </div>
-        <div className="mt-8 grid grid-cols-2 gap-3 border-t border-border/70 pt-5">
-          <BalanceStat label="Available" value={money(wallet.available_balance)} />
-          <BalanceStat label="Pending" value={money(wallet.pending_balance)} />
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <QuickAction to="/deposit" icon={Plus} label="Add funds" />
-          <QuickAction to="/withdraw" icon={ArrowDownLeft} label="Withdraw" />
-          <QuickAction to="/earn" icon={Car} label="Order car" active />
-          <QuickAction to="/transactions" icon={ReceiptText} label="History" />
-        </div>
-      </section>
-
-      <Button asChild size="lg" className="h-14 w-full shadow-glow"><Link to="/earn"><Car />Order car <span className="ml-auto">→</span></Link></Button>
 
       {latestPayment && (
         <section className="surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -407,11 +438,16 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   );
 }
 
+function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) {
+  return (
+    <Link to={to} className="group flex flex-col items-center gap-2">
+      <span className={`grid size-14 place-items-center rounded-2xl border transition group-hover:border-primary/60 ${active ? "border-primary bg-primary text-primary-foreground shadow-glow" : "border-border bg-background/60 text-foreground"}`}><Icon className="size-6" /></span>
+      <span className="text-center text-xs text-muted-foreground group-hover:text-foreground">{label}</span>
+    </Link>
+  );
+}
 function BalanceStat({ label, value }: { label: string; value: string }) {
   return <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>;
-}
-function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) {
-  return <Button asChild variant={active ? "default" : "outline"} className="h-11 w-full"><Link to={to}><Icon />{label}</Link></Button>;
 }
 function Metric({ icon: Icon, label, value }: { icon: typeof Trophy; label: string; value: string }) {
   return <div className="metric-card"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Icon /></span><p className="mt-4 text-xs text-muted-foreground">{label}</p><p className="mt-1 whitespace-nowrap font-heading text-lg font-bold">{value}</p></div>;
