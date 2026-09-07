@@ -1201,31 +1201,39 @@ function WelcomePage() {
     })();
     return () => { active = false; };
   }, [navigate]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void navigate({ to: "/dashboard" }); }, 3200);
+    return () => clearTimeout(timer);
+  }, [navigate]);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
-      <div className="w-full max-w-md text-center">
-        <div className="mx-auto grid size-28 place-items-center rounded-full bg-primary/10 shadow-[0_0_90px_oklch(0.58_0.24_259/45%)]">
-          <span className="grid size-24 place-items-center rounded-full bg-[oklch(0.16_0.05_258)]">
-            <CircleCheck className="size-12 text-primary" strokeWidth={2.4} />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-10">
+      <div className="pointer-events-none absolute left-1/2 top-1/3 size-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[110px]" />
+      <div className="relative w-full max-w-sm text-center">
+        <div className="mx-auto grid size-20 animate-pulse place-items-center rounded-full bg-primary/10 shadow-[0_0_70px_oklch(0.58_0.24_259/45%)]">
+          <span className="grid size-16 place-items-center rounded-full bg-[oklch(0.16_0.05_258)]">
+            <CircleCheck className="size-9 text-primary" strokeWidth={2.4} />
           </span>
         </div>
-        <h1 className="mt-10 font-heading text-4xl font-bold leading-tight tracking-tight">Welcome to Nexora Earnings</h1>
-        <p className="mt-5 text-base leading-7 text-muted-foreground">
-          {name ? `${name}, your` : "Your"} account has been created successfully.
-          <br />
-          You&apos;re ready to start managing your wallet and earning rewards.
+        <h1 className="mt-6 font-heading text-2xl font-bold tracking-tight">Welcome to Nexora ✨</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          {name ? `${name}, your` : "Your"} account is created successfully.
         </p>
+        <p className="mt-4 text-xs text-muted-foreground">Taking you to your dashboard…</p>
+        <div className="mx-auto mt-3 h-1 w-40 overflow-hidden rounded-full bg-secondary">
+          <div className="h-full w-full origin-left animate-[welcome-bar_3.2s_linear_forwards] bg-[linear-gradient(90deg,oklch(0.55_0.24_262),oklch(0.72_0.16_255))]" />
+        </div>
         <button
           type="button"
           onClick={() => void navigate({ to: "/dashboard" })}
-          className="mt-10 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[linear-gradient(100deg,oklch(0.55_0.24_262),oklch(0.68_0.16_255))] text-base font-bold text-primary-foreground shadow-[0_0_50px_oklch(0.58_0.24_259/40%)] transition hover:brightness-110"
+          className="mt-6 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[linear-gradient(100deg,oklch(0.55_0.24_262),oklch(0.68_0.16_255))] px-5 text-sm font-semibold text-primary-foreground shadow-glow transition hover:brightness-110"
         >
-          Continue to Dashboard <ArrowRight className="size-5" />
+          Continue to Dashboard <ArrowRight className="size-4" />
         </button>
       </div>
     </div>
   );
 }
+
 
 export function NexoraApp({ page }: { page: string }) {
   if (page === "home") return <HomePage />;
