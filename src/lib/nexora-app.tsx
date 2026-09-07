@@ -791,6 +791,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
     return () => clearInterval(timer);
   }, []);
 
+  useHideBack(checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review"));
+
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -811,7 +813,6 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
   };
 
   const status = latest?.status ?? "";
-  const lockedNow = checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review");
   const locked = checked && (status === "pending" || status === "under_review");
   const approved = checked && (status === "approved" || status === "completed" || status === "paid");
   const rejected = checked && status === "rejected";
