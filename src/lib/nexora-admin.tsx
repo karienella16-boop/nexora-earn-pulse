@@ -425,10 +425,13 @@ function AdminSettings() {
     } catch { toast.error("Unable to load settings"); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const [saving, setSaving] = useState("");
   const value = (key: string, fallback = "") => settings[key] ?? fallback;
-  const saveSettings = async (entries: Record<string, string | number>) => {
-    try { await adminSaveSettings({ data: { entries } }); toast.success("Settings saved"); await load(); }
+  const saveSettings = async (scope: string, entries: Record<string, string | number>) => {
+    setSaving(scope);
+    try { await adminSaveSettings({ data: { entries } }); toast.success("Saved"); await load(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); }
+    finally { setSaving(""); }
   };
   return (
     <div className="grid gap-5 lg:grid-cols-2">
