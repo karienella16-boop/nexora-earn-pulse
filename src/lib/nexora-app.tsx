@@ -717,70 +717,62 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
 function WithdrawPage({ wallet }: { wallet: Wallet }) {
   const eligible = Number(wallet.withdrawable_balance);
   const available = eligible >= WITHDRAWAL_THRESHOLD;
-  const [review, setReview] = useState(false);
-  const [amount, setAmount] = useState(available ? String(eligible) : "");
-  const [bank, setBank] = useState({ bankName: "", accountName: "", accountNumber: "" });
+  const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
   const [busy, setBusy] = useState(false);
-  const submit = async () => {
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const amount = Number(form.amount);
+    if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
     setBusy(true);
     try {
-      await requestWithdrawal({ data: { amount: Number(amount), ...bank } });
+      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
       toast.success("Withdrawal request submitted and is now pending review");
-      setReview(false);
+      setForm({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Withdrawal could not be submitted");
     }
     setBusy(false);
   };
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Eligibility is checked again securely before a request is created." />
+    <div className="space-y-6">
+      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Enter your payout details and your Nexora code. Every request is checked before payout." />
       {!available ? (
-        <div className="surface border-warning/30 p-7">
+        <div className="surface border-warning/30 p-6">
           <div className="flex items-start gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-warning/10 text-warning"><LockKeyhole /></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-warning/10 text-warning"><LockKeyhole /></span>
             <div className="flex-1">
-              <h2 className="font-heading text-xl font-semibold">Withdrawal unavailable</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Keep going — you are on your way to the minimum eligible balance.</p>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <h2 className="font-heading text-lg font-semibold">Withdrawal unavailable</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">You need a minimum eligible balance of {money(WITHDRAWAL_THRESHOLD)} before you can request a withdrawal.</p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-3">
                 <BalanceStat label="Minimum balance" value={money(WITHDRAWAL_THRESHOLD)} />
                 <BalanceStat label="Eligible balance" value={money(eligible)} />
                 <BalanceStat label="Remaining" value={money(Math.max(WITHDRAWAL_THRESHOLD - eligible, 0))} />
               </div>
-              <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-6" />
+              <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-5" />
             </div>
-          </div>
-        </div>
-      ) : !review ? (
-        <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-          <div className="balance-card">
-            <p className="text-sm text-success">Withdrawal available ✓</p>
-            <p className="mt-3 font-heading text-4xl font-bold">{money(eligible)}</p>
-            <Button onClick={() => setReview(true)} size="lg" className="mt-8 h-12 w-full">Withdraw now <ArrowRight /></Button>
-          </div>
-          <div className="surface space-y-4 p-6">
-            <h2 className="font-heading text-xl font-semibold">Destination account</h2>
-            <Input aria-label="Bank name" placeholder="Bank name" value={bank.bankName} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} />
-            <Input aria-label="Account name" placeholder="Account holder name" value={bank.accountName} onChange={(e) => setBank({ ...bank, accountName: e.target.value })} />
-            <Input aria-label="Account number" placeholder="10 digit account number" value={bank.accountNumber} onChange={(e) => setBank({ ...bank, accountNumber: e.target.value.replace(/\D/g, "") })} />
-            <Input aria-label="Withdrawal amount" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-xl">
-          <div className="surface p-7">
-            <Button variant="ghost" onClick={() => setReview(false)}>← Back</Button>
-            <h2 className="mt-5 font-heading text-2xl font-bold">Review withdrawal</h2>
-            <div className="mt-6 divide-y divide-border/70 rounded-xl border border-border">
-              <ReviewRow label="Amount" value={money(amount)} />
-              <ReviewRow label="Fee" value={money(0)} />
-              <ReviewRow label="You receive" value={money(amount)} />
-              <ReviewRow label="Destination" value={`****${bank.accountNumber.slice(-4) || "0000"}`} />
-              <ReviewRow label="Processing time" value="1–3 business days" />
-            </div>
-            <p className="mt-5 rounded-xl bg-warning/10 p-4 text-sm leading-6 text-warning">No paid code is required to release your money. Any code with a price is always shown with its full price before you commit.</p>
-            <Button onClick={submit} disabled={busy} size="lg" className="mt-6 h-12 w-full">{busy ? "Submitting…" : "Confirm withdrawal"}<ShieldCheck /></Button>
+        <div className="grid gap-5 lg:grid-cols-[0.75fr_1.25fr]">
+          <div className="balance-card">
+            <p className="text-sm text-success">Withdrawal available ✓</p>
+            <p className="mt-2 font-heading text-3xl font-bold">{money(eligible)}</p>
+            <p className="mt-2 text-xs text-muted-foreground">Eligible balance you can request</p>
           </div>
+          <form onSubmit={submit} className="surface space-y-4 p-6">
+            <h2 className="font-heading text-lg font-semibold">Withdrawal details</h2>
+            <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
+            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
+            <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-12" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
+            <div><label className="field-label" htmlFor="wd-amount">Amount to withdraw</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder="Amount in ₦" required /></div>
+            <div>
+              <label className="field-label" htmlFor="wd-code">Nexora code</label>
+              <Input id="wd-code" className="h-12" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
+              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(15000)}.</p>
+            </div>
+            <Button type="submit" disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
+          </form>
         </div>
       )}
     </div>
