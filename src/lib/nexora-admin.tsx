@@ -448,7 +448,7 @@ function AdminSettings() {
         <div><label className="field-label">Telegram</label><Input value={value("support_telegram")} onChange={(event) => setSettings({ ...settings, support_telegram: event.target.value })} /></div>
         <div><label className="field-label">Phone</label><Input value={value("support_phone")} onChange={(event) => setSettings({ ...settings, support_phone: event.target.value })} /></div>
         <div><label className="field-label">Support message</label><Textarea value={value("support_message")} onChange={(event) => setSettings({ ...settings, support_message: event.target.value })} /></div>
-        <Button onClick={() => void saveSettings({ support_email: value("support_email"), support_telegram: value("support_telegram"), support_phone: value("support_phone"), support_message: value("support_message") })}>Save support details</Button>
+        <Button disabled={saving === "support"} onClick={() => void saveSettings("support", { support_email: value("support_email"), support_telegram: value("support_telegram"), support_phone: value("support_phone"), support_message: value("support_message") })}>{saving === "support" ? "Saving…" : "Save support details"}</Button>
       </div>
       <div className="surface space-y-4 p-6 lg:col-span-2">
         <h2 className="font-heading text-xl font-semibold">Payment account</h2>
