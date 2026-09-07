@@ -470,7 +470,10 @@ export const adminSaveSettings = createServerFn({ method: "POST" })
     const supabaseAdmin = rawAdmin as AnyClient;
     const { data: previous } = await supabaseAdmin.from("settings").select("key, value");
     for (const [key, value] of Object.entries(data.entries)) {
-      await supabaseAdmin.from("settings").upsert({ key, value: value as never, updated_by: context.userId }, { onConflict: "key" });
+      const { error } = await supabaseAdmin
+        .from("settings")
+        .upsert({ key, value: value as never, updated_by: context.userId, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) throw new Error(`Unable to save "${key}": ${error.message}`);
     }
     await logAction({ admin_id: context.userId, action: "settings_updated", target: Object.keys(data.entries).join(","), reason: data.reason ?? null, previous_value: previous, new_value: data.entries });
     return { ok: true };

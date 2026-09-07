@@ -425,10 +425,13 @@ function AdminSettings() {
     } catch { toast.error("Unable to load settings"); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const [saving, setSaving] = useState("");
   const value = (key: string, fallback = "") => settings[key] ?? fallback;
-  const saveSettings = async (entries: Record<string, string | number>) => {
-    try { await adminSaveSettings({ data: { entries } }); toast.success("Settings saved"); await load(); }
+  const saveSettings = async (scope: string, entries: Record<string, string | number>) => {
+    setSaving(scope);
+    try { await adminSaveSettings({ data: { entries } }); toast.success("Saved"); await load(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); }
+    finally { setSaving(""); }
   };
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -437,7 +440,7 @@ function AdminSettings() {
         <div><label className="field-label">Minimum withdrawal balance</label><Input value={value("withdrawal_threshold", "5000")} onChange={(event) => setSettings({ ...settings, withdrawal_threshold: event.target.value.replace(/\D/g, "") })} /></div>
         <div><label className="field-label">Minimum withdrawal amount</label><Input value={value("minimum_withdrawal", "20000")} onChange={(event) => setSettings({ ...settings, minimum_withdrawal: event.target.value.replace(/\D/g, "") })} /></div>
         <div><label className="field-label">Nexora code price (shown to members)</label><Input value={value("deposit_fixed_amount", "15000")} onChange={(event) => setSettings({ ...settings, deposit_fixed_amount: event.target.value.replace(/\D/g, "") })} /></div>
-        <Button onClick={() => void saveSettings({ withdrawal_threshold: Number(value("withdrawal_threshold", "5000")), minimum_withdrawal: Number(value("minimum_withdrawal", "20000")), deposit_fixed_amount: Number(value("deposit_fixed_amount", "15000")) })}>Save settings</Button>
+        <Button disabled={saving === "limits"} onClick={() => void saveSettings("limits", { withdrawal_threshold: Number(value("withdrawal_threshold", "5000")), minimum_withdrawal: Number(value("minimum_withdrawal", "20000")), deposit_fixed_amount: Number(value("deposit_fixed_amount", "15000")) })}>{saving === "limits" ? "Saving…" : "Save settings"}</Button>
       </div>
       <div className="surface space-y-4 p-6">
         <h2 className="font-heading text-xl font-semibold">Support details</h2>
@@ -445,7 +448,7 @@ function AdminSettings() {
         <div><label className="field-label">Telegram</label><Input value={value("support_telegram")} onChange={(event) => setSettings({ ...settings, support_telegram: event.target.value })} /></div>
         <div><label className="field-label">Phone</label><Input value={value("support_phone")} onChange={(event) => setSettings({ ...settings, support_phone: event.target.value })} /></div>
         <div><label className="field-label">Support message</label><Textarea value={value("support_message")} onChange={(event) => setSettings({ ...settings, support_message: event.target.value })} /></div>
-        <Button onClick={() => void saveSettings({ support_email: value("support_email"), support_telegram: value("support_telegram"), support_phone: value("support_phone"), support_message: value("support_message") })}>Save support details</Button>
+        <Button disabled={saving === "support"} onClick={() => void saveSettings("support", { support_email: value("support_email"), support_telegram: value("support_telegram"), support_phone: value("support_phone"), support_message: value("support_message") })}>{saving === "support" ? "Saving…" : "Save support details"}</Button>
       </div>
       <div className="surface space-y-4 p-6 lg:col-span-2">
         <h2 className="font-heading text-xl font-semibold">Payment account</h2>
