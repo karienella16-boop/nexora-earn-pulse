@@ -1018,10 +1018,42 @@ function BottomNav({ active }: { active: string }) {
   );
 }
 
+function WelcomePage() {
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) { await navigate({ to: "/login" }); return; }
+      const { data: profile } = await supabase.from("profiles").select("first_name").eq("id", data.user.id).maybeSingle();
+      if (active) setName(profile?.first_name ?? "");
+    })();
+    return () => { active = false; };
+  }, [navigate]);
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-5 py-10 text-center">
+      <div className="w-full max-w-md">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-primary"><BadgeCheck className="h-8 w-8" /></div>
+        <p className="eyebrow mt-6">WELCOME TO NEXORA EARNINGS</p>
+        <h1 className="mt-3 font-heading text-3xl font-bold">Welcome{name ? `, ${name}` : ""}!</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your account is ready. You have received a {money(30000)} welcome bonus as promotional credit — it is shown separately from cash you add and becomes withdrawable once your eligible balance and account review conditions are met.</p>
+        <div className="surface mt-7 space-y-3 p-5 text-left text-sm text-muted-foreground">
+          <p className="flex items-start gap-3"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Promotional welcome bonus credited to your wallet.</p>
+          <p className="flex items-start gap-3"><Car className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Order a car plan to earn promotional rewards.</p>
+          <p className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Withdrawals need a valid Nexora code and account review.</p>
+        </div>
+        <Button className="mt-7 h-12 w-full" onClick={() => void navigate({ to: "/dashboard" })}>Continue to dashboard <ArrowRight className="ml-1 h-4 w-4" /></Button>
+      </div>
+    </div>
+  );
+}
+
 export function NexoraApp({ page }: { page: string }) {
   if (page === "home") return <HomePage />;
   if (page === "login") return <AuthPage mode="login" />;
   if (page === "register") return <AuthPage mode="register" />;
+  if (page === "welcome") return <WelcomePage />;
   return <AppShell page={page} />;
 }
 
