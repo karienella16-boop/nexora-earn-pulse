@@ -104,6 +104,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
   .inputValidator((data) => withdrawalInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    if (data.nexoraCode.trim().toLowerCase() !== VALID_NEXORA_CODE) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
     const [{ data: wallet }, { data: profile }] = await Promise.all([
       supabase.from("wallets").select("withdrawable_balance").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
