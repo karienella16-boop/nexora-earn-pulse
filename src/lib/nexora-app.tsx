@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -492,11 +492,14 @@ function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Tr
 
 function MethodDetails({ method }: { method: PaymentMethod }) {
   return (
-    <div className="rounded-xl bg-muted/40 p-4 text-sm leading-6 text-muted-foreground">
-      <p className="font-medium text-foreground">{method.bank_name || method.name}</p>
-      <p>Account name: {method.account_name || "—"}</p>
-      <p>Account number: {method.account_number || "—"}</p>
-      {method.instructions && <p className="mt-2">{method.instructions}</p>}
+    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
+      <div className="mt-3 divide-y divide-border/70">
+        <div className="pb-3"><DetailRow label="Account number" value={method.account_number || "—"} /></div>
+        <div className="py-3"><DetailRow label="Bank name" value={method.bank_name || method.name} /></div>
+        <div className="pt-3"><DetailRow label="Account name" value={method.account_name || "—"} /></div>
+      </div>
+      {method.instructions && <p className="mt-3 text-xs leading-5 text-muted-foreground">{method.instructions}</p>}
     </div>
   );
 }
@@ -528,6 +531,20 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [liveStatus, setLiveStatus] = useState<{ status: string; amount: number; rejection_reason: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!done || !submittedRef) return;
+    let stop = false;
+    const check = async () => {
+      const { data } = await supabase.from("payments").select("status, amount, rejection_reason").eq("reference", submittedRef).limit(1).maybeSingle();
+      if (!stop && data) setLiveStatus(data as { status: string; amount: number; rejection_reason: string | null });
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 5000);
+    return () => { stop = true; window.clearInterval(timer); };
+  }, [done, submittedRef]);
 
   const submit = async () => {
     if (!selected || !method || !receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
@@ -535,6 +552,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     try {
       const path = await uploadReceipt(receipt);
       await submitPayment({ data: { kind: "car_plan", carPlanId: selected.id, paymentMethodId: method.id, amount: Number(selected.price), reference: reference.trim(), receiptPath: path } });
+      setSubmittedRef(reference.trim());
       setDone(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
@@ -542,16 +560,39 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     setBusy(false);
   };
 
-  if (done) return (
-    <div className="mx-auto max-w-lg">
-      <div className="surface p-8 text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
-        <h1 className="mt-5 font-heading text-2xl font-bold">Payment verification pending</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment is now pending review. No reward is added to your wallet until an administrator approves it. You will be notified with the decision.</p>
-        <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Back to dashboard <ArrowRight /></Link></Button>
+  if (done) {
+    const status = liveStatus?.status ?? "pending";
+    if (status === "approved") return (
+      <div className="mx-auto max-w-lg">
+        <div className="surface p-8 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success/10 text-success"><CircleCheck /></span>
+          <h1 className="mt-5 font-heading text-2xl font-bold">Payment approved</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment{liveStatus ? ` of ${money(liveStatus.amount)}` : ""} was approved by an administrator. Your promotional reward has been applied to your wallet.</p>
+          <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Go to dashboard <ArrowRight /></Link></Button>
+        </div>
       </div>
-    </div>
-  );
+    );
+    if (status === "rejected") return (
+      <div className="mx-auto max-w-lg">
+        <div className="surface p-8 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-destructive/10 text-destructive"><X /></span>
+          <h1 className="mt-5 font-heading text-2xl font-bold">Payment rejected</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">{liveStatus?.rejection_reason || "An administrator could not confirm this payment."}</p>
+          <Button className="mt-6 h-12 w-full" onClick={() => { setDone(false); setLiveStatus(null); setSubmittedRef(null); setReceipt(null); setReference(""); }}>Try again <ArrowRight /></Button>
+        </div>
+      </div>
+    );
+    return (
+      <div className="mx-auto max-w-lg">
+        <div className="surface p-8 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
+          <h1 className="mt-5 font-heading text-2xl font-bold">Payment under review</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">We received your receipt. This page updates by itself the moment an administrator approves or rejects the payment. No reward is added until then.</p>
+          <p className="mt-4 text-xs text-muted-foreground">Please stay on this page until a decision is made.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (selected) return (
     <div className="space-y-8">
@@ -917,8 +958,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
             <div className="mt-4 divide-y divide-border/70">
               <div className="pb-3"><DetailRow label="Account number" value={account.number} onCopy={() => copy(account.number)} /></div>
-              <div className="py-3"><DetailRow label="Bank name" value={account.bank} /></div>
-              <div className="pt-3"><DetailRow label="Account name" value={account.name} /></div>
+              <div className="py-3"><DetailRow label="Bank name" value={account.bank} onCopy={() => copy(account.bank)} /></div>
+              <div className="pt-3"><DetailRow label="Account name" value={account.name} onCopy={() => copy(account.name)} /></div>
             </div>
           </div>
         </div>
@@ -987,11 +1028,24 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     </div>
   );
 }
+async function copyValue(value: string) {
+  try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); }
+}
+
 function DetailRow({ label, value, onCopy }: { label: string; value: string; onCopy?: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="flex items-center gap-2 text-sm font-semibold">{value}{onCopy && <button type="button" onClick={onCopy} className="text-xs font-medium text-primary">Copy</button>}</span>
+      <div className="min-w-0">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+        <p className="mt-1 break-words font-heading text-base font-bold">{value}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onCopy ?? (() => void copyValue(value))}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/20"
+      >
+        <Copy className="size-3.5" /> Copy
+      </button>
     </div>
   );
 }
