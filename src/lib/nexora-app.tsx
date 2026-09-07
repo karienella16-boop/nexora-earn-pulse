@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, WalletCards, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -388,11 +388,12 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
           <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.available_balance)}</p></div>
           <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.pending_balance)}</p></div>
         </div>
-        <div className="mt-5 grid grid-cols-4 gap-2">
+        <div className="mt-5 grid grid-cols-5 gap-2">
           <QuickAction to="/nexora-code" icon={ShieldCheck} label="Nexora" active />
           <QuickAction to="/withdraw" icon={ArrowUpRight} label="Withdraw" />
-          <QuickAction to="/earn" icon={Zap} label="Earn Now" />
+          <QuickAction to="/earn" icon={Zap} label="Earn" />
           <QuickAction to="/transactions" icon={History} label="History" />
+          <QuickAction to="/support" icon={CircleHelp} label="Support" />
         </div>
       </section>
 
@@ -1145,13 +1146,33 @@ function SupportPage({ settings }: { settings: Record<string, unknown> }) {
     const { error } = await supabase.from("support_tickets").insert({ user_id: user.id, subject, message });
     if (error) toast.error(error.message); else setSent(true);
   };
+  const supportLinks = [
+    { key: "support_whatsapp", label: "WhatsApp support", icon: MessageCircle, color: "text-success", fallback: "" },
+    { key: "support_telegram", label: "Telegram support", icon: MessageCircle, color: "text-info", fallback: "" },
+    { key: "support_email", label: "Email support", icon: Mail, color: "text-primary", fallback: "support@nexoraearnings.com" },
+    { key: "support_channel", label: "Channel", icon: Users, color: "text-warning", fallback: "" },
+  ];
+  const openLink = (href: string) => { if (href) window.open(href, "_blank", "noopener,noreferrer"); };
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="WE’RE HERE TO HELP" title="Support" text={text("support_message", "Our team will follow up in your account.")} />
-      <div className="surface grid max-w-2xl gap-3 p-6 text-sm">
-        <div className="flex justify-between gap-4"><span className="text-muted-foreground">Email</span><span className="font-medium">{text("support_email", "support@nexoraearnings.com")}</span></div>
-        <div className="flex justify-between gap-4"><span className="text-muted-foreground">Telegram</span><span className="font-medium">{text("support_telegram", "@nexoraearnings")}</span></div>
-        <div className="flex justify-between gap-4"><span className="text-muted-foreground">Phone</span><span className="font-medium">{text("support_phone", "+234 800 000 0000")}</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {supportLinks.map(({ key, label, icon: Icon, color, fallback }) => {
+          const href = text(key, fallback);
+          if (!href && key !== "support_email") return null;
+          const isEmail = key === "support_email";
+          const destination = isEmail ? `mailto:${href}` : href;
+          return (
+            <a key={key} href={destination} onClick={(event) => { if (!destination) event.preventDefault(); }} target={isEmail ? undefined : "_blank"} rel={isEmail ? undefined : "noopener noreferrer"} className="surface flex items-center gap-3 p-4 transition hover:border-primary/50">
+              <span className={`grid size-10 shrink-0 place-items-center rounded-xl bg-secondary ${color}`}><Icon className="size-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{href || fallback}</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </a>
+          );
+        })}
       </div>
       {sent ? (
         <div className="surface max-w-2xl p-8 text-center"><Check className="mx-auto size-10 text-success" /><h2 className="mt-5 font-heading text-2xl font-bold">Ticket received</h2></div>
