@@ -1027,18 +1027,26 @@ function WelcomePage() {
     return () => { active = false; };
   }, [navigate]);
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-5 py-10 text-center">
-      <div className="w-full max-w-md">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-primary"><BadgeCheck className="h-8 w-8" /></div>
-        <p className="eyebrow mt-6">WELCOME TO NEXORA EARNINGS</p>
-        <h1 className="mt-3 font-heading text-3xl font-bold">Welcome{name ? `, ${name}` : ""}!</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your account is ready. You have received a {money(30000)} welcome bonus as promotional credit — it is shown separately from cash you add and becomes withdrawable once your eligible balance and account review conditions are met.</p>
-        <div className="surface mt-7 space-y-3 p-5 text-left text-sm text-muted-foreground">
-          <p className="flex items-start gap-3"><Gift className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Promotional welcome bonus credited to your wallet.</p>
-          <p className="flex items-start gap-3"><Car className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Order a car plan to earn promotional rewards.</p>
-          <p className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />Withdrawals need a valid Nexora code and account review.</p>
+    <div className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+      <div className="w-full max-w-md text-center">
+        <div className="mx-auto grid size-28 place-items-center rounded-full bg-primary/10 shadow-[0_0_90px_oklch(0.58_0.24_259/45%)]">
+          <span className="grid size-24 place-items-center rounded-full bg-[oklch(0.16_0.05_258)]">
+            <CircleCheck className="size-12 text-primary" strokeWidth={2.4} />
+          </span>
         </div>
-        <Button className="mt-7 h-12 w-full" onClick={() => void navigate({ to: "/dashboard" })}>Continue to dashboard <ArrowRight className="ml-1 h-4 w-4" /></Button>
+        <h1 className="mt-10 font-heading text-4xl font-bold leading-tight tracking-tight">Welcome to Nexora Earnings</h1>
+        <p className="mt-5 text-base leading-7 text-muted-foreground">
+          {name ? `${name}, your` : "Your"} account has been created successfully.
+          <br />
+          You&apos;re ready to start managing your wallet and earning rewards.
+        </p>
+        <button
+          type="button"
+          onClick={() => void navigate({ to: "/dashboard" })}
+          className="mt-10 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[linear-gradient(100deg,oklch(0.55_0.24_262),oklch(0.68_0.16_255))] text-base font-bold text-primary-foreground shadow-[0_0_50px_oklch(0.58_0.24_259/40%)] transition hover:brightness-110"
+        >
+          Continue to Dashboard <ArrowRight className="size-5" />
+        </button>
       </div>
     </div>
   );
