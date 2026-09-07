@@ -27,14 +27,14 @@ import {
 } from "@/lib/nexora.functions";
 
 const adminNav = [
-  ["Dashboard", "/admin/dashboard", LayoutDashboard],
+  ["Overview", "/admin/dashboard", LayoutDashboard],
   ["Users", "/admin/users", Users],
   ["Payments", "/admin/payments", CircleDollarSign],
   ["Withdrawals", "/admin/withdrawals", WalletCards],
-  ["Withdrawal codes", "/admin/withdrawal-codes", KeyRound],
+  ["Nexora code", "/admin/nexora-code", KeyRound],
   ["Support", "/admin/support", Ticket],
+  ["Audit", "/admin/audit-logs", FileClock],
   ["Settings", "/admin/settings", Settings],
-  ["Audit logs", "/admin/audit-logs", FileClock],
 ] as const;
 
 const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
