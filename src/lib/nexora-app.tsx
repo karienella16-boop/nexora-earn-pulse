@@ -714,7 +714,7 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   );
 }
 
-function WithdrawPage({ wallet }: { wallet: Wallet }) {
+function WithdrawPage({ wallet, codePrice }: { wallet: Wallet; codePrice: number }) {
   const eligible = Number(wallet.withdrawable_balance);
   const available = eligible >= WITHDRAWAL_THRESHOLD;
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
