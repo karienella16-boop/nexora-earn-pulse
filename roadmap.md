@@ -1,0 +1,5 @@
+- [x] Build Nexora dark-blue public landing and authentication screens
+- [x] Add responsive signed-in wallet shell, dashboard, earning, deposit, withdrawal, activity, profile, support, legal, and security surfaces
+- [x] Add server-validated reward, deposit, and withdrawal actions
+- [x] Add admin workspace routes and review/configuration surfaces
+- [x] Verify public and admin routes in desktop/mobile browser preview

@@ -9,6 +9,11 @@ const withdrawalInput = z.object({
   accountName: z.string().trim().min(2).max(120),
   accountNumber: z.string().trim().regex(/^\d{6,20}$/),
 });
+const depositInput = z.object({
+  amount: z.number().positive().max(10_000_000),
+  paymentMethodId: z.string().uuid(),
+  receiptPath: z.string().trim().max(300),
+});
 
 export const spinReward = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -63,4 +68,17 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     if (error || !withdrawal) throw new Error("Unable to create withdrawal request");
     await supabaseAdmin.from("wallets").update({ withdrawable_balance: eligible - data.amount }).eq("user_id", userId);
     return withdrawal;
+  });
+
+export const submitDeposit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => depositInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (!data.receiptPath.startsWith(`${userId}/`)) throw new Error("Invalid receipt path");
+    const { data: method } = await supabase.from("payment_methods").select("id, fee, minimum_deposit, maximum_deposit").eq("id", data.paymentMethodId).eq("active", true).single();
+    if (!method || data.amount < method.minimum_deposit || data.amount > method.maximum_deposit) throw new Error("This deposit amount is outside the configured limits");
+    const { data: deposit, error } = await supabase.from("deposits").insert({ user_id: userId, payment_method_id: method.id, amount: data.amount, fee: method.fee, total: data.amount + method.fee, payment_reference: `NEX-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payment_date: new Date().toISOString().slice(0, 10), receipt_path: data.receiptPath, status: "pending" }).select("id").single();
+    if (error || !deposit) throw new Error("Unable to submit deposit");
+    return deposit;
   });
