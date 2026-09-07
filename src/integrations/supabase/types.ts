@@ -68,6 +68,48 @@ export type Database = {
         }
         Relationships: []
       }
+      car_plans: {
+        Row: {
+          active: boolean
+          created_at: string
+          eligibility: string
+          id: string
+          image_key: string
+          name: string
+          price: number
+          reward_amount: number
+          sort_order: number
+          terms: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          eligibility?: string
+          id?: string
+          image_key?: string
+          name: string
+          price: number
+          reward_amount: number
+          sort_order?: number
+          terms?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          eligibility?: string
+          id?: string
+          image_key?: string
+          name?: string
+          price?: number
+          reward_amount?: number
+          sort_order?: number
+          terms?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       deposits: {
         Row: {
           amount: number
@@ -247,6 +289,72 @@ export type Database = {
         }
         Relationships: []
       }
+      payments: {
+        Row: {
+          amount: number
+          car_plan_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          payment_method_id: string | null
+          reference: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reward_amount: number
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          car_plan_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          payment_method_id?: string | null
+          reference: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reward_amount?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          car_plan_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          payment_method_id?: string | null
+          reference?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reward_amount?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_car_plan_id_fkey"
+            columns: ["car_plan_id"]
+            isOneToOne: false
+            referencedRelation: "car_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_payment_method_id_fkey"
+            columns: ["payment_method_id"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           account_status: string
@@ -285,6 +393,41 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      receipts: {
+        Row: {
+          created_at: string
+          file_path: string
+          id: string
+          note: string | null
+          payment_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          file_path: string
+          id?: string
+          note?: string | null
+          payment_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          file_path?: string
+          id?: string
+          note?: string | null
+          payment_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reward_spins: {
         Row: {
@@ -531,10 +674,53 @@ export type Database = {
         }
         Relationships: []
       }
+      withdrawal_codes: {
+        Row: {
+          active: boolean
+          assigned_user_id: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          notes: string | null
+          price: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          assigned_user_id?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          notes?: string | null
+          price?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          assigned_user_id?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          notes?: string | null
+          price?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       withdrawals: {
         Row: {
           account_name: string
           account_number_last4: string
+          admin_note: string | null
           amount: number
           bank_name: string
           created_at: string
@@ -553,6 +739,7 @@ export type Database = {
         Insert: {
           account_name: string
           account_number_last4: string
+          admin_note?: string | null
           amount: number
           bank_name: string
           created_at?: string
@@ -571,6 +758,7 @@ export type Database = {
         Update: {
           account_name?: string
           account_number_last4?: string
+          admin_note?: string | null
           amount?: number
           bank_name?: string
           created_at?: string
