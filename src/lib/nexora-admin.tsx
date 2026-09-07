@@ -319,7 +319,7 @@ function AdminCodes() {
       </div>
       <Panel>
         <table className="w-full min-w-[620px] text-sm">
-          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Assigned</Th><Th /></tr></thead>
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Assigned</Th><Th>{""}</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
             {rows.map((row) => (
               <tr key={row.id}>
