@@ -329,7 +329,7 @@ function AppShell({ page }: { page: string }) {
 }
 
 function titleFor(page: string) {
-  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Withdrawal codes", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
+  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Nexora code", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) {
@@ -777,9 +777,6 @@ function WithdrawPage({ wallet }: { wallet: Wallet }) {
       )}
     </div>
   );
-}
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return <div className="flex justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>;
 }
 
 function TransactionsPage({ transactions, payments }: { transactions: Transaction[]; payments: Payment[] }) {
