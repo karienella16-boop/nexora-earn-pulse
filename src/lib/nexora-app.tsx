@@ -754,9 +754,26 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
 
 function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; codePrice: number; minWithdrawal: number }) {
   const eligible = Number(wallet.withdrawable_balance);
-  
+
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
   const [busy, setBusy] = useState(false);
+  const [latest, setLatest] = useState<Withdrawal | null>(null);
+  const [checked, setChecked] = useState(false);
+
+  const load = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setChecked(true); return; }
+    const { data } = await supabase.from("withdrawals").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    setLatest(data ?? null);
+    setChecked(true);
+  };
+
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => { void load(); }, 8000);
+    return () => clearInterval(timer);
+  }, []);
+
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -767,36 +784,85 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
     setBusy(true);
     try {
       await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
-      toast.success("Withdrawal request submitted and is now pending review");
+      toast.success("Withdrawal request submitted");
       setForm({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
+      await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Withdrawal could not be submitted");
     }
     setBusy(false);
   };
-  return (
-    <div className="space-y-6">
-      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Enter your payout details and your Nexora code. Every request is checked before payout." />
-      {(
+
+  const status = latest?.status ?? "";
+  const locked = checked && (status === "pending" || status === "under_review");
+  const approved = checked && (status === "approved" || status === "completed" || status === "paid");
+  const rejected = checked && status === "rejected";
+
+  if (locked) {
+    return (
+      <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
         <div>
-          <form onSubmit={submit} className="surface space-y-4 p-6">
-            <h2 className="font-heading text-lg font-semibold">Withdrawal details</h2>
-            <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-12" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
-            <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-12" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
-            <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-12" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
-            <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-12" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder={`Minimum ${money(minWithdrawal)}`} required /><p className="mt-2 text-xs text-muted-foreground">Minimum withdrawal: {money(minWithdrawal)}</p></div>
-            <div>
-              <label className="field-label" htmlFor="wd-code">Nexora code</label>
-              <Input id="wd-code" className="h-12" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
-              <p className="mt-2 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(codePrice)}.</p>
-            </div>
-            <Button type="submit" disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
-          </form>
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 shadow-glow">
+            <span className="size-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+          </span>
+          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal under review</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Your request of <span className="font-semibold text-foreground">{money(latest?.amount)}</span> to {latest?.bank_name} · {latest?.account_number} is being verified.
+          </p>
+          <p className="mt-3 text-xs text-muted-foreground">This page updates automatically once a decision is made. You can’t start another withdrawal until then.</p>
+          {latest?.admin_note && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Note: {latest.admin_note}</p>}
+          <Button variant="secondary" size="sm" className="mt-5" onClick={() => void load()}>Refresh status</Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (approved) {
+    return (
+      <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
+        <div>
+          <span className="mx-auto grid size-20 place-items-center rounded-full bg-success/10 shadow-[0_0_60px_oklch(0.72_0.2_145/30%)]">
+            <CircleCheck className="size-10 text-success" strokeWidth={2.2} />
+          </span>
+          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal successful</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {money(latest?.amount)} has been approved for payout to {latest?.account_name} · {latest?.bank_name} ({latest?.account_number}).
+          </p>
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <Button asChild size="sm"><Link to="/dashboard">Back to dashboard</Link></Button>
+            <Button asChild size="sm" variant="secondary"><Link to="/transactions">View activity</Link></Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Enter your payout details and your Nexora code. Every request is checked before payout." />
+      {rejected && (
+        <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4">
+          <p className="text-sm font-semibold text-destructive">Last withdrawal rejected</p>
+          <p className="mt-1 text-xs text-muted-foreground">{latest?.admin_note || "Please check your details and try again."}</p>
         </div>
       )}
+      <form onSubmit={submit} className="surface space-y-3.5 p-5">
+        <h2 className="font-heading text-base font-semibold">Withdrawal details</h2>
+        <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-10" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
+        <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-10" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
+        <div><label className="field-label" htmlFor="wd-bank">Bank name</label><Input id="wd-bank" className="h-10" value={form.bankName} onChange={set("bankName")} placeholder="Your bank" required /></div>
+        <div><label className="field-label" htmlFor="wd-amount">Amount</label><Input id="wd-amount" className="h-10" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder={`Minimum ${money(minWithdrawal)}`} required /><p className="mt-1.5 text-xs text-muted-foreground">Minimum withdrawal: {money(minWithdrawal)}</p></div>
+        <div>
+          <label className="field-label" htmlFor="wd-code">Nexora code</label>
+          <Input id="wd-code" className="h-10" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
+          <p className="mt-1.5 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(codePrice)}.</p>
+        </div>
+        <Button type="submit" disabled={busy} className="h-10 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
+      </form>
     </div>
   );
 }
+
 
 function TransactionsPage({ transactions, payments }: { transactions: Transaction[]; payments: Payment[] }) {
   return (
