@@ -1,27 +1,440 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, BarChart3, Bell, CircleDollarSign, ClipboardList, FileClock, Landmark, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, UserRound, Users, WalletCards, Zap } from "lucide-react";
+import { toast } from "sonner";
+import { ArrowRight, Bell, CircleDollarSign, FileClock, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, Users, WalletCards, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
+import {
+  adminDeleteCode,
+  adminGetSettings,
+  adminListAudit,
+  adminListCodes,
+  adminListPayments,
+  adminListSupport,
+  adminListUsers,
+  adminListWithdrawals,
+  adminOverview,
+  adminReviewPayment,
+  adminReviewWithdrawal,
+  adminSaveCode,
+  adminSavePaymentMethod,
+  adminSaveSettings,
+  adminSetUserStatus,
+  adminUserDetail,
+  getReceiptUrl,
+} from "@/lib/nexora.functions";
 
 const adminNav = [
-  ["Dashboard", "/admin/dashboard", LayoutDashboard], ["Users", "/admin/users", Users], ["Deposits", "/admin/deposits", CircleDollarSign], ["Withdrawals", "/admin/withdrawals", WalletCards], ["Transactions", "/admin/transactions", ClipboardList], ["Rewards", "/admin/rewards", Zap], ["Payment methods", "/admin/payment-methods", Landmark], ["Nexora Code", "/admin/nexora-code", ShieldCheck], ["Withdrawal settings", "/admin/settings/withdrawals", Settings], ["Notifications", "/admin/notifications", Bell], ["Support", "/admin/support", Ticket], ["Audit logs", "/admin/audit-logs", FileClock], ["Settings", "/admin/settings", Settings],
+  ["Dashboard", "/admin/dashboard", LayoutDashboard],
+  ["Users", "/admin/users", Users],
+  ["Payments", "/admin/payments", CircleDollarSign],
+  ["Withdrawals", "/admin/withdrawals", WalletCards],
+  ["Withdrawal codes", "/admin/withdrawal-codes", KeyRound],
+  ["Support", "/admin/support", Ticket],
+  ["Settings", "/admin/settings", Settings],
+  ["Audit logs", "/admin/audit-logs", FileClock],
 ] as const;
 
-const records = {
-  users: [{ name: "Amina Okafor", detail: "amina@example.com", status: "Active", value: "₦3,000.00" }, { name: "Chinedu Eze", detail: "chinedu@example.com", status: "Verification required", value: "₦20,500.00" }, { name: "Mariam Yusuf", detail: "mariam@example.com", status: "Active", value: "₦86,250.00" }],
-  deposits: [{ name: "Amina Okafor", detail: "Bank Transfer · NEX-72F1", status: "Pending review", value: "₦50,000.00" }, { name: "Mariam Yusuf", detail: "Bank Transfer · NEX-91BC", status: "Completed", value: "₦100,000.00" }],
-  withdrawals: [{ name: "Mariam Yusuf", detail: "GTBank · ****2841", status: "Pending", value: "₦86,250.00" }, { name: "Chinedu Eze", detail: "Access Bank · ****1904", status: "Processing", value: "₦20,000.00" }],
-  transactions: [{ name: "Amina Okafor", detail: "Promotional welcome credit", status: "Completed", value: "₦3,000.00" }, { name: "Mariam Yusuf", detail: "Promotional reward", status: "Completed", value: "₦80,000.00" }],
-};
+const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function AdminLogin() { const navigate = useNavigate(); const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [busy, setBusy] = useState(false); const submit = async (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); setBusy(true); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); if (error) toast.error("Sign in failed. Check your admin credentials."); else await navigate({ to: "/admin/dashboard" }); setBusy(false); }; return <div className="grid min-h-screen place-items-center bg-background px-5"><div className="w-full max-w-md"><Link to="/" className="mb-10 inline-flex"><span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap className="size-5 fill-current" /></span></Link><form onSubmit={submit} className="surface p-7"><p className="eyebrow">NEXORA CONTROL CENTER</p><h1 className="mt-3 font-heading text-3xl font-bold">Admin sign in</h1><p className="mt-2 text-sm text-muted-foreground">Review wallet operations and account activity.</p><div className="mt-7 space-y-4"><div><label className="field-label" htmlFor="admin-email">Email address</label><Input id="admin-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@nexora.example" required /></div><div><label className="field-label" htmlFor="admin-password">Password</label><Input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your admin password" required /></div><Button disabled={busy} type="submit" className="h-12 w-full">{busy ? "Signing in…" : "Open admin workspace"}<ArrowRight /></Button></div></form></div></div>; }
+export function AdminLogin() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) toast.error("Sign in failed. Check your administrator credentials.");
+    else await navigate({ to: "/admin/dashboard" });
+    setBusy(false);
+  };
+  return (
+    <div className="grid min-h-screen place-items-center bg-background px-5">
+      <div className="w-full max-w-md">
+        <Link to="/" className="mb-10 inline-flex"><span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap className="size-5 fill-current" /></span></Link>
+        <form onSubmit={submit} className="surface p-7">
+          <p className="eyebrow">NEXORA CONTROL CENTER</p>
+          <h1 className="mt-3 font-heading text-3xl font-bold">Admin sign in</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Administrator credentials are managed by the secure account service.</p>
+          <div className="mt-7 space-y-4">
+            <div><label className="field-label" htmlFor="admin-email">Email address</label><Input id="admin-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="admin@nexora.example" required /></div>
+            <div><label className="field-label" htmlFor="admin-password">Password</label><Input id="admin-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></div>
+            <Button disabled={busy} type="submit" className="h-12 w-full">{busy ? "Signing in…" : "Open admin workspace"}<ArrowRight /></Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
 
-export function AdminPage({ section }: { section: string }) { const location = useLocation(); const navigate = useNavigate(); const [query, setQuery] = useState(""); const [access, setAccess] = useState<"checking" | "allowed" | "denied">("checking"); const isDashboard = section === "dashboard"; const title = isDashboard ? "Operations overview" : adminNav.find(([label, path]) => path.endsWith(section) || path.includes(section))?.[0] ?? section.replaceAll("-", " "); const rows = section === "users" ? records.users : section === "deposits" ? records.deposits : section === "withdrawals" ? records.withdrawals : section === "transactions" ? records.transactions : []; useEffect(() => { void (async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) { setAccess("denied"); return; } const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle(); setAccess(role ? "allowed" : "denied"); })(); }, []); if (access === "checking") return <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">Checking admin access…</div>; if (access === "denied") return <div className="grid min-h-screen place-items-center bg-background px-5"><div className="surface max-w-md p-8 text-center"><ShieldCheck className="mx-auto size-10 text-warning" /><h1 className="mt-5 font-heading text-2xl font-bold">Admin access required</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in with an approved administrator account to continue.</p><Button onClick={() => navigate({ to: "/admin/login" })} className="mt-6">Return to admin sign in <ArrowRight /></Button></div></div>; return <div className="min-h-screen bg-background"><aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block"><Link to="/admin/dashboard" className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap className="size-5 fill-current" /></span><span className="font-heading font-bold">nexora <span className="text-primary">admin</span></span></Link><p className="nav-label mt-12">Control center</p><div className="mt-3 space-y-1">{adminNav.map(([label, path, Icon]) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[17px]" />{label}</Link>)}</div><Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={async () => { await supabase.auth.signOut(); await navigate({ to: "/admin/login", replace: true }); }}><LogOut />Sign out</Button></aside><main className="lg:pl-64"><header className="border-b border-border/70"><div className="flex h-16 items-center justify-between px-5 sm:px-8"><div><p className="text-xs uppercase tracking-[0.16em] text-primary">ADMIN / {section}</p><p className="mt-1 font-medium capitalize">{title}</p></div><div className="flex items-center gap-3"><Bell className="size-4 text-muted-foreground" /><span className="avatar">N</span></div></div></header><div className="shell py-8"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-3xl font-bold capitalize">{title}</h1><p className="mt-2 text-sm text-muted-foreground">Review, configure, and audit wallet activity without directly editing balances.</p></div>{!isDashboard && <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search records…" className="h-10 sm:w-64" />}</div>{isDashboard ? <DashboardStats /> : <AdminSection section={section} rows={rows.filter((row) => `${row.name} ${row.detail}`.toLowerCase().includes(query.toLowerCase()))} />}</div></main></div>; }
+export function AdminPage({ section }: { section: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [access, setAccess] = useState<"checking" | "allowed" | "denied">("checking");
+  useEffect(() => {
+    void (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setAccess("denied"); return; }
+      const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+      setAccess(role ? "allowed" : "denied");
+    })();
+  }, []);
 
-function DashboardStats() { return <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><AdminMetric icon={Users} label="Total users" value="1,284" /><AdminMetric icon={CircleDollarSign} label="Pending deposits" value="18" /><AdminMetric icon={WalletCards} label="Pending withdrawals" value="7" /><AdminMetric icon={BarChart3} label="Total rewards" value="₦4.8m" /><div className="surface mt-4 p-6 sm:col-span-2 xl:col-span-4"><div className="flex items-center justify-between"><div><p className="eyebrow">NEEDS ATTENTION</p><h2 className="mt-2 font-heading text-xl font-semibold">Operations queue</h2></div><Link className="text-sm text-primary" to="/admin/audit-logs">View audit logs</Link></div><div className="mt-6 grid gap-3 md:grid-cols-3"><QueueCard title="Deposits" text="18 receipts waiting for review" path="/admin/deposits" /><QueueCard title="Withdrawals" text="7 requests awaiting approval" path="/admin/withdrawals" /><QueueCard title="Support" text="4 open customer tickets" path="/admin/support" /></div></div></div>; }
-function AdminMetric({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) { return <div className="surface p-5"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span><p className="mt-5 text-xs text-muted-foreground">{label}</p><p className="mt-1 font-heading text-2xl font-bold">{value}</p></div>; }
-function QueueCard({ title, text, path }: { title: string; text: string; path: string }) { return <Link to={path} className="rounded-xl border border-border p-4 transition-colors hover:border-primary/60"><p className="font-semibold">{title}</p><p className="mt-2 text-sm text-muted-foreground">{text}</p><ArrowRight className="mt-4 size-4 text-primary" /></Link>; }
-function AdminSection({ section, rows }: { section: string; rows: { name: string; detail: string; status: string; value: string }[] }) { if (["rewards", "payment-methods", "nexora-code", "settings", "support", "audit-logs"].some((key) => section.includes(key))) return <div className="mt-8 grid gap-5 md:grid-cols-2"><div className="surface p-6"><p className="eyebrow">CONFIGURATION</p><h2 className="mt-2 font-heading text-xl font-semibold">{section.replaceAll("-", " ")}</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">Changes here are validated, saved to the backend, and recorded in the audit log with the reason and operator.</p><Button className="mt-6">Save changes <ArrowRight /></Button></div><div className="surface p-6"><p className="eyebrow">CURRENT STATUS</p><div className="mt-4 space-y-3"><div className="flex justify-between border-b border-border/70 pb-3 text-sm"><span className="text-muted-foreground">Status</span><span className="text-success">Active</span></div><div className="flex justify-between border-b border-border/70 pb-3 text-sm"><span className="text-muted-foreground">Last updated</span><span>Just now</span></div><div className="flex justify-between text-sm"><span className="text-muted-foreground">Audit trail</span><span>Enabled</span></div></div></div></div>; return <div className="surface mt-8 overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="px-5 py-4">User</th><th className="px-5 py-4">Detail</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Amount</th><th className="px-5 py-4" /></tr></thead><tbody className="divide-y divide-border/70">{rows.map((row) => <tr key={`${row.name}-${row.detail}`}><td className="px-5 py-4 font-medium">{row.name}</td><td className="px-5 py-4 text-muted-foreground">{row.detail}</td><td className="px-5 py-4"><span className="chip">{row.status}</span></td><td className="px-5 py-4 text-right font-semibold">{row.value}</td><td className="px-5 py-4 text-right"><Button size="sm" variant="outline">Review</Button></td></tr>)}</tbody></table>{!rows.length && <p className="p-10 text-center text-sm text-muted-foreground">No records in this view yet.</p>}</div>; }
+  if (access === "checking") return <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">Checking admin access…</div>;
+  if (access === "denied") return (
+    <div className="grid min-h-screen place-items-center bg-background px-5">
+      <div className="surface max-w-md p-8 text-center">
+        <ShieldCheck className="mx-auto size-10 text-warning" />
+        <h1 className="mt-5 font-heading text-2xl font-bold">Admin access required</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in with an approved administrator account to continue.</p>
+        <Button onClick={() => navigate({ to: "/admin/login" })} className="mt-6">Return to admin sign in <ArrowRight /></Button>
+      </div>
+    </div>
+  );
+
+  const label = adminNav.find(([, path]) => path === location.pathname)?.[0] ?? section.replaceAll("-", " ");
+  return (
+    <div className="min-h-screen bg-background">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block">
+        <Link to="/admin/dashboard" className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap className="size-5 fill-current" /></span><span className="font-heading font-bold">nexora <span className="text-primary">admin</span></span></Link>
+        <p className="nav-label mt-12">Control center</p>
+        <div className="mt-3 space-y-1">{adminNav.map(([item, path, Icon]) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[17px]" />{item}</Link>)}</div>
+        <Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={async () => { await supabase.auth.signOut(); await navigate({ to: "/admin/login", replace: true }); }}><LogOut />Sign out</Button>
+      </aside>
+      <main className="lg:pl-64">
+        <header className="border-b border-border/70">
+          <div className="flex h-16 items-center justify-between px-5 sm:px-8">
+            <div><p className="text-xs uppercase tracking-[0.16em] text-primary">ADMIN</p><p className="mt-1 font-medium capitalize">{label}</p></div>
+            <div className="flex items-center gap-3"><Bell className="size-4 text-muted-foreground" /><span className="avatar">N</span></div>
+          </div>
+        </header>
+        <div className="shell space-y-7 py-8">
+          <div><p className="eyebrow">SECURE OPERATIONS</p><h1 className="mt-2 font-heading text-3xl font-bold capitalize">{label}</h1></div>
+          {section === "dashboard" && <AdminDashboard />}
+          {section === "users" && <AdminUsers />}
+          {section === "payments" && <AdminPayments />}
+          {section === "withdrawals" && <AdminWithdrawals />}
+          {section === "withdrawal-codes" && <AdminCodes />}
+          {section === "support" && <AdminSupport />}
+          {section === "settings" && <AdminSettings />}
+          {section === "audit-logs" && <AdminAudit />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Panel({ children }: { children: React.ReactNode }) {
+  return <div className="surface overflow-x-auto">{children}</div>;
+}
+function Th({ children }: { children: React.ReactNode }) { return <th className="whitespace-nowrap px-5 py-4 text-left">{children}</th>; }
+function Td({ children }: { children: React.ReactNode }) { return <td className="whitespace-nowrap px-5 py-4">{children}</td>; }
+function Empty({ text }: { text: string }) { return <p className="p-10 text-center text-sm text-muted-foreground">{text}</p>; }
+
+function AdminDashboard() {
+  const [stats, setStats] = useState<Record<string, number> | null>(null);
+  useEffect(() => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }, []);
+  const cards: [string, keyof NonNullable<typeof stats>][] = [["Total users", "totalUsers"], ["Active users", "activeUsers"], ["Suspended users", "suspendedUsers"], ["Pending payments", "pendingPayments"], ["Approved payments", "approvedPayments"], ["Rejected payments", "rejectedPayments"], ["Pending withdrawals", "pendingWithdrawals"], ["Approved withdrawals", "approvedWithdrawals"], ["Rejected withdrawals", "rejectedWithdrawals"], ["Open support tickets", "openTickets"]];
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map(([label, key]) => (
+        <div key={key} className="surface p-5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-heading text-3xl font-bold">{stats ? stats[key] ?? 0 : "—"}</p></div>
+      ))}
+    </div>
+  );
+}
+
+function AdminUsers() {
+  const [search, setSearch] = useState("");
+  const [rows, setRows] = useState<any[]>([]);
+  const [detail, setDetail] = useState<any | null>(null);
+  const load = useCallback(async (term: string) => {
+    try { setRows(await adminListUsers({ data: { search: term } }) as any[]); } catch { toast.error("Unable to load members"); }
+  }, []);
+  useEffect(() => { void load(""); }, [load]);
+  const setStatus = async (userId: string, status: "active" | "suspended" | "banned") => {
+    try { await adminSetUserStatus({ data: { userId, status } }); toast.success("Member updated"); await load(search); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-3"><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name, phone or country" className="h-11 sm:max-w-sm" /><Button onClick={() => void load(search)}>Search</Button></div>
+      <Panel>
+        <table className="w-full min-w-[900px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Phone</Th><Th>Country</Th><Th>Balance</Th><Th>Status</Th><Th>Actions</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <Td>{row.first_name || "—"}</Td>
+                <Td>{row.phone || "—"}</Td>
+                <Td>{row.country || "—"}</Td>
+                <Td>{money(row.available_balance)}</Td>
+                <Td><span className="chip capitalize">{row.account_status}</span></Td>
+                <Td>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={async () => setDetail(await adminUserDetail({ data: { userId: row.id } }))}>View</Button>
+                    <Button size="sm" variant="outline" onClick={() => void setStatus(row.id, row.account_status === "suspended" ? "active" : "suspended")}>{row.account_status === "suspended" ? "Unsuspend" : "Suspend"}</Button>
+                    <Button size="sm" variant="outline" onClick={() => void setStatus(row.id, row.account_status === "banned" ? "active" : "banned")}>{row.account_status === "banned" ? "Unban" : "Ban"}</Button>
+                  </div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && <Empty text="No members match this search." />}
+      </Panel>
+      {detail && (
+        <div className="surface space-y-4 p-6">
+          <div className="flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{detail.profile?.first_name || "Member"}</h2><Button variant="ghost" onClick={() => setDetail(null)}>Close</Button></div>
+          <p className="text-sm text-muted-foreground">Available {money(detail.wallet?.available_balance)} · Withdrawable {money(detail.wallet?.withdrawable_balance)} · Status {detail.profile?.account_status}</p>
+          <div className="divide-y divide-border/70">
+            {(detail.transactions ?? []).map((item: any) => (
+              <div key={item.id} className="flex justify-between py-3 text-sm"><span>{item.description}</span><span className="font-medium">{money(item.amount)}</span></div>
+            ))}
+            {!detail.transactions?.length && <p className="py-4 text-sm text-muted-foreground">No transactions yet.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminPayments() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [filter, setFilter] = useState("pending");
+  const [reason, setReason] = useState<Record<string, string>>({});
+  const load = useCallback(async (status: string) => {
+    try { setRows(await adminListPayments({ data: { status } }) as any[]); } catch { toast.error("Unable to load payments"); }
+  }, []);
+  useEffect(() => { void load(filter); }, [filter, load]);
+  const review = async (id: string, decision: "approved" | "rejected") => {
+    try { await adminReviewPayment({ data: { paymentId: id, decision, reason: reason[id] } }); toast.success(`Payment ${decision}`); await load(filter); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Review failed"); }
+  };
+  const openReceipt = async (path: string) => {
+    try { const { url } = await getReceiptUrl({ data: { path } }); window.open(url, "_blank", "noopener"); }
+    catch { toast.error("Unable to open the receipt"); }
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
+      <Panel>
+        <table className="w-full min-w-[980px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Reference</Th><Th>Member</Th><Th>Type</Th><Th>Amount</Th><Th>Reward</Th><Th>Status</Th><Th>Review</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <Td>{row.reference}</Td>
+                <Td>{row.member?.first_name || "—"}</Td>
+                <Td>{row.plan_name ?? (row.kind === "deposit" ? "Add funds" : "Car plan")}</Td>
+                <Td>{money(row.amount)}</Td>
+                <Td>{money(row.reward_amount)}</Td>
+                <Td><span className="chip capitalize">{row.status}</span></Td>
+                <Td>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" disabled={!row.receipt_path} onClick={() => void openReceipt(row.receipt_path)}>Receipt</Button>
+                    {row.status === "pending" && (
+                      <>
+                        <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason" className="h-9 w-44" />
+                        <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
+                        <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
+                      </>
+                    )}
+                  </div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && <Empty text="No payments in this view." />}
+      </Panel>
+    </div>
+  );
+}
+
+function AdminWithdrawals() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [note, setNote] = useState<Record<string, string>>({});
+  const load = useCallback(async () => { try { setRows(await adminListWithdrawals() as any[]); } catch { toast.error("Unable to load withdrawals"); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  const review = async (id: string, status: "approved" | "rejected" | "under_review") => {
+    try { await adminReviewWithdrawal({ data: { withdrawalId: id, status, note: note[id] } }); toast.success("Withdrawal updated"); await load(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
+  };
+  return (
+    <Panel>
+      <table className="w-full min-w-[980px] text-sm">
+        <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Reference</Th><Th>Amount</Th><Th>Destination</Th><Th>Status</Th><Th>Review</Th></tr></thead>
+        <tbody className="divide-y divide-border/70">
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <Td>{row.reference}</Td>
+              <Td>{money(row.amount)}</Td>
+              <Td>{row.bank_name} ****{row.account_number_last4}</Td>
+              <Td><span className="chip capitalize">{String(row.status).replaceAll("_", " ")}</span></Td>
+              <Td>
+                <div className="flex items-center gap-2">
+                  <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
+                  <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
+                  <Button size="sm" variant="outline" onClick={() => void review(row.id, "under_review")}>Under review</Button>
+                  <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
+                </div>
+              </Td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <Empty text="No withdrawal requests yet." />}
+    </Panel>
+  );
+}
+
+function AdminCodes() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [form, setForm] = useState({ id: "", code: "", label: "Withdrawal code", price: "0", active: true });
+  const load = useCallback(async () => { try { setRows(await adminListCodes() as any[]); } catch { toast.error("Unable to load codes"); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  const save = async () => {
+    try {
+      await adminSaveCode({ data: { ...(form.id ? { id: form.id } : {}), code: form.code, label: form.label, price: Number(form.price), active: form.active, status: "available" } });
+      toast.success("Code saved");
+      setForm({ id: "", code: "", label: "Withdrawal code", price: "0", active: true });
+      await load();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); }
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+      <div className="surface space-y-4 p-6">
+        <h2 className="font-heading text-xl font-semibold">{form.id ? "Edit code" : "Create code"}</h2>
+        <div><label className="field-label">Code</label><Input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })} placeholder="NEX-2026" /></div>
+        <div><label className="field-label">Label</label><Input value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} /></div>
+        <div><label className="field-label">Price shown to members</label><Input value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value.replace(/\D/g, "") })} /></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Active</label>
+        <p className="text-xs leading-5 text-muted-foreground">Code prices are always shown to members before purchase. A paid code is never a hidden requirement to release money.</p>
+        <Button onClick={save}>Save code</Button>
+      </div>
+      <Panel>
+        <table className="w-full min-w-[620px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Code</Th><Th>Price</Th><Th>Status</Th><Th>Assigned</Th><Th>{""}</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <Td>{row.code}</Td>
+                <Td>{money(row.price)}</Td>
+                <Td><span className="chip capitalize">{row.active ? row.status : "inactive"}</span></Td>
+                <Td>{row.assigned_user_id ? "Assigned" : "—"}</Td>
+                <Td>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setForm({ id: row.id, code: row.code, label: row.label, price: String(row.price), active: row.active })}>Edit</Button>
+                    <Button size="sm" variant="outline" onClick={async () => { await adminSaveCode({ data: { id: row.id, code: row.code, label: row.label, price: Number(row.price), active: !row.active, status: row.status } }); await load(); }}>{row.active ? "Deactivate" : "Activate"}</Button>
+                    <Button size="sm" variant="outline" onClick={async () => { await adminDeleteCode({ data: { id: row.id } }); await load(); }}>Delete</Button>
+                  </div>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && <Empty text="No withdrawal codes created yet." />}
+      </Panel>
+    </div>
+  );
+}
+
+function AdminSupport() {
+  const [rows, setRows] = useState<any[]>([]);
+  useEffect(() => { void adminListSupport().then((data) => setRows(data as any[])).catch(() => toast.error("Unable to load tickets")); }, []);
+  return (
+    <Panel>
+      <div className="divide-y divide-border/70">
+        {rows.map((row) => (
+          <div key={row.id} className="p-5"><p className="font-medium">{row.subject}</p><p className="mt-1 text-sm text-muted-foreground">{row.message}</p><p className="mt-2 text-xs capitalize text-muted-foreground">{row.status} · {new Date(row.created_at).toLocaleString()}</p></div>
+        ))}
+      </div>
+      {!rows.length && <Empty text="No support tickets yet." />}
+    </Panel>
+  );
+}
+
+function AdminSettings() {
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [methods, setMethods] = useState<any[]>([]);
+  const [method, setMethod] = useState({ id: "", name: "Bank Transfer", bankName: "", accountName: "", accountNumber: "", instructions: "", active: true });
+  const load = useCallback(async () => {
+    try {
+      const data = await adminGetSettings();
+      setSettings(data.settings as Record<string, string>);
+      setMethods(data.methods as any[]);
+      const first = (data.methods as any[])[0];
+      if (first) setMethod({ id: first.id, name: first.name, bankName: first.bank_name ?? "", accountName: first.account_name ?? "", accountNumber: first.account_number ?? "", instructions: first.instructions ?? "", active: first.active });
+    } catch { toast.error("Unable to load settings"); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const value = (key: string, fallback = "") => settings[key] ?? fallback;
+  const saveSettings = async (entries: Record<string, string | number>) => {
+    try { await adminSaveSettings({ data: { entries } }); toast.success("Settings saved"); await load(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); }
+  };
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <div className="surface space-y-4 p-6">
+        <h2 className="font-heading text-xl font-semibold">Withdrawal & deposit</h2>
+        <div><label className="field-label">Minimum withdrawal balance</label><Input value={value("withdrawal_threshold", "100000")} onChange={(event) => setSettings({ ...settings, withdrawal_threshold: event.target.value.replace(/\D/g, "") })} /></div>
+        <div><label className="field-label">Fixed add funds amount</label><Input value={value("deposit_fixed_amount", "15000")} onChange={(event) => setSettings({ ...settings, deposit_fixed_amount: event.target.value.replace(/\D/g, "") })} /></div>
+        <Button onClick={() => void saveSettings({ withdrawal_threshold: Number(value("withdrawal_threshold", "100000")), deposit_fixed_amount: Number(value("deposit_fixed_amount", "15000")) })}>Save settings</Button>
+      </div>
+      <div className="surface space-y-4 p-6">
+        <h2 className="font-heading text-xl font-semibold">Support details</h2>
+        <div><label className="field-label">Support email</label><Input value={value("support_email")} onChange={(event) => setSettings({ ...settings, support_email: event.target.value })} /></div>
+        <div><label className="field-label">Telegram</label><Input value={value("support_telegram")} onChange={(event) => setSettings({ ...settings, support_telegram: event.target.value })} /></div>
+        <div><label className="field-label">Phone</label><Input value={value("support_phone")} onChange={(event) => setSettings({ ...settings, support_phone: event.target.value })} /></div>
+        <div><label className="field-label">Support message</label><Textarea value={value("support_message")} onChange={(event) => setSettings({ ...settings, support_message: event.target.value })} /></div>
+        <Button onClick={() => void saveSettings({ support_email: value("support_email"), support_telegram: value("support_telegram"), support_phone: value("support_phone"), support_message: value("support_message") })}>Save support details</Button>
+      </div>
+      <div className="surface space-y-4 p-6 lg:col-span-2">
+        <h2 className="font-heading text-xl font-semibold">Payment account</h2>
+        <p className="text-sm text-muted-foreground">These details are shown to members on the add funds and car plan payment screens.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="field-label">Method name</label><Input value={method.name} onChange={(event) => setMethod({ ...method, name: event.target.value })} /></div>
+          <div><label className="field-label">Bank name</label><Input value={method.bankName} onChange={(event) => setMethod({ ...method, bankName: event.target.value })} /></div>
+          <div><label className="field-label">Account name</label><Input value={method.accountName} onChange={(event) => setMethod({ ...method, accountName: event.target.value })} /></div>
+          <div><label className="field-label">Account number</label><Input value={method.accountNumber} onChange={(event) => setMethod({ ...method, accountNumber: event.target.value })} /></div>
+        </div>
+        <div><label className="field-label">Instructions</label><Textarea value={method.instructions} onChange={(event) => setMethod({ ...method, instructions: event.target.value })} /></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={method.active} onChange={(event) => setMethod({ ...method, active: event.target.checked })} />Active</label>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={async () => { try { await adminSavePaymentMethod({ data: { ...(method.id ? { id: method.id } : {}), name: method.name, bankName: method.bankName, accountName: method.accountName, accountNumber: method.accountNumber, instructions: method.instructions, active: method.active } }); toast.success("Payment account saved"); await load(); } catch (error) { toast.error(error instanceof Error ? error.message : "Save failed"); } }}>Save payment account</Button>
+          <Button variant="outline" onClick={() => setMethod({ id: "", name: "Bank Transfer", bankName: "", accountName: "", accountNumber: "", instructions: "", active: true })}>New account</Button>
+        </div>
+        <div className="divide-y divide-border/70 pt-2">
+          {methods.map((item) => (
+            <button type="button" key={item.id} className="flex w-full justify-between py-3 text-left text-sm" onClick={() => setMethod({ id: item.id, name: item.name, bankName: item.bank_name ?? "", accountName: item.account_name ?? "", accountNumber: item.account_number ?? "", instructions: item.instructions ?? "", active: item.active })}>
+              <span>{item.name} · {item.bank_name}</span><span className="chip">{item.active ? "Active" : "Inactive"}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminAudit() {
+  const [rows, setRows] = useState<any[]>([]);
+  useEffect(() => { void adminListAudit().then((data) => setRows(data as any[])).catch(() => toast.error("Unable to load audit logs")); }, []);
+  return (
+    <Panel>
+      <table className="w-full min-w-[820px] text-sm">
+        <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Action</Th><Th>Target</Th><Th>Reason</Th><Th>Date</Th></tr></thead>
+        <tbody className="divide-y divide-border/70">
+          {rows.map((row) => (
+            <tr key={row.id}><Td>{String(row.action).replaceAll("_", " ")}</Td><Td>{row.target ?? "—"}</Td><Td>{row.reason ?? "—"}</Td><Td>{new Date(row.created_at).toLocaleString()}</Td></tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <Empty text="No admin actions recorded yet." />}
+    </Panel>
+  );
+}

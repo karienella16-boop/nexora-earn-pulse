@@ -1,56 +1,943 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Activity, ArrowDownLeft, ArrowRight, BadgeCheck, Bell, Check, CircleHelp, Eye, EyeOff, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, Sparkles, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowRight, BadgeCheck, Bell, Car, Check, CircleHelp, Eye, EyeOff, Home, Landmark, LockKeyhole, LogOut, Menu, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, WalletCards, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
-import { requestWithdrawal, spinReward, submitDeposit } from "@/lib/nexora.functions";
+import { requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
+import car1 from "@/assets/car-1.jpg";
+import car2 from "@/assets/car-2.jpg";
+import car3 from "@/assets/car-3.jpg";
+import car4 from "@/assets/car-4.jpg";
 import type { Database } from "@/integrations/supabase/types";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type Wallet = Database["public"]["Tables"]["wallets"]["Row"];
 type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
+type CarPlan = Database["public"]["Tables"]["car_plans"]["Row"];
+type Payment = Database["public"]["Tables"]["payments"]["Row"];
+
+export const WITHDRAWAL_THRESHOLD = 100000;
+export const FIXED_DEPOSIT_AMOUNT = 15000;
+const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
+
 const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const navItems = [{ label: "Home", path: "/dashboard", icon: Home }, { label: "Wallet", path: "/wallet", icon: WalletCards }, { label: "Earn", path: "/earn", icon: Zap }, { label: "Activity", path: "/transactions", icon: Activity }, { label: "Profile", path: "/profile", icon: UserRound }];
+const navItems = [
+  { label: "Home", path: "/dashboard", icon: Home },
+  { label: "Wallet", path: "/wallet", icon: WalletCards },
+  { label: "Order car", path: "/earn", icon: Car },
+  { label: "Activity", path: "/transactions", icon: Activity },
+  { label: "Profile", path: "/profile", icon: UserRound },
+];
 
-function Logo({ compact = false }: { compact?: boolean }) { return <Link to="/" className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-5 fill-current" /></span>{!compact && <span className="font-heading text-lg font-bold tracking-tight">nexora<span className="text-primary"> earnings</span></span>}</Link>; }
-function Field({ label, name, placeholder, type = "text" }: { label: string; name: string; placeholder: string; type?: string }) { return <div><label className="field-label" htmlFor={name}>{label}</label><Input id={name} name={name} type={type} placeholder={placeholder} className="h-12" required /></div>; }
-function AuthPage({ mode }: { mode: "login" | "register" }) { const isLogin = mode === "login"; const navigate = useNavigate(); const [busy, setBusy] = useState(false); const submit = async (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const email = String(form.get("email") ?? "").trim(); const password = String(form.get("password") ?? ""); if (!email.includes("@") || password.length < 8) { toast.error("Enter a valid email and an 8-character password"); return; } setBusy(true); const result = isLogin ? await supabase.auth.signInWithPassword({ email, password }) : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/verify-email`, data: { first_name: String(form.get("firstName") ?? "") } } }); setBusy(false); if (result.error) { toast.error(result.error.message); return; } if (isLogin) { await navigate({ to: "/dashboard" }); } else { toast.success("Check your email to verify your account"); await navigate({ to: "/verify-email" }); } return; }; return <div className="min-h-screen bg-background px-5 py-8 sm:px-8"><div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl flex-col justify-between"><Logo /><main className="grid flex-1 items-center gap-12 py-10 lg:grid-cols-[1fr_0.85fr]"><div className="hidden lg:block"><p className="eyebrow">NEXORA EARNINGS</p><h1 className="mt-5 max-w-xl font-heading text-6xl font-bold leading-[0.98]">Your money.<br /><span className="text-primary">Your momentum.</span></h1><p className="mt-6 max-w-md text-lg leading-8 text-muted-foreground">A focused wallet for eligible rewards, transparent deposits, and withdrawals you can track at every step.</p><img src={walletImage} alt="Blue-lit digital wallet" className="mt-8 h-56 w-56 object-contain" width={1024} height={1024} /></div><div className="mx-auto w-full max-w-md"><p className="eyebrow">SECURE ACCESS</p><h2 className="mt-3 font-heading text-3xl font-bold">{isLogin ? "Welcome back" : "Create your account"}</h2><p className="mt-2 text-sm text-muted-foreground">{isLogin ? "Sign in to keep your wallet moving." : "Start with a secure Nexora Earnings account."}</p><form onSubmit={submit} className="mt-7 space-y-4">{!isLogin && <Field label="First name" name="firstName" placeholder="Amina" />}{!isLogin && <Field label="Phone number" name="phone" placeholder="+234 800 000 0000" />}{<Field label="Email address" name="email" placeholder="you@example.com" type="email" />}{!isLogin && <Field label="Country" name="country" placeholder="Nigeria" />}{<Field label="Password" name="password" placeholder="Minimum 8 characters" type="password" />}<Button disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button></form><div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div><Button variant="outline" className="h-12 w-full" onClick={async () => { const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); if (result.error) toast.error(result.error.message); }}><span className="grid size-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background">G</span>Continue with Google</Button><p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p></div></main><p className="text-center text-xs text-muted-foreground">Protected account access · Nexora Earnings</p></div></div>; }
+function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link to="/" className="flex items-center gap-2.5">
+      <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-5 fill-current" /></span>
+      {!compact && <span className="font-heading text-lg font-bold tracking-tight">nexora<span className="text-primary"> earnings</span></span>}
+    </Link>
+  );
+}
 
-function HomePage() { return <div className="min-h-screen bg-background"><header className="border-b border-border/60"><div className="shell flex h-20 items-center justify-between"><Logo /><nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex"><a href="#how">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a><Link to="/login">Sign in</Link></nav><Button asChild className="shadow-glow"><Link to="/register">Get started</Link></Button></div></header><main><section className="shell grid min-h-[calc(100vh-5rem)] items-center gap-10 py-16 lg:grid-cols-[1.05fr_0.95fr]"><div><p className="eyebrow">THE REWARDS WALLET FOR YOUR NEXT MOVE</p><h1 className="mt-5 max-w-3xl font-heading text-5xl font-bold leading-[1.02] sm:text-7xl">Manage your money.<br /><span className="text-primary">Earn eligible rewards.</span></h1><p className="mt-7 max-w-xl text-lg leading-8 text-muted-foreground">Manage your wallet, eligible rewards, deposits and withdrawals from one simple dashboard.</p><div className="mt-9 flex flex-wrap gap-3"><Button asChild size="lg" className="h-12 shadow-glow"><Link to="/register">Get started <ArrowRight /></Link></Button><Button asChild size="lg" variant="outline" className="h-12"><Link to="/login">Sign in</Link></Button></div><div className="mt-10 flex flex-wrap gap-6 text-sm text-muted-foreground"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" />Secure by design</span><span className="flex items-center gap-2"><BadgeCheck className="size-4 text-success" />Transparent activity</span></div></div><div className="relative flex min-h-[28rem] items-center justify-center overflow-hidden rounded-[2rem] border border-border bg-card shadow-card"><div className="absolute inset-0 bg-hero-grid" /><img src={walletImage} alt="Premium blue digital wallet illustration" className="relative z-10 w-[88%] max-w-[32rem] object-contain drop-shadow-2xl" width={1024} height={1024} /></div></section><section id="how" className="shell grid gap-5 py-20 sm:grid-cols-3"><Feature icon={ScanLine} title="Track clearly" text="See balances, rewards, deposits and withdrawals in one calm view." /><Feature icon={Zap} title="Earn responsibly" text="Explore eligible activities without promises of guaranteed income." /><Feature icon={LockKeyhole} title="Move securely" text="Every sensitive action is checked before it reaches your wallet." /></section></main><footer className="border-t border-border/60 py-8"><div className="shell flex flex-col justify-between gap-4 text-sm text-muted-foreground sm:flex-row"><span>© 2026 Nexora Earnings</span><div className="flex gap-5"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link><Link to="/support">Support</Link></div></div></footer></div>; }
-function Feature({ icon: Icon, title, text }: { icon: typeof Zap; title: string; text: string }) { return <div className="surface p-6"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span><h3 className="mt-5 font-heading text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p></div>; }
+function Field({ label, name, placeholder, type = "text", required = true }: { label: string; name: string; placeholder: string; type?: string; required?: boolean }) {
+  return (
+    <div>
+      <label className="field-label" htmlFor={name}>{label}</label>
+      <Input id={name} name={name} type={type} placeholder={placeholder} className="h-12" required={required} />
+    </div>
+  );
+}
 
-function AppShell({ page }: { page: string }) { const location = useLocation(); const navigate = useNavigate(); const [profile, setProfile] = useState<Profile | null>(null); const [wallet, setWallet] = useState<Wallet | null>(null); const [transactions, setTransactions] = useState<Transaction[]>([]); const [methods, setMethods] = useState<PaymentMethod[]>([]); const [email, setEmail] = useState(""); const [loading, setLoading] = useState(true); const [menuOpen, setMenuOpen] = useState(false); useEffect(() => { let active = true; void (async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) { if (active) setLoading(false); return; } const [profileResult, walletResult, transactionsResult, methodsResult] = await Promise.all([supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(), supabase.from("wallets").select("*").eq("user_id", user.id).maybeSingle(), supabase.from("transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(10), supabase.from("payment_methods").select("*").eq("active", true)]); if (active) { setProfile(profileResult.data); setWallet(walletResult.data); setTransactions(transactionsResult.data ?? []); setMethods(methodsResult.data ?? []); setEmail(user.email ?? ""); setLoading(false); } })(); return () => { active = false; }; }, [location.pathname]); const signOut = async () => { await supabase.auth.signOut(); navigate({ to: "/" }); }; if (loading) return <div className="grid min-h-screen place-items-center bg-background"><div className="text-center"><span className="mx-auto grid size-12 animate-pulse place-items-center rounded-2xl bg-primary text-primary-foreground"><Zap className="size-6" /></span><p className="mt-4 text-sm text-muted-foreground">Loading your wallet…</p></div></div>; if (!profile || !wallet) return <div className="grid min-h-screen place-items-center bg-background px-5"><div className="surface max-w-md p-8 text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><LockKeyhole className="size-6" /></span><h1 className="mt-5 font-heading text-2xl font-bold">Sign in to Nexora</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Your wallet and financial activity are private. Sign in to continue.</p><Button asChild className="mt-6 h-12 w-full"><Link to="/login">Go to sign in <ArrowRight /></Link></Button></div></div>; return <div className="min-h-screen bg-background"><aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block"><Logo /><p className="nav-label mt-12">Workspace</p><div className="mt-3 space-y-1">{navItems.map(({ label, path, icon: Icon }) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[18px]" />{label}</Link>)}</div><p className="nav-label mt-10">Account</p><div className="mt-3 space-y-1"><Link to="/notifications" className="side-link"><Bell className="size-[18px]" />Notifications</Link><Link to="/security" className="side-link"><ShieldCheck className="size-[18px]" />Security</Link><Link to="/support" className="side-link"><CircleHelp className="size-[18px]" />Support</Link></div><Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={signOut}><LogOut />Sign out</Button></aside><div className="lg:pl-64"><header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl"><div className="flex h-16 items-center justify-between px-5 sm:px-8"><div className="flex items-center gap-3"><Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button><div className="lg:hidden"><Logo compact /></div><p className="hidden text-sm font-medium text-muted-foreground lg:block">{titleFor(page)}</p></div><div className="flex items-center gap-3"><Link to="/notifications" className="icon-button" aria-label="Notifications"><Bell className="size-4" /></Link><Link to="/profile" className="avatar">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link></div></div></header>{menuOpen && <div className="fixed inset-0 z-40 bg-background/95 p-6 lg:hidden"><div className="flex items-center justify-between"><Logo /><Button variant="ghost" size="icon" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></Button></div><div className="mt-10 space-y-2">{navItems.map(({ label, path, icon: Icon }) => <Link onClick={() => setMenuOpen(false)} key={path} to={path} className="side-link text-base"><Icon />{label}</Link>)}</div></div>}<main className="shell py-7 pb-28 sm:py-10 lg:pb-10">{page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} />}{page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}{page === "earn" && <EarnPage />}{page === "withdraw" && <WithdrawPage wallet={wallet} />}{page === "transactions" && <TransactionsPage transactions={transactions} />}{page === "notifications" && <NotificationsPage />}{page === "profile" && <ProfilePage profile={profile} email={email} />}{page === "security" && <SecurityPage />}{page === "support" && <SupportPage />}{page === "deposit" && <DepositPage methods={methods} />}{["terms", "privacy"].includes(page) && <LegalPage page={page} />}</main><BottomNav active={location.pathname} /></div></div>; }
-function titleFor(page: string) { return ({ dashboard: "Overview", wallet: "Wallet", earn: "Earn now", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings"; }
-function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) { return <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 className="mt-2 font-heading text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>{text && <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{text}</p>}</div>{action}</div>; }
-function Dashboard({ profile, wallet, transactions }: { profile: Profile; wallet: Wallet; transactions: Transaction[] }) { const [hidden, setHidden] = useState(false); return <div className="space-y-8"><PageHeader eyebrow="PERSONAL OVERVIEW" title={`Welcome back, ${profile.first_name || "there"}.`} text="Your wallet activity, eligible rewards, and next steps are all in one place." /><section className="welcome-card"><div><div className="flex items-center gap-2 text-sm font-medium text-primary"><span>♛</span> Premium member</div><h2 className="mt-3 max-w-md font-heading text-2xl font-bold sm:text-3xl">Keep your momentum moving.</h2><p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">Complete eligible activities and keep every wallet movement easy to follow.</p><Button asChild variant="secondary" className="mt-6"><Link to="/earn">Explore earning <ArrowRight /></Link></Button></div><img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-56 opacity-80 sm:block" width={1024} height={1024} /></section><section className="balance-card"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">Total balance</p><div className="mt-3 flex items-center gap-3"><p className="font-heading text-4xl font-bold">{hidden ? "₦••••••" : money(wallet.available_balance)}</p><Button variant="ghost" size="icon" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff /> : <Eye />}</Button></div><p className="mt-2 text-xs text-muted-foreground">Promotional credit · {hidden ? "Hidden" : "Three Thousand Naira"}</p></div><WalletCards className="size-7 text-primary" /></div><div className="mt-8 grid grid-cols-2 gap-3 border-t border-border/70 pt-5"><BalanceStat label="Available" value={money(wallet.available_balance)} /><BalanceStat label="Pending" value={money(wallet.pending_balance)} /></div><div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4"><QuickAction to="/deposit" icon={Plus} label="Add funds" /><QuickAction to="/withdraw" icon={ArrowDownLeft} label="Withdraw" /><QuickAction to="/earn" icon={Zap} label="Earn now" active /><QuickAction to="/transactions" icon={ReceiptText} label="History" /></div></section><Button asChild size="lg" className="h-14 w-full shadow-glow"><Link to="/earn"><Sparkles />Earn now <span className="ml-auto">→</span></Link></Button><section className="surface flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><TrendingUp className="size-6" /></span><div><h3 className="font-heading text-lg font-semibold">Discover new income</h3><p className="mt-1 max-w-lg text-sm leading-6 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</p></div></div><Button asChild variant="outline"><Link to="/earn">Start earning <ArrowRight /></Link></Button></section><section><SectionHeading title="Earnings overview" /><div className="scroll-row"><Metric icon={Trophy} label="Total earnings" value={money(wallet.promotional_balance)} /><Metric icon={TrendingUp} label="This month" value={money(wallet.promotional_balance)} /><Metric icon={Zap} label="Today" value={money(0)} /><Metric icon={BadgeCheck} label="Withdrawable" value={money(wallet.withdrawable_balance)} /></div></section><section><SectionHeading title="Recent transactions" action={<Link className="text-sm text-primary" to="/transactions">See all</Link>} /><div className="surface divide-y divide-border/70">{(transactions.length ? transactions.slice(0, 3) : [{ id: "welcome", description: "Welcome credit", type: "welcome_credit", amount: 3000, status: "completed", created_at: new Date().toISOString() } as Transaction]).map((item) => <TransactionRow key={item.id} item={item} />)}</div></section></div>; }
-function BalanceStat({ label, value }: { label: string; value: string }) { return <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>; }
-function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) { return <Button asChild variant={active ? "default" : "outline"} className="h-11 w-full"><Link to={to}><Icon />{label}</Link></Button>; }
-function Metric({ icon: Icon, label, value }: { icon: typeof Trophy; label: string; value: string }) { return <div className="metric-card"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Icon /></span><p className="mt-4 text-xs text-muted-foreground">{label}</p><p className="mt-1 whitespace-nowrap font-heading text-lg font-bold">{value}</p></div>; }
-function TransactionRow({ item }: { item: Transaction }) { return <div className="flex items-center gap-3 px-4 py-4 sm:px-5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/10 text-success"><ArrowDownLeft /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.description}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.type.replaceAll("_", " ")}</p></div><div className="text-right"><p className="text-sm font-semibold text-success">+{money(item.amount)}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.status}</p></div></div>; }
-function SectionHeading({ title, action }: { title: string; action?: React.ReactNode }) { return <div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{title}</h2>{action}</div>; }
+function AuthPage({ mode }: { mode: "login" | "register" }) {
+  const isLogin = mode === "login";
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    if (!email.includes("@") || password.length < 8) { toast.error("Enter a valid email and a password of at least 8 characters"); return; }
+    if (!isLogin && password !== String(form.get("confirmPassword") ?? "")) { toast.error("Both passwords must match"); return; }
+    setBusy(true);
+    const result = isLogin
+      ? await supabase.auth.signInWithPassword({ email, password })
+      : await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/dashboard`,
+            data: {
+              first_name: String(form.get("firstName") ?? ""),
+              phone: `${String(form.get("countryCode") ?? "")} ${String(form.get("phone") ?? "")}`.trim(),
+              country: String(form.get("country") ?? ""),
+            },
+          },
+        });
+    setBusy(false);
+    if (result.error) { toast.error(result.error.message); return; }
+    if (!isLogin) toast.success("Account created. Welcome to Nexora Earnings.");
+    await navigate({ to: "/dashboard" });
+  };
+  return (
+    <div className="min-h-screen bg-background px-5 py-8 sm:px-8">
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl flex-col justify-between">
+        <Logo />
+        <main className="grid flex-1 items-center gap-12 py-10 lg:grid-cols-[1fr_0.85fr]">
+          <div className="hidden lg:block">
+            <p className="eyebrow">NEXORA EARNINGS</p>
+            <h1 className="mt-5 max-w-xl font-heading text-6xl font-bold leading-[0.98]">Your money.<br /><span className="text-primary">Your momentum.</span></h1>
+            <p className="mt-6 max-w-md text-lg leading-8 text-muted-foreground">A focused wallet for promotional rewards, transparent payments, and withdrawals you can track at every step.</p>
+            <img src={walletImage} alt="Blue-lit digital wallet" className="mt-8 h-56 w-56 object-contain" width={1024} height={1024} />
+          </div>
+          <div className="mx-auto w-full max-w-md">
+            <p className="eyebrow">SECURE ACCESS</p>
+            <h2 className="mt-3 font-heading text-3xl font-bold">{isLogin ? "Welcome back" : "Create your account"}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">{isLogin ? "Sign in to keep your wallet moving." : "Create your account and go straight to your dashboard."}</p>
+            <form onSubmit={submit} className="mt-7 space-y-4">
+              {!isLogin && <Field label="First name" name="firstName" placeholder="Amina" />}
+              {!isLogin && (
+                <div className="grid grid-cols-[0.4fr_1fr] gap-3">
+                  <div>
+                    <label className="field-label" htmlFor="countryCode">Code</label>
+                    <Input id="countryCode" name="countryCode" defaultValue="+234" className="h-12" required />
+                  </div>
+                  <div>
+                    <label className="field-label" htmlFor="phone">Phone number</label>
+                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-12" required />
+                  </div>
+                </div>
+              )}
+              <Field label="Email address" name="email" placeholder="you@example.com" type="email" />
+              <Field label="Password" name="password" placeholder="Minimum 8 characters" type="password" />
+              {!isLogin && <Field label="Confirm password" name="confirmPassword" placeholder="Repeat your password" type="password" />}
+              {!isLogin && (
+                <div>
+                  <label className="field-label" htmlFor="country">Country</label>
+                  <select id="country" name="country" required defaultValue="Nigeria" className="h-12 w-full rounded-md border border-input bg-transparent px-3 text-sm">
+                    {["Nigeria", "Ghana", "Kenya", "South Africa", "United Kingdom", "United States"].map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </div>
+              )}
+              {!isLogin && (
+                <label className="flex items-start gap-3 text-sm text-muted-foreground">
+                  <input type="checkbox" required className="mt-1 size-4 rounded border-border" />
+                  <span>I agree to the <Link className="text-primary hover:underline" to="/terms">Terms & Conditions</Link> and <Link className="text-primary hover:underline" to="/privacy">Privacy Policy</Link>.</span>
+                </label>
+              )}
+              <Button disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
+            </form>
+            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
+            <Button variant="outline" className="h-12 w-full" onClick={async () => { const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); if (result.error) toast.error(result.error.message); }}>
+              <span className="grid size-5 place-items-center rounded-full bg-foreground text-[10px] font-bold text-background">G</span>Continue with Google
+            </Button>
+            <p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p>
+          </div>
+        </main>
+        <p className="text-center text-xs text-muted-foreground">Protected account access · Nexora Earnings</p>
+      </div>
+    </div>
+  );
+}
 
-function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Transaction[] }) { return <div className="space-y-8"><PageHeader eyebrow="YOUR MONEY" title="Wallet" text="Keep your balance and eligible amount in clear view." action={<Button asChild><Link to="/deposit"><Plus />Add funds</Link></Button>} /><div className="grid gap-5 md:grid-cols-2"><div className="balance-card"><p className="text-sm text-muted-foreground">Available balance</p><p className="mt-3 font-heading text-4xl font-bold">{money(wallet.available_balance)}</p><p className="mt-2 text-xs text-muted-foreground">Includes promotional credits</p><div className="mt-8 grid grid-cols-2 gap-3"><BalanceStat label="Pending balance" value={money(wallet.pending_balance)} /><BalanceStat label="Withdrawable" value={money(wallet.withdrawable_balance)} /></div></div><div className="surface p-6"><p className="eyebrow">WALLET NOTE</p><h2 className="mt-2 font-heading text-xl font-semibold">Promotional credit</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">Your ₦3,000 starting amount is promotional credit. It is shown separately from withdrawable balance and is not guaranteed cash.</p><Progress value={3} className="mt-6" /><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{money(wallet.withdrawable_balance)} eligible</span><span>₦20,000 threshold</span></div></div></div><section><SectionHeading title="Wallet history" /><div className="surface divide-y divide-border/70">{transactions.length ? transactions.map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your wallet history will appear here." />}</div></section></div>; }
-function DepositPage({ methods }: { methods: PaymentMethod[] }) { const [selected, setSelected] = useState<PaymentMethod | null>(methods[0] ?? null); const [amount, setAmount] = useState(""); const [receipt, setReceipt] = useState<File | null>(null); const [busy, setBusy] = useState(false); const submit = async () => { if (!selected || !amount || !receipt) { toast.error("Choose a payment method, amount, and receipt"); return; } const { data: { user } } = await supabase.auth.getUser(); if (!user) { toast.error("Please sign in again"); return; } setBusy(true); const path = `${user.id}/${crypto.randomUUID()}-${receipt.name.replace(/[^a-zA-Z0-9._-]/g, "")}`; const upload = await supabase.storage.from("deposit-receipts").upload(path, receipt, { contentType: receipt.type, upsert: false }); if (upload.error) { setBusy(false); toast.error("Receipt upload failed"); return; } try { await submitDeposit({ data: { amount: Number(amount), paymentMethodId: selected.id, receiptPath: path } }); toast.success("Deposit submitted for verification"); setAmount(""); setReceipt(null); } catch (error) { toast.error(error instanceof Error ? error.message : "Deposit could not be submitted"); } setBusy(false); }; return <div className="space-y-8"><PageHeader eyebrow="FUND YOUR WALLET" title="Add funds" text="Submit a payment for review. Your wallet will not increase until it is confirmed." /><div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]"><div className="surface p-6"><label className="field-label" htmlFor="deposit-amount">Enter amount</label><Input id="deposit-amount" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" inputMode="decimal" className="h-14 text-xl font-semibold" /><div className="mt-6 grid grid-cols-3 gap-3"><BalanceStat label="Minimum" value={selected ? money(selected.minimum_deposit) : "—"} /><BalanceStat label="Maximum" value={selected ? money(selected.maximum_deposit) : "—"} /><BalanceStat label="Fee" value={selected ? money(selected.fee) : "—"} /></div></div><div className="surface p-6"><p className="field-label">Payment method</p>{methods.length ? <div className="space-y-3">{methods.map((method) => <button type="button" key={method.id} onClick={() => setSelected(method)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${selected?.id === method.id ? "border-primary bg-primary/5" : "border-border"}`}><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Landmark /></span><span className="flex-1"><span className="block text-sm font-semibold">{method.name}</span><span className="text-xs text-muted-foreground">{method.bank_name || "Configured payment method"}</span></span>{selected?.id === method.id && <Check className="text-primary" />}</button>)}</div> : <p className="text-sm text-muted-foreground">No active payment methods are available right now.</p>}{selected && <div className="mt-5 rounded-xl bg-muted/40 p-4 text-sm leading-6 text-muted-foreground"><p className="font-medium text-foreground">{selected.bank_name || selected.name}</p><p>{selected.account_name || "Configured account"}</p><p>{selected.account_number || "Account details available here"}</p></div>}</div></div><div className="surface p-6"><p className="field-label">Payment receipt</p><label className="mt-3 flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 text-center"><input type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={(event) => setReceipt(event.target.files?.[0] ?? null)} /><ReceiptText className="text-primary" /><span className="mt-2 text-sm font-medium">{receipt ? receipt.name : "Choose a receipt"}</span><span className="mt-1 text-xs text-muted-foreground">JPG, PNG or PDF · max 10 MB</span></label><Button onClick={submit} disabled={busy} size="lg" className="mt-5 h-12 w-full">{busy ? "Submitting…" : "Submit deposit"} <ArrowRight /></Button></div></div>; }
-function EarnPage() { const [spinning, setSpinning] = useState(false); const [result, setResult] = useState<number | null>(null); const spin = async () => { if (spinning || result) return; setSpinning(true); try { const response = await spinReward({ data: { idempotencyKey: crypto.randomUUID() } }); window.setTimeout(() => { setResult(Number(response.reward_amount)); setSpinning(false); }, 1600); } catch (error) { setSpinning(false); toast.error(error instanceof Error ? error.message : "Unable to spin right now"); } }; return <div className="space-y-8"><PageHeader eyebrow="ELIGIBLE REWARDS" title="Earn now" text="Promotional rewards are not guaranteed and eligibility can change." /><div className="surface p-6 sm:p-10"><div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]"><div><span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Sparkles /></span><h2 className="mt-5 font-heading text-2xl font-bold">Spin for an eligible reward</h2><p className="mt-3 text-sm leading-6 text-muted-foreground">Your reward is selected and credited by the secure wallet service, not by the screen.</p><div className="mt-6 flex flex-wrap gap-2">{[250, 5000, 10000, 20000, 80000, 250000].map((value) => <span key={value} className="chip">₦{value.toLocaleString()}</span>)}</div><Button onClick={spin} disabled={spinning || result !== null} size="lg" className="mt-8 h-12 shadow-glow">{spinning ? "Spinning…" : result ? "Reward credited" : "Spin now"}<Sparkles /></Button></div><div className={`reward-wheel ${spinning ? "is-spinning" : ""}`}><div className="wheel-pointer" /><div className="wheel-inner"><Sparkles className="size-9 text-primary" /><span className="mt-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Nexora</span></div><div className="wheel-label label-b">₦5K</div><div className="wheel-label label-c">₦20K</div><div className="wheel-label label-d">₦80K</div><div className="wheel-label label-e">₦250K</div></div></div></div>{result !== null && <div className="surface border-success/30 bg-success/5 p-7 text-center"><p className="eyebrow text-success">CONGRATULATIONS</p><h2 className="mt-2 font-heading text-3xl font-bold">You received {money(result)}</h2><p className="mt-2 text-sm text-muted-foreground">Your promotional reward was added to the wallet ledger.</p><Button asChild className="mt-6"><Link to="/wallet">Continue <ArrowRight /></Link></Button></div>}</div>; }
+function HomePage() {
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/60">
+        <div className="shell flex h-20 items-center justify-between">
+          <Logo />
+          <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex"><a href="#how">How it works</a><a href="#features">Features</a><Link to="/login">Sign in</Link></nav>
+          <Button asChild className="shadow-glow"><Link to="/register">Get started</Link></Button>
+        </div>
+      </header>
+      <main>
+        <section className="shell grid min-h-[calc(100vh-5rem)] items-center gap-10 py-16 lg:grid-cols-[1.05fr_0.95fr]">
+          <div>
+            <p className="eyebrow">THE REWARDS WALLET FOR YOUR NEXT MOVE</p>
+            <h1 className="mt-5 max-w-3xl font-heading text-5xl font-bold leading-[1.02] sm:text-7xl">Manage your money.<br /><span className="text-primary">Earn eligible rewards.</span></h1>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-muted-foreground">Manage your wallet, car order plans, payments and withdrawals from one simple dashboard.</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Button asChild size="lg" className="h-12 shadow-glow"><Link to="/register">Get started <ArrowRight /></Link></Button>
+              <Button asChild size="lg" variant="outline" className="h-12"><Link to="/login">Sign in</Link></Button>
+            </div>
+            <div className="mt-10 flex flex-wrap gap-6 text-sm text-muted-foreground">
+              <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" />Secure by design</span>
+              <span className="flex items-center gap-2"><BadgeCheck className="size-4 text-success" />Transparent activity</span>
+            </div>
+          </div>
+          <div className="relative flex min-h-[28rem] items-center justify-center overflow-hidden rounded-[2rem] border border-border bg-card shadow-card">
+            <div className="absolute inset-0 bg-hero-grid" />
+            <img src={walletImage} alt="Premium blue digital wallet illustration" className="relative z-10 w-[88%] max-w-[32rem] object-contain drop-shadow-2xl" width={1024} height={1024} />
+          </div>
+        </section>
+        <section id="how" className="shell grid gap-5 py-20 sm:grid-cols-3">
+          <Feature icon={ScanLine} title="Track clearly" text="See balances, rewards, payments and withdrawals in one calm view." />
+          <Feature icon={Car} title="Order car plans" text="Published plan prices and promotional rewards, with no promise of guaranteed profit." />
+          <Feature icon={LockKeyhole} title="Move securely" text="Every sensitive action is reviewed before it reaches your wallet." />
+        </section>
+      </main>
+      <footer className="border-t border-border/60 py-8">
+        <div className="shell flex flex-col justify-between gap-4 text-sm text-muted-foreground sm:flex-row">
+          <span>© 2026 Nexora Earnings</span>
+          <div className="flex gap-5"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link><Link to="/support">Support</Link></div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+function Feature({ icon: Icon, title, text }: { icon: typeof Zap; title: string; text: string }) {
+  return <div className="surface p-6"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5" /></span><h3 className="mt-5 font-heading text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p></div>;
+}
 
-function WithdrawPage({ wallet }: { wallet: Wallet }) { const threshold = 20000; const eligible = Number(wallet.withdrawable_balance); const available = eligible >= threshold; const [review, setReview] = useState(false); const [amount, setAmount] = useState(String(available ? eligible : "")); const [bank, setBank] = useState({ bankName: "", accountName: "", accountNumber: "" }); const [busy, setBusy] = useState(false); const submit = async () => { setBusy(true); try { await requestWithdrawal({ data: { amount: Number(amount), ...bank } }); toast.success("Withdrawal request submitted"); setReview(false); } catch (error) { toast.error(error instanceof Error ? error.message : "Withdrawal could not be submitted"); } setBusy(false); }; return <div className="space-y-8"><PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Eligibility is checked again securely before a request is created." />{!available ? <div className="surface border-warning/30 p-7"><div className="flex items-start gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-warning/10 text-warning"><LockKeyhole /></span><div><h2 className="font-heading text-xl font-semibold">Withdrawal unavailable</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Complete eligible activities to reach the minimum withdrawal balance.</p><div className="mt-6 grid gap-4 sm:grid-cols-3"><BalanceStat label="Minimum balance" value={money(threshold)} /><BalanceStat label="Eligible balance" value={money(eligible)} /><BalanceStat label="Remaining" value={money(Math.max(threshold - eligible, 0))} /></div><Progress value={Math.min((eligible / threshold) * 100, 100)} className="mt-6" /></div></div></div> : !review ? <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]"><div className="balance-card"><p className="text-sm text-muted-foreground">Withdrawal available ✓</p><p className="mt-3 font-heading text-4xl font-bold">{money(eligible)}</p><Button onClick={() => setReview(true)} size="lg" className="mt-8 h-12 w-full">Withdraw now <ArrowRight /></Button></div><div className="surface space-y-4 p-6"><h2 className="font-heading text-xl font-semibold">Destination account</h2><Field label="Bank" name="bank" placeholder="e.g. GTBank" /><Input aria-label="Bank name" placeholder="Bank name" value={bank.bankName} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} /><Input aria-label="Account name" placeholder="Account holder name" value={bank.accountName} onChange={(e) => setBank({ ...bank, accountName: e.target.value })} /><Input aria-label="Account number" placeholder="10 digit account number" value={bank.accountNumber} onChange={(e) => setBank({ ...bank, accountNumber: e.target.value.replace(/\D/g, "") })} /><Input aria-label="Withdrawal amount" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></div></div> : <div className="mx-auto max-w-xl"><div className="surface p-7"><Button variant="ghost" onClick={() => setReview(false)}>← Back</Button><h2 className="mt-5 font-heading text-2xl font-bold">Review withdrawal</h2><div className="mt-6 divide-y divide-border/70 rounded-xl border border-border"><ReviewRow label="Amount" value={money(amount)} /><ReviewRow label="Fee" value={money(0)} /><ReviewRow label="You receive" value={money(amount)} /><ReviewRow label="Destination" value={`****${bank.accountNumber.slice(-4) || "0000"}`} /><ReviewRow label="Processing time" value="1–3 business days" /></div><p className="mt-5 rounded-xl bg-warning/10 p-4 text-sm leading-6 text-warning">Nexora Code or one-time verification may be required before approval. No paid code is required to unlock funds.</p><Button onClick={submit} disabled={busy} size="lg" className="mt-6 h-12 w-full">{busy ? "Submitting…" : "Confirm withdrawal"}<ShieldCheck /></Button></div></div>}</div>; }
-function ReviewRow({ label, value }: { label: string; value: string }) { return <div className="flex justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>; }
-function TransactionsPage({ transactions }: { transactions: Transaction[] }) { return <div className="space-y-8"><PageHeader eyebrow="MONEY MOVEMENT" title="Activity" text="A clear ledger for promotional credits, rewards, deposits, and withdrawals." /><div className="surface divide-y divide-border/70">{transactions.length ? transactions.map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No activity yet" text="Your first confirmed wallet activity will appear here." />}</div></div>; }
-function NotificationsPage() { return <div className="space-y-8"><PageHeader eyebrow="STAY INFORMED" title="Notifications" text="Important updates about your wallet and account." /><div className="surface"><EmptyState icon={Bell} title="You’re all caught up" text="New wallet updates will appear here." /></div></div>; }
-function ProfilePage({ profile, email }: { profile: Profile; email: string }) { const [name, setName] = useState(profile.first_name); const [country, setCountry] = useState(profile.country ?? ""); const save = async () => { const { error } = await supabase.from("profiles").update({ first_name: name.trim(), country: country.trim() }).eq("id", profile.id); if (error) toast.error(error.message); else toast.success("Profile updated"); }; return <div className="space-y-8"><PageHeader eyebrow="YOUR ACCOUNT" title="Profile" text="Keep your account information current." /><div className="surface max-w-2xl p-6"><div className="flex items-center gap-4 border-b border-border/70 pb-6"><span className="avatar size-14 text-lg">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</span><div><p className="font-heading text-xl font-semibold">{profile.first_name || "Nexora member"}</p><p className="text-sm text-muted-foreground">{email}</p></div></div><div className="mt-6 grid gap-4 sm:grid-cols-2"><div><label className="field-label">First name</label><Input value={name} onChange={(e) => setName(e.target.value)} /></div><div><label className="field-label">Country</label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" /></div></div><Button onClick={save} className="mt-6">Save changes <Check /></Button></div></div>; }
-function SecurityPage() { return <div className="space-y-8"><PageHeader eyebrow="PROTECT YOUR ACCOUNT" title="Security" text="Manage the checks that protect your Nexora account." /><div className="grid gap-5 md:grid-cols-2"><SecurityCard icon={LockKeyhole} title="Password" text="Your password is protected by secure account authentication." action="Change password" /><SecurityCard icon={ShieldCheck} title="Nexora Code" text="No paid code is required to access your funds." action="Review security" /><SecurityCard icon={BadgeCheck} title="Email verification" text="Verified email keeps account alerts and recovery reliable." action="Email verified" /></div></div>; }
-function NexoraCodePage() { return <div className="space-y-8"><PageHeader eyebrow="WITHDRAWAL SECURITY" title="Nexora Code" text="An additional verification step may be requested for eligible withdrawals." /><div className="surface max-w-2xl p-6"><div className="flex items-start gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><ShieldCheck /></span><div><h2 className="font-heading text-xl font-semibold">No paid unlock required</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Nexora Code settings are controlled by the account team. You will always see the price and terms before any genuine commitment, and paying for a code never guarantees withdrawal approval.</p><Button variant="outline" className="mt-6">Request verification code <ArrowRight /></Button></div></div></div></div>; }
-function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKeyhole; title: string; text: string; action: string }) { return <div className="surface p-6"><span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon /></span><h2 className="mt-5 font-heading text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p><Button variant="outline" className="mt-5">{action}</Button></div>; }
-function SupportPage() { const [sent, setSent] = useState(false); const send = async (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const { data: { user } } = await supabase.auth.getUser(); if (!user) { toast.error("Please sign in again"); return; } const subject = String(form.get("subject") ?? "").trim(); const message = String(form.get("message") ?? "").trim(); if (subject.length < 3 || message.length < 10) { toast.error("Add a subject and a little more detail"); return; } const { error } = await supabase.from("support_tickets").insert({ user_id: user.id, subject, message }); if (error) toast.error(error.message); else setSent(true); }; return <div className="space-y-8"><PageHeader eyebrow="WE’RE HERE TO HELP" title="Support" text="Tell us what happened and our team will follow up in your account." />{sent ? <div className="surface max-w-2xl p-8 text-center"><Check className="mx-auto size-10 text-success" /><h2 className="mt-5 font-heading text-2xl font-bold">Ticket received</h2></div> : <form onSubmit={send} className="surface max-w-2xl space-y-5 p-6"><div><label className="field-label">Subject</label><Input name="subject" placeholder="What can we help with?" /></div><div><label className="field-label">Message</label><Textarea name="message" placeholder="Share the details…" className="min-h-32" /></div><Button type="submit">Send support request</Button></form>}</div>; }
-function LegalPage({ page }: { page: string }) { const terms = page === "terms"; return <div className="mx-auto max-w-3xl space-y-8"><PageHeader eyebrow="NEXORA EARNINGS" title={terms ? "Terms & Conditions" : "Privacy Policy"} text={terms ? "The important conditions for using the wallet and rewards experience." : "How account, wallet, and support information is handled."} /><article className="surface space-y-7 p-6 text-sm leading-7 text-muted-foreground sm:p-9"><div><h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Promotional rewards" : "Account information"}</h2><p className="mt-2">{terms ? "Promotional credits and rewards are subject to eligibility, configured limits, verification, and activity status. They are not guaranteed income and may not be immediately withdrawable." : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p></div><div><h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Deposits and withdrawals" : "Wallet activity"}</h2><p className="mt-2">{terms ? "Deposits remain pending until payment evidence is reviewed. Withdrawal requests are checked against account status, eligible balance, threshold, destination, fees, and verification." : "Financial records remain a traceable ledger for promotional rewards, deposits, withdrawals, and adjustments."}</p></div></article></div>; }
-function EmptyState({ icon: Icon, title, text }: { icon: typeof Bell; title: string; text: string }) { return <div className="px-6 py-14 text-center"><Icon className="mx-auto size-7 text-muted-foreground" /><h3 className="mt-4 font-heading font-semibold">{title}</h3><p className="mt-2 text-sm text-muted-foreground">{text}</p></div>; }
-function BottomNav({ active }: { active: string }) { return <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-secondary/95 px-3 py-2 backdrop-blur-xl lg:hidden"><div className="mx-auto flex max-w-lg items-end justify-around">{navItems.map(({ label, path, icon: Icon }) => <Link key={path} to={path} className={`bottom-link ${active === path ? "bottom-link-active" : ""} ${label === "Earn" ? "bottom-link-earn" : ""}`}><span className="bottom-icon"><Icon /></span><span>{label}</span></Link>)}</div></nav>; }
+function AppShell({ page }: { page: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [plans, setPlans] = useState<CarPlan[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [settings, setSettings] = useState<Record<string, unknown>>({});
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-export function NexoraApp({ page }: { page: string }) { if (page === "home") return <HomePage />; if (page === "login") return <AuthPage mode="login" />; if (page === "register") return <AuthPage mode="register" />; if (page === "verify-email") return <div className="grid min-h-screen place-items-center bg-background px-5"><div className="surface max-w-md p-8 text-center"><Logo compact /><Check className="mx-auto mt-10 size-12 text-success" /><h1 className="mt-5 font-heading text-3xl font-bold">Verify your email</h1><p className="mt-3 text-sm leading-6 text-muted-foreground">Confirm the link in your inbox to unlock your dashboard.</p><Button asChild className="mt-7 h-12 w-full"><Link to="/dashboard">Continue to dashboard <ArrowRight /></Link></Button></div></div>; if (page === "nexora-code") return <NexoraCodePage />; return <AppShell page={page} />; }
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { if (active) setLoading(false); return; }
+      const [profileResult, walletResult, transactionsResult, methodsResult, plansResult, paymentsResult, settingsResult] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        supabase.from("wallets").select("*").eq("user_id", user.id).maybeSingle(),
+        supabase.from("transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
+        supabase.from("payment_methods").select("*").eq("active", true),
+        supabase.from("car_plans").select("*").eq("active", true).order("sort_order", { ascending: true }),
+        supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
+        supabase.from("settings").select("key, value"),
+      ]);
+      if (!active) return;
+      setProfile(profileResult.data);
+      setWallet(walletResult.data);
+      setTransactions(transactionsResult.data ?? []);
+      setMethods(methodsResult.data ?? []);
+      setPlans(plansResult.data ?? []);
+      setPayments(paymentsResult.data ?? []);
+      const map: Record<string, unknown> = {};
+      for (const row of settingsResult.data ?? []) map[row.key] = row.value;
+      setSettings(map);
+      setEmail(user.email ?? "");
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, [location.pathname]);
+
+  const signOut = async () => { await supabase.auth.signOut(); await navigate({ to: "/" }); };
+
+  if (loading) return <div className="grid min-h-screen place-items-center bg-background"><div className="text-center"><span className="mx-auto grid size-12 animate-pulse place-items-center rounded-2xl bg-primary text-primary-foreground"><Zap className="size-6" /></span><p className="mt-4 text-sm text-muted-foreground">Loading your wallet…</p></div></div>;
+  if (!profile || !wallet) return (
+    <div className="grid min-h-screen place-items-center bg-background px-5">
+      <div className="surface max-w-md p-8 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary"><LockKeyhole className="size-6" /></span>
+        <h1 className="mt-5 font-heading text-2xl font-bold">Sign in to Nexora</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Your wallet and financial activity are private. Sign in to continue.</p>
+        <Button asChild className="mt-6 h-12 w-full"><Link to="/login">Go to sign in <ArrowRight /></Link></Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border/70 bg-secondary/90 px-5 py-7 lg:block">
+        <Logo />
+        <p className="nav-label mt-12">Workspace</p>
+        <div className="mt-3 space-y-1">{navItems.map(({ label, path, icon: Icon }) => <Link key={path} to={path} className={`side-link ${location.pathname === path ? "side-link-active" : ""}`}><Icon className="size-[18px]" />{label}</Link>)}</div>
+        <p className="nav-label mt-10">Account</p>
+        <div className="mt-3 space-y-1">
+          <Link to="/notifications" className="side-link"><Bell className="size-[18px]" />Notifications</Link>
+          <Link to="/security" className="side-link"><ShieldCheck className="size-[18px]" />Security</Link>
+          <Link to="/support" className="side-link"><CircleHelp className="size-[18px]" />Support</Link>
+        </div>
+        <Button variant="ghost" className="absolute bottom-7 left-5 justify-start" onClick={signOut}><LogOut />Sign out</Button>
+      </aside>
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+          <div className="flex h-16 items-center justify-between px-5 sm:px-8">
+            <div className="flex items-center gap-3">
+              <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button>
+              <div className="lg:hidden"><Logo compact /></div>
+              <p className="hidden text-sm font-medium text-muted-foreground lg:block">{titleFor(page)}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link to="/support" className="icon-button" aria-label="Support"><CircleHelp className="size-4" /></Link>
+              <Link to="/notifications" className="icon-button" aria-label="Notifications"><Bell className="size-4" /></Link>
+              <Link to="/profile" className="avatar">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link>
+            </div>
+          </div>
+        </header>
+        {menuOpen && (
+          <div className="fixed inset-0 z-40 bg-background/95 p-6 lg:hidden">
+            <div className="flex items-center justify-between"><Logo /><Button variant="ghost" size="icon" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></Button></div>
+            <div className="mt-10 space-y-2">{navItems.map(({ label, path, icon: Icon }) => <Link onClick={() => setMenuOpen(false)} key={path} to={path} className="side-link text-base"><Icon />{label}</Link>)}</div>
+          </div>
+        )}
+        <main className="shell py-7 pb-28 sm:py-10 lg:pb-10">
+          {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
+          {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
+          {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} />}
+          {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
+          {page === "notifications" && <NotificationsPage />}
+          {page === "profile" && <ProfilePage profile={profile} email={email} />}
+          {page === "security" && <SecurityPage />}
+          {page === "support" && <SupportPage settings={settings} />}
+          {page === "deposit" && <DepositPage methods={methods} />}
+          {page === "nexora-code" && <WithdrawalCodePage />}
+          {["terms", "privacy"].includes(page) && <LegalPage page={page} />}
+        </main>
+        <BottomNav active={location.pathname} />
+      </div>
+    </div>
+  );
+}
+
+function titleFor(page: string) {
+  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Withdrawal codes", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
+}
+
+function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+      <div>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+        {text && <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{text}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function StatusChip({ status }: { status: string }) {
+  const tone = status === "approved" || status === "completed" ? "text-success" : status === "rejected" ? "text-destructive" : "text-warning";
+  return <span className={`chip capitalize ${tone}`}>{status.replaceAll("_", " ")}</span>;
+}
+
+function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
+  const [hidden, setHidden] = useState(false);
+  const latestPayment = payments[0];
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="PERSONAL OVERVIEW" title={`Welcome back, ${profile.first_name || "there"}.`} text="Your wallet activity, promotional rewards and next steps in one place." />
+      <section className="welcome-card">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-medium text-primary"><span>♛</span> Premium member</div>
+          <h2 className="mt-3 font-heading text-2xl font-bold sm:text-3xl">Welcome bonus</h2>
+          <p className="mt-2 font-heading text-4xl font-bold text-primary">{money(300000)}</p>
+          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">This is promotional credit, not cash. It is added to your account at sign-up, is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild variant="secondary"><Link to="/earn">Order car <ArrowRight /></Link></Button>
+            <Button asChild variant="ghost"><Link to="/terms">Read the terms</Link></Button>
+          </div>
+        </div>
+        <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-56 opacity-80 sm:block" width={1024} height={1024} />
+      </section>
+
+      <section className="balance-card">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-sm text-muted-foreground">Total balance</p>
+            <div className="mt-3 flex items-center gap-3">
+              <p className="font-heading text-4xl font-bold">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
+              <Button variant="ghost" size="icon" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff /> : <Eye />}</Button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Includes promotional credit of {money(wallet.promotional_balance)}</p>
+          </div>
+          <WalletCards className="size-7 text-primary" />
+        </div>
+        <div className="mt-8 grid grid-cols-2 gap-3 border-t border-border/70 pt-5">
+          <BalanceStat label="Available" value={money(wallet.available_balance)} />
+          <BalanceStat label="Pending" value={money(wallet.pending_balance)} />
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <QuickAction to="/deposit" icon={Plus} label="Add funds" />
+          <QuickAction to="/withdraw" icon={ArrowDownLeft} label="Withdraw" />
+          <QuickAction to="/earn" icon={Car} label="Order car" active />
+          <QuickAction to="/transactions" icon={ReceiptText} label="History" />
+        </div>
+      </section>
+
+      <Button asChild size="lg" className="h-14 w-full shadow-glow"><Link to="/earn"><Car />Order car <span className="ml-auto">→</span></Link></Button>
+
+      {latestPayment && (
+        <section className="surface flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="eyebrow">LATEST PAYMENT</p>
+            <h3 className="mt-2 font-heading text-lg font-semibold">{latestPayment.status === "approved" ? "Payment approved" : latestPayment.status === "rejected" ? "Payment rejected" : "Payment verification pending"}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{money(latestPayment.amount)} · {latestPayment.reference}{latestPayment.rejection_reason ? ` · Reason: ${latestPayment.rejection_reason}` : ""}</p>
+          </div>
+          <StatusChip status={latestPayment.status} />
+        </section>
+      )}
+
+      <section>
+        <SectionHeading title="Earnings overview" />
+        <div className="scroll-row">
+          <Metric icon={Trophy} label="Total rewards" value={money(wallet.promotional_balance)} />
+          <Metric icon={TrendingUp} label="Available" value={money(wallet.available_balance)} />
+          <Metric icon={Zap} label="Pending" value={money(wallet.pending_balance)} />
+          <Metric icon={BadgeCheck} label="Withdrawable" value={money(wallet.withdrawable_balance)} />
+        </div>
+      </section>
+
+      <section>
+        <SectionHeading title="Recent transactions" action={<Link className="text-sm text-primary" to="/transactions">See all</Link>} />
+        <div className="surface divide-y divide-border/70">
+          {transactions.length ? transactions.slice(0, 4).map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your wallet history will appear here." />}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function BalanceStat({ label, value }: { label: string; value: string }) {
+  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>;
+}
+function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) {
+  return <Button asChild variant={active ? "default" : "outline"} className="h-11 w-full"><Link to={to}><Icon />{label}</Link></Button>;
+}
+function Metric({ icon: Icon, label, value }: { icon: typeof Trophy; label: string; value: string }) {
+  return <div className="metric-card"><span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><Icon /></span><p className="mt-4 text-xs text-muted-foreground">{label}</p><p className="mt-1 whitespace-nowrap font-heading text-lg font-bold">{value}</p></div>;
+}
+function TransactionRow({ item }: { item: Transaction }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/10 text-success"><ArrowDownLeft /></span>
+      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{item.description}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.type.replaceAll("_", " ")}</p></div>
+      <div className="text-right"><p className="text-sm font-semibold text-success">+{money(item.amount)}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.status}</p></div>
+    </div>
+  );
+}
+function SectionHeading({ title, action }: { title: string; action?: React.ReactNode }) {
+  return <div className="mb-4 flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{title}</h2>{action}</div>;
+}
+
+function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Transaction[] }) {
+  const eligible = Number(wallet.withdrawable_balance);
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="YOUR MONEY" title="Wallet" text="Keep your balance and eligible amount in clear view." action={<Button asChild><Link to="/deposit"><Plus />Add funds</Link></Button>} />
+      <div className="grid gap-5 md:grid-cols-2">
+        <div className="balance-card">
+          <p className="text-sm text-muted-foreground">Available balance</p>
+          <p className="mt-3 font-heading text-4xl font-bold">{money(wallet.available_balance)}</p>
+          <p className="mt-2 text-xs text-muted-foreground">Includes promotional credits</p>
+          <div className="mt-8 grid grid-cols-2 gap-3"><BalanceStat label="Pending balance" value={money(wallet.pending_balance)} /><BalanceStat label="Withdrawable" value={money(eligible)} /></div>
+        </div>
+        <div className="surface p-6">
+          <p className="eyebrow">WALLET NOTE</p>
+          <h2 className="mt-2 font-heading text-xl font-semibold">Promotional credit</h2>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">Your welcome bonus and plan rewards are promotional credit. They are shown separately from cash you have added and are not guaranteed income.</p>
+          <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-6" />
+          <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{money(eligible)} eligible</span><span>{money(WITHDRAWAL_THRESHOLD)} minimum</span></div>
+        </div>
+      </div>
+      <section>
+        <SectionHeading title="Wallet history" />
+        <div className="surface divide-y divide-border/70">{transactions.length ? transactions.map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your wallet history will appear here." />}</div>
+      </section>
+    </div>
+  );
+}
+
+function MethodDetails({ method }: { method: PaymentMethod }) {
+  return (
+    <div className="rounded-xl bg-muted/40 p-4 text-sm leading-6 text-muted-foreground">
+      <p className="font-medium text-foreground">{method.bank_name || method.name}</p>
+      <p>Account name: {method.account_name || "—"}</p>
+      <p>Account number: {method.account_number || "—"}</p>
+      {method.instructions && <p className="mt-2">{method.instructions}</p>}
+    </div>
+  );
+}
+
+function ReceiptPicker({ receipt, onChange }: { receipt: File | null; onChange: (file: File | null) => void }) {
+  return (
+    <label className="mt-3 flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 text-center">
+      <input type="file" accept="image/jpeg,image/png,application/pdf" className="sr-only" onChange={(event) => onChange(event.target.files?.[0] ?? null)} />
+      <ReceiptText className="text-primary" />
+      <span className="mt-2 text-sm font-medium">{receipt ? receipt.name : "Choose a receipt"}</span>
+      <span className="mt-1 text-xs text-muted-foreground">JPG, PNG or PDF · max 10 MB</span>
+    </label>
+  );
+}
+
+async function uploadReceipt(receipt: File) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Please sign in again");
+  const path = `${user.id}/${crypto.randomUUID()}-${receipt.name.replace(/[^a-zA-Z0-9._-]/g, "")}`;
+  const upload = await supabase.storage.from("deposit-receipts").upload(path, receipt, { contentType: receipt.type, upsert: false });
+  if (upload.error) throw new Error("Receipt upload failed");
+  return path;
+}
+
+function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods: PaymentMethod[]; payments: Payment[] }) {
+  const [selected, setSelected] = useState<CarPlan | null>(null);
+  const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
+  const [reference, setReference] = useState("");
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const submit = async () => {
+    if (!selected || !method || !receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
+    setBusy(true);
+    try {
+      const path = await uploadReceipt(receipt);
+      await submitPayment({ data: { kind: "car_plan", carPlanId: selected.id, paymentMethodId: method.id, amount: Number(selected.price), reference: reference.trim(), receiptPath: path } });
+      setDone(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
+    }
+    setBusy(false);
+  };
+
+  if (done) return (
+    <div className="mx-auto max-w-lg">
+      <div className="surface p-8 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
+        <h1 className="mt-5 font-heading text-2xl font-bold">Payment verification pending</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment is now pending review. No reward is added to your wallet until an administrator approves it. You will be notified with the decision.</p>
+        <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Back to dashboard <ArrowRight /></Link></Button>
+      </div>
+    </div>
+  );
+
+  if (selected) return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => setSelected(null)}>← Change plan</Button>} />
+      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+        <div className="surface overflow-hidden">
+          <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />
+          <div className="space-y-3 p-6 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Plan price</span><span className="font-semibold">{money(selected.price)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Promotional reward</span><span className="font-semibold text-primary">{money(selected.reward_amount)}</span></div>
+            <p className="rounded-xl bg-muted/40 p-4 leading-6 text-muted-foreground">{selected.terms}</p>
+          </div>
+        </div>
+        <div className="surface space-y-5 p-6">
+          <div>
+            <p className="field-label">Payment method</p>
+            {methods.length ? (
+              <div className="mt-2 space-y-3">
+                {methods.map((item) => (
+                  <button type="button" key={item.id} onClick={() => setMethod(item)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${method?.id === item.id ? "border-primary bg-primary/5" : "border-border"}`}>
+                    <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Landmark /></span>
+                    <span className="flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="text-xs text-muted-foreground">{item.bank_name || "Configured payment account"}</span></span>
+                    {method?.id === item.id && <Check className="text-primary" />}
+                  </button>
+                ))}
+              </div>
+            ) : <p className="mt-2 text-sm text-muted-foreground">No active payment account is available right now.</p>}
+            {method && <div className="mt-4"><MethodDetails method={method} /></div>}
+          </div>
+          <div>
+            <label className="field-label" htmlFor="plan-amount">Payment amount</label>
+            <Input id="plan-amount" value={money(selected.price)} readOnly className="h-12" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="plan-reference">Payment reference</label>
+            <Input id="plan-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" />
+          </div>
+          <div>
+            <p className="field-label">Payment receipt</p>
+            <ReceiptPicker receipt={receipt} onChange={setReceipt} />
+          </div>
+          <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="ORDER CAR" title="Order car" text="Choose a published plan. Promotional rewards are only applied after an administrator approves your payment, and no profit is guaranteed." />
+      <div className="grid gap-5 md:grid-cols-2">
+        {plans.map((plan) => (
+          <article key={plan.id} className="surface overflow-hidden">
+            <img src={carImages[plan.image_key] ?? car1} alt={plan.name} className="h-52 w-full object-cover" loading="lazy" width={1024} height={640} />
+            <div className="p-6">
+              <h2 className="font-heading text-xl font-semibold">{plan.name}</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <BalanceStat label="Plan price" value={money(plan.price)} />
+                <BalanceStat label="Promotional reward" value={money(plan.reward_amount)} />
+              </div>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">{plan.terms}</p>
+              <p className="mt-2 text-xs text-muted-foreground">Eligibility: {plan.eligibility}</p>
+              <Button className="mt-5 h-11 w-full" onClick={() => setSelected(plan)}><Car />Order this plan</Button>
+            </div>
+          </article>
+        ))}
+        {!plans.length && <div className="surface p-8"><EmptyState icon={Car} title="No plans available" text="Car plans will appear here once they are published." /></div>}
+      </div>
+      {payments.length > 0 && (
+        <section>
+          <SectionHeading title="Your plan payments" />
+          <div className="surface divide-y divide-border/70">
+            {payments.map((payment) => (
+              <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{payment.reference}</p><p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.rejection_reason ? ` · ${payment.rejection_reason}` : ""}</p></div>
+                <StatusChip status={payment.status} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function DepositPage({ methods }: { methods: PaymentMethod[] }) {
+  const [step, setStep] = useState<"amount" | "pay" | "done">("amount");
+  const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
+  const [reference, setReference] = useState("");
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (!method || !receipt || reference.trim().length < 3) { toast.error("Add your payment reference and receipt"); return; }
+    setBusy(true);
+    try {
+      const path = await uploadReceipt(receipt);
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: FIXED_DEPOSIT_AMOUNT, reference: reference.trim(), receiptPath: path } });
+      setStep("done");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
+    }
+    setBusy(false);
+  };
+
+  if (step === "done") return (
+    <div className="mx-auto max-w-lg">
+      <div className="surface p-8 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
+        <h1 className="mt-5 font-heading text-2xl font-bold">Payment verification pending</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">Uploading a receipt does not credit your wallet. Your balance changes only after an administrator confirms the payment.</p>
+        <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Back to dashboard <ArrowRight /></Link></Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="FUND YOUR WALLET" title="Add funds" text="The add funds amount is fixed. Your wallet will not increase until the payment is confirmed." />
+      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+        <div className="surface p-6">
+          <p className="field-label">Amount</p>
+          <p className="mt-3 font-heading text-4xl font-bold">{money(FIXED_DEPOSIT_AMOUNT)}</p>
+          <p className="mt-2 text-sm text-muted-foreground">This amount is set by Nexora Earnings and cannot be changed.</p>
+          {step === "amount" && <Button className="mt-6 h-12 w-full" onClick={() => setStep("pay")}>Continue <ArrowRight /></Button>}
+        </div>
+        {step === "pay" && (
+          <div className="surface space-y-5 p-6">
+            <div>
+              <p className="field-label">Payment method</p>
+              {methods.length ? (
+                <div className="mt-2 space-y-3">
+                  {methods.map((item) => (
+                    <button type="button" key={item.id} onClick={() => setMethod(item)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${method?.id === item.id ? "border-primary bg-primary/5" : "border-border"}`}>
+                      <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Landmark /></span>
+                      <span className="flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="text-xs text-muted-foreground">{item.bank_name || "Configured payment account"}</span></span>
+                      {method?.id === item.id && <Check className="text-primary" />}
+                    </button>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-sm text-muted-foreground">No active payment account is available right now.</p>}
+              {method && <div className="mt-4"><MethodDetails method={method} /></div>}
+            </div>
+            <div>
+              <label className="field-label" htmlFor="deposit-reference">Payment reference</label>
+              <Input id="deposit-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Reference from your bank transfer" className="h-12" />
+            </div>
+            <div>
+              <p className="field-label">Payment receipt</p>
+              <ReceiptPicker receipt={receipt} onChange={setReceipt} />
+            </div>
+            <Button onClick={submit} disabled={busy} size="lg" className="h-12 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WithdrawPage({ wallet }: { wallet: Wallet }) {
+  const eligible = Number(wallet.withdrawable_balance);
+  const available = eligible >= WITHDRAWAL_THRESHOLD;
+  const [review, setReview] = useState(false);
+  const [amount, setAmount] = useState(available ? String(eligible) : "");
+  const [bank, setBank] = useState({ bankName: "", accountName: "", accountNumber: "" });
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await requestWithdrawal({ data: { amount: Number(amount), ...bank } });
+      toast.success("Withdrawal request submitted and is now pending review");
+      setReview(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Withdrawal could not be submitted");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="MOVE MONEY OUT" title="Withdraw funds" text="Eligibility is checked again securely before a request is created." />
+      {!available ? (
+        <div className="surface border-warning/30 p-7">
+          <div className="flex items-start gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-warning/10 text-warning"><LockKeyhole /></span>
+            <div className="flex-1">
+              <h2 className="font-heading text-xl font-semibold">Withdrawal unavailable</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Keep going — you are on your way to the minimum eligible balance.</p>
+              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+                <BalanceStat label="Minimum balance" value={money(WITHDRAWAL_THRESHOLD)} />
+                <BalanceStat label="Eligible balance" value={money(eligible)} />
+                <BalanceStat label="Remaining" value={money(Math.max(WITHDRAWAL_THRESHOLD - eligible, 0))} />
+              </div>
+              <Progress value={Math.min((eligible / WITHDRAWAL_THRESHOLD) * 100, 100)} className="mt-6" />
+            </div>
+          </div>
+        </div>
+      ) : !review ? (
+        <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="balance-card">
+            <p className="text-sm text-success">Withdrawal available ✓</p>
+            <p className="mt-3 font-heading text-4xl font-bold">{money(eligible)}</p>
+            <Button onClick={() => setReview(true)} size="lg" className="mt-8 h-12 w-full">Withdraw now <ArrowRight /></Button>
+          </div>
+          <div className="surface space-y-4 p-6">
+            <h2 className="font-heading text-xl font-semibold">Destination account</h2>
+            <Input aria-label="Bank name" placeholder="Bank name" value={bank.bankName} onChange={(e) => setBank({ ...bank, bankName: e.target.value })} />
+            <Input aria-label="Account name" placeholder="Account holder name" value={bank.accountName} onChange={(e) => setBank({ ...bank, accountName: e.target.value })} />
+            <Input aria-label="Account number" placeholder="10 digit account number" value={bank.accountNumber} onChange={(e) => setBank({ ...bank, accountNumber: e.target.value.replace(/\D/g, "") })} />
+            <Input aria-label="Withdrawal amount" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-xl">
+          <div className="surface p-7">
+            <Button variant="ghost" onClick={() => setReview(false)}>← Back</Button>
+            <h2 className="mt-5 font-heading text-2xl font-bold">Review withdrawal</h2>
+            <div className="mt-6 divide-y divide-border/70 rounded-xl border border-border">
+              <ReviewRow label="Amount" value={money(amount)} />
+              <ReviewRow label="Fee" value={money(0)} />
+              <ReviewRow label="You receive" value={money(amount)} />
+              <ReviewRow label="Destination" value={`****${bank.accountNumber.slice(-4) || "0000"}`} />
+              <ReviewRow label="Processing time" value="1–3 business days" />
+            </div>
+            <p className="mt-5 rounded-xl bg-warning/10 p-4 text-sm leading-6 text-warning">No paid code is required to release your money. Any code with a price is always shown with its full price before you commit.</p>
+            <Button onClick={submit} disabled={busy} size="lg" className="mt-6 h-12 w-full">{busy ? "Submitting…" : "Confirm withdrawal"}<ShieldCheck /></Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function ReviewRow({ label, value }: { label: string; value: string }) {
+  return <div className="flex justify-between gap-4 px-4 py-3 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium">{value}</span></div>;
+}
+
+function TransactionsPage({ transactions, payments }: { transactions: Transaction[]; payments: Payment[] }) {
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="MONEY MOVEMENT" title="Activity" text="A clear ledger of promotional credits, rewards, payments and withdrawals." />
+      {payments.length > 0 && (
+        <section>
+          <SectionHeading title="Payments" />
+          <div className="surface divide-y divide-border/70">
+            {payments.map((payment) => (
+              <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Add funds"} · {payment.reference}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.status === "rejected" && payment.rejection_reason ? ` · Payment rejected: ${payment.rejection_reason}` : ""}</p>
+                </div>
+                <StatusChip status={payment.status} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <section>
+        <SectionHeading title="Wallet ledger" />
+        <div className="surface divide-y divide-border/70">{transactions.length ? transactions.map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No activity yet" text="Your first confirmed wallet activity will appear here." />}</div>
+      </section>
+    </div>
+  );
+}
+
+function NotificationsPage() {
+  const [items, setItems] = useState<Database["public"]["Tables"]["notifications"]["Row"][]>([]);
+  useEffect(() => { void (async () => { const { data } = await supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(50); setItems(data ?? []); })(); }, []);
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="STAY INFORMED" title="Notifications" text="Important updates about your wallet and account." />
+      <div className="surface divide-y divide-border/70">
+        {items.length ? items.map((item) => (
+          <div key={item.id} className="px-5 py-4">
+            <p className="text-sm font-semibold">{item.title}</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{item.message}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</p>
+          </div>
+        )) : <EmptyState icon={Bell} title="You’re all caught up" text="New wallet updates will appear here." />}
+      </div>
+    </div>
+  );
+}
+
+function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
+  const [name, setName] = useState(profile.first_name);
+  const [country, setCountry] = useState(profile.country ?? "");
+  const save = async () => {
+    const { error } = await supabase.from("profiles").update({ first_name: name.trim(), country: country.trim() }).eq("id", profile.id);
+    if (error) toast.error(error.message); else toast.success("Profile updated");
+  };
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="YOUR ACCOUNT" title="Profile" text="Keep your account information current." />
+      <div className="surface max-w-2xl p-6">
+        <div className="flex items-center gap-4 border-b border-border/70 pb-6">
+          <span className="avatar size-14 text-lg">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</span>
+          <div><p className="font-heading text-xl font-semibold">{profile.first_name || "Nexora member"}</p><p className="text-sm text-muted-foreground">{email}</p><p className="text-xs capitalize text-muted-foreground">Account status: {profile.account_status}</p></div>
+        </div>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div><label className="field-label">First name</label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div><label className="field-label">Country</label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" /></div>
+        </div>
+        <Button onClick={save} className="mt-6">Save changes <Check /></Button>
+      </div>
+    </div>
+  );
+}
+
+function SecurityPage() {
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="PROTECT YOUR ACCOUNT" title="Security" text="Manage the checks that protect your Nexora account." />
+      <div className="grid gap-5 md:grid-cols-2">
+        <SecurityCard icon={LockKeyhole} title="Password" text="Your password is stored securely by the account service and never in plain text." action="Change password" />
+        <SecurityCard icon={ShieldCheck} title="Withdrawal codes" text="No paid code is required to release your money." action="View codes" />
+        <SecurityCard icon={BadgeCheck} title="Account review" text="Payments and withdrawals are reviewed by our team before any balance changes." action="Learn more" />
+      </div>
+    </div>
+  );
+}
+function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKeyhole; title: string; text: string; action: string }) {
+  return <div className="surface p-6"><span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon /></span><h2 className="mt-5 font-heading text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p><Button variant="outline" className="mt-5">{action}</Button></div>;
+}
+
+function WithdrawalCodePage() {
+  const [codes, setCodes] = useState<Database["public"]["Tables"]["withdrawal_codes"]["Row"][]>([]);
+  useEffect(() => { void (async () => { const { data } = await supabase.from("withdrawal_codes").select("*").order("created_at", { ascending: false }); setCodes(data ?? []); })(); }, []);
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Withdrawal codes" text="A withdrawal code may be requested as an extra verification step for eligible withdrawals." />
+      <div className="surface max-w-2xl p-6">
+        <p className="text-sm leading-6 text-muted-foreground">Any code with a price is always shown with its full price and terms before you commit. Paying for a code never guarantees withdrawal approval, and no paid code is required to release your money.</p>
+        <div className="mt-6 divide-y divide-border/70">
+          {codes.length ? codes.map((code) => (
+            <div key={code.id} className="flex items-center justify-between gap-3 py-4">
+              <div><p className="text-sm font-semibold">{code.label}</p><p className="mt-1 text-xs text-muted-foreground">Price: {money(code.price)}</p></div>
+              <StatusChip status={code.active ? code.status : "disabled"} />
+            </div>
+          )) : <p className="py-6 text-sm text-muted-foreground">No withdrawal code is assigned to your account.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SupportPage({ settings }: { settings: Record<string, unknown> }) {
+  const text = (key: string, fallback: string) => { const value = settings[key]; return typeof value === "string" && value ? value : fallback; };
+  const [sent, setSent] = useState(false);
+  const send = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { toast.error("Please sign in again"); return; }
+    const subject = String(form.get("subject") ?? "").trim();
+    const message = String(form.get("message") ?? "").trim();
+    if (subject.length < 3 || message.length < 10) { toast.error("Add a subject and a little more detail"); return; }
+    const { error } = await supabase.from("support_tickets").insert({ user_id: user.id, subject, message });
+    if (error) toast.error(error.message); else setSent(true);
+  };
+  return (
+    <div className="space-y-8">
+      <PageHeader eyebrow="WE’RE HERE TO HELP" title="Support" text={text("support_message", "Our team will follow up in your account.")} />
+      <div className="surface grid max-w-2xl gap-3 p-6 text-sm">
+        <div className="flex justify-between gap-4"><span className="text-muted-foreground">Email</span><span className="font-medium">{text("support_email", "support@nexoraearnings.com")}</span></div>
+        <div className="flex justify-between gap-4"><span className="text-muted-foreground">Telegram</span><span className="font-medium">{text("support_telegram", "@nexoraearnings")}</span></div>
+        <div className="flex justify-between gap-4"><span className="text-muted-foreground">Phone</span><span className="font-medium">{text("support_phone", "+234 800 000 0000")}</span></div>
+      </div>
+      {sent ? (
+        <div className="surface max-w-2xl p-8 text-center"><Check className="mx-auto size-10 text-success" /><h2 className="mt-5 font-heading text-2xl font-bold">Ticket received</h2></div>
+      ) : (
+        <form onSubmit={send} className="surface max-w-2xl space-y-5 p-6">
+          <div><label className="field-label">Subject</label><Input name="subject" placeholder="What can we help with?" /></div>
+          <div><label className="field-label">Message</label><Textarea name="message" placeholder="Share the details…" className="min-h-32" /></div>
+          <Button type="submit">Send support request</Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function LegalPage({ page }: { page: string }) {
+  const terms = page === "terms";
+  return (
+    <div className="mx-auto max-w-3xl space-y-8">
+      <PageHeader eyebrow="NEXORA EARNINGS" title={terms ? "Terms & Conditions" : "Privacy Policy"} text={terms ? "The important conditions for using the wallet and rewards experience." : "How account, wallet, and support information is handled."} />
+      <article className="surface space-y-7 p-6 text-sm leading-7 text-muted-foreground sm:p-9">
+        <div>
+          <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Welcome bonus and promotional rewards" : "Account information"}</h2>
+          <p className="mt-2">{terms ? `The ₦300,000.00 welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
+        </div>
+        <div>
+          <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Payments and withdrawals" : "Wallet activity"}</h2>
+          <p className="mt-2">{terms ? "Payments stay pending until an administrator reviews the receipt. Rewards are applied only after approval, according to the published plan terms. Withdrawal requests are checked against account status, eligible balance, the minimum balance, destination and verification." : "Financial records remain a traceable ledger for promotional rewards, payments, withdrawals, and adjustments."}</p>
+        </div>
+      </article>
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, text }: { icon: typeof Bell; title: string; text: string }) {
+  return <div className="px-6 py-14 text-center"><Icon className="mx-auto size-7 text-muted-foreground" /><h3 className="mt-4 font-heading font-semibold">{title}</h3><p className="mt-2 text-sm text-muted-foreground">{text}</p></div>;
+}
+
+function BottomNav({ active }: { active: string }) {
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-secondary/95 px-3 py-2 backdrop-blur-xl lg:hidden">
+      <div className="mx-auto flex max-w-lg items-end justify-around">
+        {navItems.map(({ label, path, icon: Icon }) => (
+          <Link key={path} to={path} className={`bottom-link ${active === path ? "bottom-link-active" : ""} ${label === "Order car" ? "bottom-link-earn" : ""}`}>
+            <span className="bottom-icon"><Icon /></span><span>{label}</span>
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export function NexoraApp({ page }: { page: string }) {
+  if (page === "home") return <HomePage />;
+  if (page === "login") return <AuthPage mode="login" />;
+  if (page === "register") return <AuthPage mode="register" />;
+  return <AppShell page={page} />;
+}

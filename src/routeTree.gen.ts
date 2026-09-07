@@ -23,23 +23,17 @@ import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TransactionsRouteImport } from './routes/transactions'
-import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
-import { Route as AdminDepositsRouteImport } from './routes/admin.deposits'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
-import { Route as AdminNexoraCodeRouteImport } from './routes/admin.nexora-code'
-import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
-import { Route as AdminPaymentMethodsRouteImport } from './routes/admin.payment-methods'
-import { Route as AdminRewardsRouteImport } from './routes/admin.rewards'
+import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
-import { Route as AdminTransactionsRouteImport } from './routes/admin.transactions'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminWithdrawalCodesRouteImport } from './routes/admin.withdrawal-codes'
 import { Route as AdminWithdrawalsRouteImport } from './routes/admin.withdrawals'
-import { Route as AdminSettingsWithdrawalsRouteImport } from './routes/admin.settings.withdrawals'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -111,11 +105,6 @@ const TransactionsRoute = TransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VerifyEmailRoute = VerifyEmailRouteImport.update({
-  id: '/verify-email',
-  path: '/verify-email',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const WalletRoute = WalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
@@ -136,34 +125,14 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
   path: '/admin/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminDepositsRoute = AdminDepositsRouteImport.update({
-  id: '/admin/deposits',
-  path: '/admin/deposits',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin/login',
   path: '/admin/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminNexoraCodeRoute = AdminNexoraCodeRouteImport.update({
-  id: '/admin/nexora-code',
-  path: '/admin/nexora-code',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
-  id: '/admin/notifications',
-  path: '/admin/notifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminPaymentMethodsRoute = AdminPaymentMethodsRouteImport.update({
-  id: '/admin/payment-methods',
-  path: '/admin/payment-methods',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRewardsRoute = AdminRewardsRouteImport.update({
-  id: '/admin/rewards',
-  path: '/admin/rewards',
+const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
+  id: '/admin/payments',
+  path: '/admin/payments',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
@@ -176,14 +145,14 @@ const AdminSupportRoute = AdminSupportRouteImport.update({
   path: '/admin/support',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminTransactionsRoute = AdminTransactionsRouteImport.update({
-  id: '/admin/transactions',
-  path: '/admin/transactions',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminUsersRoute = AdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminWithdrawalCodesRoute = AdminWithdrawalCodesRouteImport.update({
+  id: '/admin/withdrawal-codes',
+  path: '/admin/withdrawal-codes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminWithdrawalsRoute = AdminWithdrawalsRouteImport.update({
@@ -191,12 +160,6 @@ const AdminWithdrawalsRoute = AdminWithdrawalsRouteImport.update({
   path: '/admin/withdrawals',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminSettingsWithdrawalsRoute =
-  AdminSettingsWithdrawalsRouteImport.update({
-    id: '/withdrawals',
-    path: '/withdrawals',
-    getParentRoute: () => AdminSettingsRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -213,23 +176,17 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/transactions': typeof TransactionsRoute
-  '/verify-email': typeof VerifyEmailRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
-  '/admin/deposits': typeof AdminDepositsRoute
   '/admin/login': typeof AdminLoginRoute
-  '/admin/nexora-code': typeof AdminNexoraCodeRoute
-  '/admin/notifications': typeof AdminNotificationsRoute
-  '/admin/payment-methods': typeof AdminPaymentMethodsRoute
-  '/admin/rewards': typeof AdminRewardsRoute
-  '/admin/settings': typeof AdminSettingsRouteWithChildren
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
-  '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
-  '/admin/settings/withdrawals': typeof AdminSettingsWithdrawalsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -246,23 +203,17 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/transactions': typeof TransactionsRoute
-  '/verify-email': typeof VerifyEmailRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
-  '/admin/deposits': typeof AdminDepositsRoute
   '/admin/login': typeof AdminLoginRoute
-  '/admin/nexora-code': typeof AdminNexoraCodeRoute
-  '/admin/notifications': typeof AdminNotificationsRoute
-  '/admin/payment-methods': typeof AdminPaymentMethodsRoute
-  '/admin/rewards': typeof AdminRewardsRoute
-  '/admin/settings': typeof AdminSettingsRouteWithChildren
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
-  '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
-  '/admin/settings/withdrawals': typeof AdminSettingsWithdrawalsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -280,23 +231,17 @@ export interface FileRoutesById {
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/transactions': typeof TransactionsRoute
-  '/verify-email': typeof VerifyEmailRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
-  '/admin/deposits': typeof AdminDepositsRoute
   '/admin/login': typeof AdminLoginRoute
-  '/admin/nexora-code': typeof AdminNexoraCodeRoute
-  '/admin/notifications': typeof AdminNotificationsRoute
-  '/admin/payment-methods': typeof AdminPaymentMethodsRoute
-  '/admin/rewards': typeof AdminRewardsRoute
-  '/admin/settings': typeof AdminSettingsRouteWithChildren
+  '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
-  '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
-  '/admin/settings/withdrawals': typeof AdminSettingsWithdrawalsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -315,23 +260,17 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/transactions'
-    | '/verify-email'
     | '/wallet'
     | '/withdraw'
     | '/admin/audit-logs'
     | '/admin/dashboard'
-    | '/admin/deposits'
     | '/admin/login'
-    | '/admin/nexora-code'
-    | '/admin/notifications'
-    | '/admin/payment-methods'
-    | '/admin/rewards'
+    | '/admin/payments'
     | '/admin/settings'
     | '/admin/support'
-    | '/admin/transactions'
     | '/admin/users'
+    | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
-    | '/admin/settings/withdrawals'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -348,23 +287,17 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/transactions'
-    | '/verify-email'
     | '/wallet'
     | '/withdraw'
     | '/admin/audit-logs'
     | '/admin/dashboard'
-    | '/admin/deposits'
     | '/admin/login'
-    | '/admin/nexora-code'
-    | '/admin/notifications'
-    | '/admin/payment-methods'
-    | '/admin/rewards'
+    | '/admin/payments'
     | '/admin/settings'
     | '/admin/support'
-    | '/admin/transactions'
     | '/admin/users'
+    | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
-    | '/admin/settings/withdrawals'
   id:
     | '__root__'
     | '/'
@@ -381,23 +314,17 @@ export interface FileRouteTypes {
     | '/support'
     | '/terms'
     | '/transactions'
-    | '/verify-email'
     | '/wallet'
     | '/withdraw'
     | '/admin/audit-logs'
     | '/admin/dashboard'
-    | '/admin/deposits'
     | '/admin/login'
-    | '/admin/nexora-code'
-    | '/admin/notifications'
-    | '/admin/payment-methods'
-    | '/admin/rewards'
+    | '/admin/payments'
     | '/admin/settings'
     | '/admin/support'
-    | '/admin/transactions'
     | '/admin/users'
+    | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
-    | '/admin/settings/withdrawals'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -415,21 +342,16 @@ export interface RootRouteChildren {
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   TransactionsRoute: typeof TransactionsRoute
-  VerifyEmailRoute: typeof VerifyEmailRoute
   WalletRoute: typeof WalletRoute
   WithdrawRoute: typeof WithdrawRoute
   AdminAuditLogsRoute: typeof AdminAuditLogsRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
-  AdminDepositsRoute: typeof AdminDepositsRoute
   AdminLoginRoute: typeof AdminLoginRoute
-  AdminNexoraCodeRoute: typeof AdminNexoraCodeRoute
-  AdminNotificationsRoute: typeof AdminNotificationsRoute
-  AdminPaymentMethodsRoute: typeof AdminPaymentMethodsRoute
-  AdminRewardsRoute: typeof AdminRewardsRoute
-  AdminSettingsRoute: typeof AdminSettingsRouteWithChildren
+  AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSupportRoute: typeof AdminSupportRoute
-  AdminTransactionsRoute: typeof AdminTransactionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AdminWithdrawalCodesRoute: typeof AdminWithdrawalCodesRoute
   AdminWithdrawalsRoute: typeof AdminWithdrawalsRoute
 }
 
@@ -533,13 +455,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/verify-email': {
-      id: '/verify-email'
-      path: '/verify-email'
-      fullPath: '/verify-email'
-      preLoaderRoute: typeof VerifyEmailRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/wallet': {
       id: '/wallet'
       path: '/wallet'
@@ -568,13 +483,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/deposits': {
-      id: '/admin/deposits'
-      path: '/admin/deposits'
-      fullPath: '/admin/deposits'
-      preLoaderRoute: typeof AdminDepositsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/login': {
       id: '/admin/login'
       path: '/admin/login'
@@ -582,32 +490,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/nexora-code': {
-      id: '/admin/nexora-code'
-      path: '/admin/nexora-code'
-      fullPath: '/admin/nexora-code'
-      preLoaderRoute: typeof AdminNexoraCodeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/notifications': {
-      id: '/admin/notifications'
-      path: '/admin/notifications'
-      fullPath: '/admin/notifications'
-      preLoaderRoute: typeof AdminNotificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/payment-methods': {
-      id: '/admin/payment-methods'
-      path: '/admin/payment-methods'
-      fullPath: '/admin/payment-methods'
-      preLoaderRoute: typeof AdminPaymentMethodsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/rewards': {
-      id: '/admin/rewards'
-      path: '/admin/rewards'
-      fullPath: '/admin/rewards'
-      preLoaderRoute: typeof AdminRewardsRouteImport
+    '/admin/payments': {
+      id: '/admin/payments'
+      path: '/admin/payments'
+      fullPath: '/admin/payments'
+      preLoaderRoute: typeof AdminPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/settings': {
@@ -624,18 +511,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSupportRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/transactions': {
-      id: '/admin/transactions'
-      path: '/admin/transactions'
-      fullPath: '/admin/transactions'
-      preLoaderRoute: typeof AdminTransactionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/users': {
       id: '/admin/users'
       path: '/admin/users'
       fullPath: '/admin/users'
       preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/withdrawal-codes': {
+      id: '/admin/withdrawal-codes'
+      path: '/admin/withdrawal-codes'
+      fullPath: '/admin/withdrawal-codes'
+      preLoaderRoute: typeof AdminWithdrawalCodesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/withdrawals': {
@@ -645,27 +532,8 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWithdrawalsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/settings/withdrawals': {
-      id: '/admin/settings/withdrawals'
-      path: '/withdrawals'
-      fullPath: '/admin/settings/withdrawals'
-      preLoaderRoute: typeof AdminSettingsWithdrawalsRouteImport
-      parentRoute: typeof AdminSettingsRoute
-    }
   }
 }
-
-interface AdminSettingsRouteChildren {
-  AdminSettingsWithdrawalsRoute: typeof AdminSettingsWithdrawalsRoute
-}
-
-const AdminSettingsRouteChildren: AdminSettingsRouteChildren = {
-  AdminSettingsWithdrawalsRoute: AdminSettingsWithdrawalsRoute,
-}
-
-const AdminSettingsRouteWithChildren = AdminSettingsRoute._addFileChildren(
-  AdminSettingsRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -682,21 +550,16 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   TransactionsRoute: TransactionsRoute,
-  VerifyEmailRoute: VerifyEmailRoute,
   WalletRoute: WalletRoute,
   WithdrawRoute: WithdrawRoute,
   AdminAuditLogsRoute: AdminAuditLogsRoute,
   AdminDashboardRoute: AdminDashboardRoute,
-  AdminDepositsRoute: AdminDepositsRoute,
   AdminLoginRoute: AdminLoginRoute,
-  AdminNexoraCodeRoute: AdminNexoraCodeRoute,
-  AdminNotificationsRoute: AdminNotificationsRoute,
-  AdminPaymentMethodsRoute: AdminPaymentMethodsRoute,
-  AdminRewardsRoute: AdminRewardsRoute,
-  AdminSettingsRoute: AdminSettingsRouteWithChildren,
+  AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
   AdminSupportRoute: AdminSupportRoute,
-  AdminTransactionsRoute: AdminTransactionsRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AdminWithdrawalCodesRoute: AdminWithdrawalCodesRoute,
   AdminWithdrawalsRoute: AdminWithdrawalsRoute,
 }
 export const routeTree = rootRouteImport

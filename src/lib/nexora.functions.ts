@@ -2,53 +2,98 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const rewardInput = z.object({ idempotencyKey: z.string().uuid() });
 const withdrawalInput = z.object({
   amount: z.number().positive().max(10_000_000),
   bankName: z.string().trim().min(2).max(120),
   accountName: z.string().trim().min(2).max(120),
   accountNumber: z.string().trim().regex(/^\d{6,20}$/),
 });
-const depositInput = z.object({
-  amount: z.number().positive().max(10_000_000),
+
+const paymentInput = z.object({
+  kind: z.enum(["car_plan", "deposit"]),
+  carPlanId: z.string().uuid().optional(),
   paymentMethodId: z.string().uuid(),
-  receiptPath: z.string().trim().max(300),
+  amount: z.number().positive().max(10_000_000),
+  reference: z.string().trim().min(3).max(120),
+  receiptPath: z.string().trim().min(3).max(300),
 });
 
-export const spinReward = createServerFn({ method: "POST" })
+const reference = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+async function readNumberSetting(supabase: AnyClient, key: string, fallback: number) {
+  const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle();
+  const value = Number(data?.value ?? fallback);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+type AnyClient = any;
+
+async function assertAdmin(context: { supabase: AnyClient; userId: string }) {
+  const { data, error } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" as const });
+  if (error || !data) throw new Error("Administrator access required");
+}
+
+async function logAction(entry: { admin_id: string; action: string; target?: string | null; reason?: string | null; previous_value?: unknown; new_value?: unknown }) {
+  const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+  await supabaseAdmin.from("audit_logs").insert({
+    admin_id: entry.admin_id,
+    action: entry.action,
+    target: entry.target ?? null,
+    reason: entry.reason ?? null,
+    previous_value: (entry.previous_value ?? null) as never,
+    new_value: (entry.new_value ?? null) as never,
+  });
+}
+
+function toSettingsMap(rows: { key: string; value: unknown }[] | null | undefined): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const row of rows ?? []) map[row.key] = typeof row.value === "string" ? row.value : JSON.stringify(row.value ?? "");
+  return map;
+}
+
+/* ---------------- member actions ---------------- */
+
+export const submitPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => rewardInput.parse(data))
+  .inputValidator((data) => paymentInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { data: existing } = await supabase
-      .from("reward_spins")
-      .select("id, reward_amount, status")
-      .eq("user_id", userId)
-      .eq("idempotency_key", data.idempotencyKey)
-      .maybeSingle();
-    if (existing) return existing;
+    if (!data.receiptPath.startsWith(`${userId}/`)) throw new Error("Invalid receipt path");
 
-    const rewards = [250, 5000, 10000, 15000, 20000, 40000, 80000, 120000, 250000];
-    const amount = rewards[Math.floor(Math.random() * rewards.length)] ?? 250;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const reference = `REWARD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    const { data: spin, error } = await supabaseAdmin
-      .from("reward_spins")
-      .insert({ user_id: userId, idempotency_key: data.idempotencyKey, reward_amount: amount, status: "credited", accepted_at: new Date().toISOString() })
-      .select("id, reward_amount, status")
+    const { data: method } = await supabase.from("payment_methods").select("id, active").eq("id", data.paymentMethodId).eq("active", true).maybeSingle();
+    if (!method) throw new Error("This payment method is no longer available");
+
+    let amount = data.amount;
+    let rewardAmount = 0;
+    if (data.kind === "car_plan") {
+      if (!data.carPlanId) throw new Error("Choose a car plan");
+      const { data: plan } = await supabase.from("car_plans").select("id, price, reward_amount").eq("id", data.carPlanId).eq("active", true).maybeSingle();
+      if (!plan) throw new Error("This car plan is no longer available");
+      amount = Number(plan.price);
+      rewardAmount = Number(plan.reward_amount);
+    } else {
+      amount = await readNumberSetting(supabase, "deposit_fixed_amount", 15000);
+    }
+
+    const { data: payment, error } = await supabase
+      .from("payments")
+      .insert({
+        user_id: userId,
+        kind: data.kind,
+        car_plan_id: data.kind === "car_plan" ? data.carPlanId! : null,
+        payment_method_id: method.id,
+        amount,
+        reward_amount: rewardAmount,
+        reference: data.reference.slice(0, 120),
+        status: "pending",
+      })
+      .select("id, reference, status, amount")
       .single();
-    if (error || !spin) throw new Error("Unable to create reward spin");
-    const { data: transaction, error: transactionError } = await supabaseAdmin
-      .from("transactions")
-      .insert({ user_id: userId, reference, type: "promotional_reward", description: "Promotional reward", amount, status: "completed", metadata: { promotional: true, spin_id: spin.id } })
-      .select("id")
-      .single();
-    if (transactionError || !transaction) throw new Error("Unable to credit reward");
-    await supabaseAdmin.from("reward_transactions").insert({ user_id: userId, reward_spin_id: spin.id, transaction_id: transaction.id, amount });
-    const { data: wallet } = await supabaseAdmin.from("wallets").select("available_balance, promotional_balance").eq("user_id", userId).single();
-    if (wallet) await supabaseAdmin.from("wallets").update({ available_balance: Number(wallet.available_balance) + amount, promotional_balance: Number(wallet.promotional_balance) + amount }).eq("user_id", userId);
-    await supabaseAdmin.from("reward_spins").update({ credited_transaction_id: transaction.id }).eq("id", spin.id);
-    return spin;
+    if (error || !payment) throw new Error("Unable to submit your payment");
+
+    await supabase.from("receipts").insert({ payment_id: payment.id, user_id: userId, file_path: data.receiptPath });
+    return payment;
   });
 
 export const requestWithdrawal = createServerFn({ method: "POST" })
@@ -56,29 +101,399 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
   .inputValidator((data) => withdrawalInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const [{ data: wallet }, { data: setting }] = await Promise.all([
-      supabase.from("wallets").select("withdrawable_balance").eq("user_id", userId).single(),
-      supabase.from("settings").select("value").eq("key", "withdrawal_threshold").single(),
+    const [{ data: wallet }, { data: profile }] = await Promise.all([
+      supabase.from("wallets").select("withdrawable_balance").eq("user_id", userId).maybeSingle(),
+      supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
     ]);
-    const threshold = Number(setting?.value ?? 20000);
+    if (profile?.account_status !== "active") throw new Error("Your account is not currently eligible for withdrawals");
+    const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 100000);
     const eligible = Number(wallet?.withdrawable_balance ?? 0);
-    if (eligible < threshold || data.amount > eligible) throw new Error("Your eligible balance does not meet this withdrawal request");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: withdrawal, error } = await supabaseAdmin.from("withdrawals").insert({ user_id: userId, reference: `WD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, amount: data.amount, fee: 0, net_amount: data.amount, bank_name: data.bankName, account_name: data.accountName, account_number_last4: data.accountNumber.slice(-4), status: "pending" }).select("id, reference").single();
+    if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
+    if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");
+
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data: withdrawal, error } = await supabaseAdmin
+      .from("withdrawals")
+      .insert({
+        user_id: userId,
+        reference: reference("WD"),
+        amount: data.amount,
+        fee: 0,
+        net_amount: data.amount,
+        bank_name: data.bankName,
+        account_name: data.accountName,
+        account_number_last4: data.accountNumber.slice(-4),
+        status: "pending",
+      })
+      .select("id, reference, status")
+      .single();
     if (error || !withdrawal) throw new Error("Unable to create withdrawal request");
-    await supabaseAdmin.from("wallets").update({ withdrawable_balance: eligible - data.amount }).eq("user_id", userId);
+    await supabaseAdmin.from("wallets").update({ withdrawable_balance: eligible - data.amount, pending_balance: data.amount }).eq("user_id", userId);
     return withdrawal;
   });
 
-export const submitDeposit = createServerFn({ method: "POST" })
+export const getPublicSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => depositInput.parse(data))
+  .handler(async ({ context }) => {
+    const { data } = await context.supabase.from("settings").select("key, value");
+    return toSettingsMap(data);
+  });
+
+export const getReceiptUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ path: z.string().min(3).max(300) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    if (!data.receiptPath.startsWith(`${userId}/`)) throw new Error("Invalid receipt path");
-    const { data: method } = await supabase.from("payment_methods").select("id, fee, minimum_deposit, maximum_deposit").eq("id", data.paymentMethodId).eq("active", true).single();
-    if (!method || data.amount < method.minimum_deposit || data.amount > method.maximum_deposit) throw new Error("This deposit amount is outside the configured limits");
-    const { data: deposit, error } = await supabase.from("deposits").insert({ user_id: userId, payment_method_id: method.id, amount: data.amount, fee: method.fee, total: data.amount + method.fee, payment_reference: `NEX-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payment_date: new Date().toISOString().slice(0, 10), receipt_path: data.receiptPath, status: "pending" }).select("id").single();
-    if (error || !deposit) throw new Error("Unable to submit deposit");
-    return deposit;
+    const isOwn = data.path.startsWith(`${context.userId}/`);
+    if (!isOwn) await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data: signed, error } = await supabaseAdmin.storage.from("deposit-receipts").createSignedUrl(data.path, 300);
+    if (error || !signed) throw new Error("Unable to open this receipt");
+    return { url: signed.signedUrl };
+  });
+
+/* ---------------- admin actions ---------------- */
+
+export const adminOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const count = async (table: string, filter?: (query: any) => any) => {
+      let query = supabaseAdmin.from(table).select("id", { count: "exact", head: true });
+      if (filter) query = filter(query);
+      const { count: total } = await query;
+      return total ?? 0;
+    };
+    const [totalUsers, activeUsers, suspendedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets] = await Promise.all([
+      count("profiles"),
+      count("profiles", (q) => q.eq("account_status", "active")),
+      count("profiles", (q) => q.in("account_status", ["suspended", "banned"])),
+      count("payments", (q) => q.eq("status", "pending")),
+      count("payments", (q) => q.eq("status", "approved")),
+      count("payments", (q) => q.eq("status", "rejected")),
+      count("withdrawals", (q) => q.in("status", ["pending", "under_review"])),
+      count("withdrawals", (q) => q.eq("status", "approved")),
+      count("withdrawals", (q) => q.eq("status", "rejected")),
+      count("support_tickets", (q) => q.eq("status", "open")),
+    ]);
+    return { totalUsers, activeUsers, suspendedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets };
+  });
+
+export const adminListUsers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ search: z.string().trim().max(120).optional() }).parse(data ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    let query = supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, country, account_status, created_at").order("created_at", { ascending: false }).limit(100);
+    if (data.search) query = query.or(`first_name.ilike.%${data.search}%,phone.ilike.%${data.search}%,country.ilike.%${data.search}%`);
+    const { data: profiles } = await query;
+    const ids = (profiles ?? []).map((row: any) => row.id);
+    const { data: wallets } = ids.length ? await supabaseAdmin.from("wallets").select("user_id, available_balance, withdrawable_balance").in("user_id", ids) : { data: [] };
+    return (profiles ?? []).map((row: any) => {
+      const wallet = (wallets ?? []).find((item: any) => item.user_id === row.id);
+      return { ...row, available_balance: Number(wallet?.available_balance ?? 0), withdrawable_balance: Number(wallet?.withdrawable_balance ?? 0) };
+    });
+  });
+
+export const adminSetUserStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ userId: z.string().uuid(), status: z.enum(["active", "suspended", "banned"]), reason: z.string().trim().max(300).optional() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data: previous } = await supabaseAdmin.from("profiles").select("account_status").eq("id", data.userId).maybeSingle();
+    const { error } = await supabaseAdmin.from("profiles").update({ account_status: data.status }).eq("id", data.userId);
+    if (error) throw new Error("Unable to update this member");
+    await logAction({ admin_id: context.userId, action: `user_${data.status}`, target: data.userId, reason: data.reason ?? null, previous_value: previous, new_value: { account_status: data.status } });
+    await supabaseAdmin.from("notifications").insert({ user_id: data.userId, title: "Account status updated", message: `Your account status is now ${data.status}.`, type: data.status === "active" ? "info" : "warning" });
+    return { ok: true };
+  });
+
+export const adminUserDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ userId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const [profile, wallet, transactions] = await Promise.all([
+      supabaseAdmin.from("profiles").select("*").eq("id", data.userId).maybeSingle(),
+      supabaseAdmin.from("wallets").select("*").eq("user_id", data.userId).maybeSingle(),
+      supabaseAdmin.from("transactions").select("id, reference, type, description, amount, status, created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(25),
+    ]);
+    return { profile: profile.data, wallet: wallet.data, transactions: transactions.data ?? [] };
+  });
+
+export const adminListPayments = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ status: z.string().max(30).optional() }).parse(data ?? {}))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    let query = supabaseAdmin.from("payments").select("id, user_id, kind, amount, reward_amount, reference, status, rejection_reason, created_at, car_plans(name)").order("created_at", { ascending: false }).limit(100);
+    if (data.status && data.status !== "all") query = query.eq("status", data.status);
+    const { data: payments } = await query;
+    const ids = (payments ?? []).map((row: any) => row.id);
+    const userIds = (payments ?? []).map((row: any) => row.user_id);
+    const [{ data: receipts }, { data: profiles }] = await Promise.all([
+      ids.length ? supabaseAdmin.from("receipts").select("payment_id, file_path").in("payment_id", ids) : Promise.resolve({ data: [] as { payment_id: string; file_path: string }[] }),
+      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, phone").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[] }),
+    ]);
+    return (payments ?? []).map((row: any) => ({
+      ...row,
+      plan_name: (row as { car_plans?: { name: string } | null }).car_plans?.name ?? null,
+      receipt_path: (receipts ?? []).find((item: any) => item.payment_id === row.id)?.file_path ?? null,
+      member: (profiles ?? []).find((item: any) => item.id === row.user_id) ?? null,
+    }));
+  });
+
+export const adminReviewPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ paymentId: z.string().uuid(), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data: payment } = await supabaseAdmin.from("payments").select("*").eq("id", data.paymentId).maybeSingle();
+    if (!payment) throw new Error("Payment not found");
+    if (payment.status !== "pending") throw new Error("This payment has already been reviewed");
+    if (data.decision === "rejected" && !data.reason) throw new Error("Add a rejection reason");
+
+    const { error } = await supabaseAdmin
+      .from("payments")
+      .update({ status: data.decision, rejection_reason: data.decision === "rejected" ? data.reason! : null, reviewed_by: context.userId, reviewed_at: new Date().toISOString() })
+      .eq("id", data.paymentId)
+      .eq("status", "pending");
+    if (error) throw new Error("Unable to update this payment");
+
+    if (data.decision === "approved") {
+      const reward = Number(payment.reward_amount ?? 0);
+      await supabaseAdmin.from("transactions").insert({
+        user_id: payment.user_id,
+        reference: reference("PAY"),
+        type: payment.kind === "car_plan" ? "car_plan_payment" : "deposit",
+        description: payment.kind === "car_plan" ? "Car plan payment approved" : "Add funds approved",
+        amount: Number(payment.amount),
+        status: "completed",
+        metadata: { payment_id: payment.id },
+      });
+      const { data: wallet } = await supabaseAdmin.from("wallets").select("available_balance, promotional_balance, withdrawable_balance").eq("user_id", payment.user_id).maybeSingle();
+      if (wallet) {
+        if (reward > 0) {
+          await supabaseAdmin.from("transactions").insert({
+            user_id: payment.user_id,
+            reference: reference("REWARD"),
+            type: "promotional_reward",
+            description: "Promotional reward for approved car plan",
+            amount: reward,
+            status: "completed",
+            metadata: { payment_id: payment.id, promotional: true },
+          });
+        }
+        await supabaseAdmin
+          .from("wallets")
+          .update({
+            available_balance: Number(wallet.available_balance) + Number(payment.amount) + reward,
+            promotional_balance: Number(wallet.promotional_balance) + reward,
+            withdrawable_balance: Number(wallet.withdrawable_balance) + Number(payment.amount) + reward,
+          })
+          .eq("user_id", payment.user_id);
+      }
+    }
+
+    await supabaseAdmin.from("notifications").insert({
+      user_id: payment.user_id,
+      title: data.decision === "approved" ? "Payment approved" : "Payment rejected",
+      message: data.decision === "approved" ? `Your payment ${payment.reference} was approved and the published promotional reward has been applied.` : `Your payment ${payment.reference} was rejected. Reason: ${data.reason}`,
+      type: data.decision === "approved" ? "success" : "warning",
+    });
+    await logAction({ admin_id: context.userId, action: `payment_${data.decision}`, target: payment.id, reason: data.reason ?? null, previous_value: { status: "pending" }, new_value: { status: data.decision, amount: payment.amount } });
+    return { ok: true };
+  });
+
+export const adminListWithdrawals = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(100);
+    return data ?? [];
+  });
+
+export const adminReviewWithdrawal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ withdrawalId: z.string().uuid(), status: z.enum(["approved", "rejected", "under_review"]), note: z.string().trim().max(300).optional() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data: withdrawal } = await supabaseAdmin.from("withdrawals").select("*").eq("id", data.withdrawalId).maybeSingle();
+    if (!withdrawal) throw new Error("Withdrawal not found");
+    if (data.status === "rejected" && !data.note) throw new Error("Add a reason for the member");
+
+    await supabaseAdmin.from("withdrawals").update({ status: data.status, admin_note: data.note ?? null, reviewed_by: context.userId }).eq("id", data.withdrawalId);
+
+    if (data.status === "rejected" && withdrawal.status !== "rejected") {
+      const { data: wallet } = await supabaseAdmin.from("wallets").select("withdrawable_balance, pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
+      if (wallet) {
+        await supabaseAdmin
+          .from("wallets")
+          .update({ withdrawable_balance: Number(wallet.withdrawable_balance) + Number(withdrawal.amount), pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0) })
+          .eq("user_id", withdrawal.user_id);
+      }
+    }
+    if (data.status === "approved") {
+      const { data: wallet } = await supabaseAdmin.from("wallets").select("pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
+      if (wallet) await supabaseAdmin.from("wallets").update({ pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0) }).eq("user_id", withdrawal.user_id);
+      await supabaseAdmin.from("transactions").insert({ user_id: withdrawal.user_id, reference: reference("WDT"), type: "withdrawal", description: "Withdrawal approved", amount: Number(withdrawal.amount), status: "completed", metadata: { withdrawal_id: withdrawal.id } });
+    }
+
+    await supabaseAdmin.from("notifications").insert({
+      user_id: withdrawal.user_id,
+      title: `Withdrawal ${data.status.replace("_", " ")}`,
+      message: `Your withdrawal ${withdrawal.reference} is now ${data.status.replace("_", " ")}.${data.note ? ` Note: ${data.note}` : ""}`,
+      type: data.status === "approved" ? "success" : data.status === "rejected" ? "warning" : "info",
+    });
+    await logAction({ admin_id: context.userId, action: `withdrawal_${data.status}`, target: withdrawal.id, reason: data.note ?? null, previous_value: { status: withdrawal.status }, new_value: { status: data.status, amount: withdrawal.amount } });
+    return { ok: true };
+  });
+
+export const adminListCodes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin.from("withdrawal_codes").select("*").order("created_at", { ascending: false }).limit(100);
+    return data ?? [];
+  });
+
+export const adminSaveCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        code: z.string().trim().min(4).max(40),
+        label: z.string().trim().min(2).max(80),
+        price: z.number().min(0).max(1_000_000),
+        active: z.boolean(),
+        status: z.enum(["available", "assigned", "used", "disabled"]),
+        assignedUserId: z.string().uuid().nullable().optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const payload = { code: data.code.toUpperCase(), label: data.label, price: data.price, active: data.active, status: data.status, assigned_user_id: data.assignedUserId ?? null };
+    if (data.id) {
+      const { error } = await supabaseAdmin.from("withdrawal_codes").update(payload).eq("id", data.id);
+      if (error) throw new Error("Unable to update this code");
+    } else {
+      const { error } = await supabaseAdmin.from("withdrawal_codes").insert({ ...payload, created_by: context.userId });
+      if (error) throw new Error("Unable to create this code");
+    }
+    await logAction({ admin_id: context.userId, action: data.id ? "code_updated" : "code_created", target: data.id ?? data.code, new_value: payload });
+    return { ok: true };
+  });
+
+export const adminDeleteCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    await supabaseAdmin.from("withdrawal_codes").delete().eq("id", data.id);
+    await logAction({ admin_id: context.userId, action: "code_deleted", target: data.id });
+    return { ok: true };
+  });
+
+export const adminGetSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const [{ data: settings }, { data: methods }] = await Promise.all([
+      supabaseAdmin.from("settings").select("key, value"),
+      supabaseAdmin.from("payment_methods").select("*").order("created_at", { ascending: true }),
+    ]);
+    return { settings: toSettingsMap(settings), methods: methods ?? [] };
+  });
+
+export const adminSaveSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ entries: z.record(z.string().max(60), z.union([z.string().max(500), z.number()])), reason: z.string().trim().max(300).optional() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data: previous } = await supabaseAdmin.from("settings").select("key, value");
+    for (const [key, value] of Object.entries(data.entries)) {
+      await supabaseAdmin.from("settings").upsert({ key, value: value as never, updated_by: context.userId }, { onConflict: "key" });
+    }
+    await logAction({ admin_id: context.userId, action: "settings_updated", target: Object.keys(data.entries).join(","), reason: data.reason ?? null, previous_value: previous, new_value: data.entries });
+    return { ok: true };
+  });
+
+export const adminSavePaymentMethod = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        name: z.string().trim().min(2).max(80),
+        bankName: z.string().trim().max(120),
+        accountName: z.string().trim().max(120),
+        accountNumber: z.string().trim().max(40),
+        instructions: z.string().trim().max(500),
+        active: z.boolean(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const payload = { name: data.name, bank_name: data.bankName, account_name: data.accountName, account_number: data.accountNumber, instructions: data.instructions, active: data.active };
+    if (data.id) {
+      const { error } = await supabaseAdmin.from("payment_methods").update(payload).eq("id", data.id);
+      if (error) throw new Error("Unable to update the payment account");
+    } else {
+      const { error } = await supabaseAdmin.from("payment_methods").insert(payload);
+      if (error) throw new Error("Unable to add the payment account");
+    }
+    await logAction({ admin_id: context.userId, action: data.id ? "payment_method_updated" : "payment_method_created", target: data.id ?? data.name, new_value: payload });
+    return { ok: true };
+  });
+
+export const adminListSupport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(100);
+    return data ?? [];
+  });
+
+export const adminListAudit = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(150);
+    return data ?? [];
   });
