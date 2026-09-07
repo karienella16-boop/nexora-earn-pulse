@@ -151,11 +151,30 @@ function Empty({ text }: { text: string }) { return <p className="p-10 text-cent
 function AdminDashboard() {
   const [stats, setStats] = useState<Record<string, number> | null>(null);
   useEffect(() => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }, []);
-  const cards: [string, keyof NonNullable<typeof stats>][] = [["Total users", "totalUsers"], ["Active users", "activeUsers"], ["Suspended users", "suspendedUsers"], ["Pending payments", "pendingPayments"], ["Approved payments", "approvedPayments"], ["Rejected payments", "rejectedPayments"], ["Pending withdrawals", "pendingWithdrawals"], ["Approved withdrawals", "approvedWithdrawals"], ["Rejected withdrawals", "rejectedWithdrawals"], ["Open support tickets", "openTickets"]];
+  const cards: [string, string, typeof Users, boolean?][] = [
+    ["Total users", "totalUsers", Users],
+    ["Active users", "activeUsers", UserCheck],
+    ["Suspended users", "suspendedUsers", UserMinus],
+    ["Banned users", "bannedUsers", UserX],
+    ["Pending payments", "pendingPayments", FileClock],
+    ["Approved payments", "approvedPayments", CircleCheck],
+    ["Rejected payments", "rejectedPayments", CircleX],
+    ["Pending withdrawals", "pendingWithdrawals", WalletCards],
+    ["Approved withdrawals", "approvedWithdrawals", BadgeCheck],
+    ["Rejected withdrawals", "rejectedWithdrawals", Ban],
+    ["Total wallet balance", "totalWalletBalance", CircleDollarSign, true],
+    ["Total admins", "totalAdmins", ShieldCheck],
+  ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map(([label, key]) => (
-        <div key={key} className="surface p-5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-heading text-3xl font-bold">{stats ? stats[key] ?? 0 : "—"}</p></div>
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+      {cards.map(([label, key, Icon, isMoney]) => (
+        <div key={key} className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 shadow-glow">
+          <div className="flex items-center gap-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Icon className="size-4" /></span>
+            <p className="min-w-0 truncate text-xs text-muted-foreground">{label}</p>
+          </div>
+          <p className="mt-3 font-heading text-xl font-bold sm:text-2xl">{stats ? (isMoney ? money(stats[key] ?? 0) : stats[key] ?? 0) : "—"}</p>
+        </div>
       ))}
     </div>
   );
