@@ -26,7 +26,6 @@ export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
-export const NEXORA_CODE_PRICE_USD = 6;
 // Display currency: Naira for Nigerian members, US dollars (USDT settlement) for everyone else.
 const display = { usd: false, rate: 1550 };
 export function setDisplayCurrency(country: string | null | undefined, rate: number) {
@@ -34,7 +33,6 @@ export function setDisplayCurrency(country: string | null | undefined, rate: num
   display.rate = rate > 0 ? rate : 1550;
 }
 const usd = (value: number) => `$${Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const nairaFromUsd = (value: number) => Math.round(value * display.rate);
 const money = (value: number | string | null | undefined) =>
   display.usd
     ? usd(Number(value ?? 0) / display.rate)
@@ -1163,8 +1161,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     setBusy(true);
     try {
       const path = await uploadReceipt(receipt);
-      const chargedAmount = pay.crypto ? nairaFromUsd(NEXORA_CODE_PRICE_USD) : price;
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: chargedAmount, reference: autoReference("NXC"), receiptPath: path } });
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: autoReference("NXC"), receiptPath: path } });
       setReceipt(null);
       await refresh();
       toast.success("Receipt uploaded. Your payment is under review.");
@@ -1184,8 +1181,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="surface p-6">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
-          <p className="mt-1 font-heading text-3xl font-bold">{pay.crypto ? `$${NEXORA_CODE_PRICE_USD.toFixed(2)}` : money(price)}</p>
-          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {NEXORA_CODE_PRICE_USD.toFixed(2)} USDT on the TRON (TRC20) network.</p>}
+          <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
+          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network — the same value as the ₦{Number(price).toLocaleString("en-NG")} Naira price.</p>}
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
           {pay.crypto ? (
             <div className="mt-6"><CryptoDetails address={pay.address} /></div>

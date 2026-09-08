@@ -1,0 +1,3 @@
+DROP POLICY IF EXISTS "Users can view public settings" ON public.settings;
+CREATE POLICY "Users can view public settings" ON public.settings FOR SELECT TO authenticated USING (key = ANY (ARRAY['withdrawal_threshold','withdrawal_processing_time','welcome_credit','support_email','support_telegram','support_phone','support_message','support_whatsapp','support_channel','deposit_fixed_amount','minimum_withdrawal','usdt_trc20_address','usd_rate']));
+INSERT INTO public.settings (key, value) VALUES ('usd_rate', '1550'::jsonb) ON CONFLICT (key) DO NOTHING;
