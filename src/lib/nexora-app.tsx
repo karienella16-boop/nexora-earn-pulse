@@ -433,6 +433,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   const latestPayment = payments[0];
   return (
     <div className="space-y-5">
+      <LiveFeed />
       <section className="balance-card !p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
