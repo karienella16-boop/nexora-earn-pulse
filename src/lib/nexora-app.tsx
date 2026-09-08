@@ -1162,7 +1162,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     setBusy(true);
     try {
       const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: autoReference("NXC"), receiptPath: path } });
+      const chargedAmount = pay.crypto ? nairaFromUsd(NEXORA_CODE_PRICE_USD) : price;
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: chargedAmount, reference: autoReference("NXC"), receiptPath: path } });
       setReceipt(null);
       await refresh();
       toast.success("Receipt uploaded. Your payment is under review.");
