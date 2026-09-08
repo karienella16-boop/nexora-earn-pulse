@@ -139,6 +139,13 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) await navigate({ to: "/dashboard" });
+    })();
+  }, [navigate]);
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
