@@ -1183,8 +1183,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="surface p-6">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
-          <p className="mt-1 font-heading text-3xl font-bold">{pay.crypto ? `$${NEXORA_CODE_PRICE_USD.toFixed(2)}` : money(price)}</p>
-          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {NEXORA_CODE_PRICE_USD.toFixed(2)} USDT on the TRON (TRC20) network.</p>}
+          <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
+          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network — the same value as the ₦{Number(price).toLocaleString("en-NG")} Naira price.</p>}
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
           {pay.crypto ? (
             <div className="mt-6"><CryptoDetails address={pay.address} /></div>
