@@ -1088,6 +1088,7 @@ function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKe
 const NEXORA_CODE_ACCOUNT = { number: "8981352927", bank: "PALMPAY", name: "KIKELOMO OLUWASANMI" };
 
 function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMethod[]; price: number; payments: Payment[] }) {
+  const pay = usePayMode();
   const method = methods[0] ?? null;
   const account = {
     number: method?.account_number || NEXORA_CODE_ACCOUNT.number,
@@ -1146,6 +1147,9 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
           <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
+          {pay.crypto ? (
+            <div className="mt-6"><CryptoDetails address={pay.address} /></div>
+          ) : (
           <div className="mt-6 rounded-xl border border-border/70 bg-muted/40 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
             <div className="mt-4 divide-y divide-border/70">
@@ -1154,6 +1158,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
               <div className="pt-3"><DetailRow label="Account name" value={account.name} onCopy={() => copy(account.name)} /></div>
             </div>
           </div>
+          )}
         </div>
         <div className="surface space-y-5 p-6">
           {latest?.status === "pending" ? (
