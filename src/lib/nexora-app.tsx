@@ -118,7 +118,7 @@ function liveEvent(seed: number) {
 function LiveFeed() {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 97));
   useEffect(() => {
-    const timer = setInterval(() => setSeed((value) => (value + 1 + Math.floor(Math.random() * 3)) % 97), 4000);
+    const timer = setInterval(() => setSeed((value) => (value + 1 + Math.floor(Math.random() * 3)) % 97), 10000);
     return () => clearInterval(timer);
   }, []);
   const event = liveEvent(seed);
