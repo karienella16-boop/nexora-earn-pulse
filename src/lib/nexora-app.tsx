@@ -26,7 +26,18 @@ export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
-const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const NEXORA_CODE_PRICE_USD = 6;
+// Display currency: Naira for Nigerian members, US dollars (USDT settlement) for everyone else.
+const display = { usd: false, rate: 1550 };
+export function setDisplayCurrency(country: string | null | undefined, rate: number) {
+  display.usd = !!country && country.trim().toLowerCase() !== "nigeria";
+  display.rate = rate > 0 ? rate : 1550;
+}
+const usd = (value: number) => `$${Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (value: number | string | null | undefined) =>
+  display.usd
+    ? usd(Number(value ?? 0) / display.rate)
+    : `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
 const ADMIN_EMAIL = "redpay313@gmail.com";
 const autoReference = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
