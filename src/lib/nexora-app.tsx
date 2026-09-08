@@ -118,7 +118,7 @@ function liveEvent(seed: number) {
 function LiveFeed() {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 97));
   useEffect(() => {
-    const timer = setInterval(() => setSeed((value) => (value + 1 + Math.floor(Math.random() * 3)) % 97), 4000);
+    const timer = setInterval(() => setSeed((value) => (value + 1 + Math.floor(Math.random() * 3)) % 97), 10000);
     return () => clearInterval(timer);
   }, []);
   const event = liveEvent(seed);
@@ -134,11 +134,37 @@ function LiveFeed() {
   );
 }
 
+const COUNTRIES: { name: string; code: string }[] = [
+  { name: "Nigeria", code: "+234" }, { name: "Afghanistan", code: "+93" }, { name: "Albania", code: "+355" }, { name: "Algeria", code: "+213" }, { name: "Angola", code: "+244" }, { name: "Argentina", code: "+54" }, { name: "Australia", code: "+61" }, { name: "Austria", code: "+43" }, { name: "Bahrain", code: "+973" }, { name: "Bangladesh", code: "+880" }, { name: "Belgium", code: "+32" }, { name: "Benin", code: "+229" }, { name: "Botswana", code: "+267" }, { name: "Brazil", code: "+55" }, { name: "Burkina Faso", code: "+226" }, { name: "Burundi", code: "+257" }, { name: "Cameroon", code: "+237" }, { name: "Canada", code: "+1" }, { name: "Chad", code: "+235" }, { name: "Chile", code: "+56" }, { name: "China", code: "+86" }, { name: "Colombia", code: "+57" }, { name: "Congo (DRC)", code: "+243" }, { name: "Côte d'Ivoire", code: "+225" }, { name: "Denmark", code: "+45" }, { name: "Egypt", code: "+20" }, { name: "Ethiopia", code: "+251" }, { name: "Finland", code: "+358" }, { name: "France", code: "+33" }, { name: "Gabon", code: "+241" }, { name: "Gambia", code: "+220" }, { name: "Germany", code: "+49" }, { name: "Ghana", code: "+233" }, { name: "Greece", code: "+30" }, { name: "Guinea", code: "+224" }, { name: "India", code: "+91" }, { name: "Indonesia", code: "+62" }, { name: "Ireland", code: "+353" }, { name: "Italy", code: "+39" }, { name: "Jamaica", code: "+1876" }, { name: "Japan", code: "+81" }, { name: "Jordan", code: "+962" }, { name: "Kenya", code: "+254" }, { name: "Kuwait", code: "+965" }, { name: "Lebanon", code: "+961" }, { name: "Liberia", code: "+231" }, { name: "Libya", code: "+218" }, { name: "Malawi", code: "+265" }, { name: "Malaysia", code: "+60" }, { name: "Mali", code: "+223" }, { name: "Mauritius", code: "+230" }, { name: "Mexico", code: "+52" }, { name: "Morocco", code: "+212" }, { name: "Mozambique", code: "+258" }, { name: "Namibia", code: "+264" }, { name: "Netherlands", code: "+31" }, { name: "New Zealand", code: "+64" }, { name: "Niger", code: "+227" }, { name: "Norway", code: "+47" }, { name: "Oman", code: "+968" }, { name: "Pakistan", code: "+92" }, { name: "Philippines", code: "+63" }, { name: "Poland", code: "+48" }, { name: "Portugal", code: "+351" }, { name: "Qatar", code: "+974" }, { name: "Romania", code: "+40" }, { name: "Russia", code: "+7" }, { name: "Rwanda", code: "+250" }, { name: "Saudi Arabia", code: "+966" }, { name: "Senegal", code: "+221" }, { name: "Sierra Leone", code: "+232" }, { name: "Singapore", code: "+65" }, { name: "Somalia", code: "+252" }, { name: "South Africa", code: "+27" }, { name: "South Korea", code: "+82" }, { name: "Spain", code: "+34" }, { name: "Sri Lanka", code: "+94" }, { name: "Sudan", code: "+249" }, { name: "Sweden", code: "+46" }, { name: "Switzerland", code: "+41" }, { name: "Tanzania", code: "+255" }, { name: "Thailand", code: "+66" }, { name: "Togo", code: "+228" }, { name: "Tunisia", code: "+216" }, { name: "Turkey", code: "+90" }, { name: "Uganda", code: "+256" }, { name: "Ukraine", code: "+380" }, { name: "United Arab Emirates", code: "+971" }, { name: "United Kingdom", code: "+44" }, { name: "United States", code: "+1" }, { name: "Vietnam", code: "+84" }, { name: "Zambia", code: "+260" }, { name: "Zimbabwe", code: "+263" },
+];
+
+const PayContext = createContext<{ country: string; trc20: string }>({ country: "Nigeria", trc20: "" });
+function usePayMode() {
+  const { country, trc20 } = useContext(PayContext);
+  const isNigeria = !country || country.trim().toLowerCase() === "nigeria";
+  return { crypto: !isNigeria, address: trc20 };
+}
+
+function CryptoDetails({ address }: { address: string }) {
+  return (
+    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">USDT (TRC20) payment</p>
+      <div className="mt-3 divide-y divide-border/70">
+        <div className="pb-3"><DetailRow label="Network" value="TRON (TRC20)" /></div>
+        <div className="pt-3"><DetailRow label="Wallet address" value={address || "Not configured yet"} /></div>
+      </div>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">Send only USDT on the TRC20 network to this address, then upload your payment receipt or transaction screenshot.</p>
+    </div>
+  );
+}
+
 
 function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState("Nigeria");
+  const [dialCode, setDialCode] = useState("+234");
   useEffect(() => {
     void (async () => {
       const { data } = await supabase.auth.getSession();
@@ -191,10 +217,10 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
             <form onSubmit={submit} className="mt-7 space-y-4">
               {!isLogin && <Field label="First name" name="firstName" placeholder="Amina" />}
               {!isLogin && (
-                <div className="grid grid-cols-[0.4fr_1fr] gap-3">
+                <div className="grid grid-cols-[0.45fr_1fr] gap-3">
                   <div>
                     <label className="field-label" htmlFor="countryCode">Code</label>
-                    <Input id="countryCode" name="countryCode" defaultValue="+234" className="h-10" required />
+                    <Input id="countryCode" name="countryCode" value={dialCode} onChange={(event) => setDialCode(event.target.value)} className="h-10" required />
                   </div>
                   <div>
                     <label className="field-label" htmlFor="phone">Phone number</label>
@@ -208,11 +234,24 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
               {!isLogin && (
                 <div>
                   <label className="field-label" htmlFor="country">Country</label>
-                  <select id="country" name="country" required defaultValue="Nigeria" className="h-12 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                    {["Nigeria", "Ghana", "Kenya", "South Africa", "United Kingdom", "United States"].map((item) => <option key={item} value={item}>{item}</option>)}
+                  <select
+                    id="country"
+                    name="country"
+                    required
+                    value={country}
+                    onChange={(event) => {
+                      setCountry(event.target.value);
+                      const match = COUNTRIES.find((item) => item.name === event.target.value);
+                      if (match) setDialCode(match.code);
+                    }}
+                    className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  >
+                    {COUNTRIES.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.code})</option>)}
                   </select>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Members outside Nigeria pay with USDT (TRC20) instead of a Nigerian bank transfer.</p>
                 </div>
               )}
+
               {!isLogin && (
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
                   <input type="checkbox" required className="mt-1 size-4 rounded border-border" />
@@ -247,7 +286,7 @@ function HomePage() {
           <Button asChild className="shadow-glow"><Link to="/register">Get started</Link></Button>
         </div>
       </header>
-      <div className="shell pt-3"><LiveFeed /></div>
+      
       <main>
 
         <section className="shell grid min-h-[calc(100vh-5rem)] items-center gap-10 py-16 lg:grid-cols-[1.05fr_0.95fr]">
@@ -306,7 +345,8 @@ function AppShell({ page }: { page: string }) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user ?? (await supabase.auth.getUser()).data.user;
       if (!user) { if (active) setLoading(false); return; }
       const [profileResult, walletResult, transactionsResult, methodsResult, plansResult, paymentsResult, settingsResult] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
@@ -349,6 +389,7 @@ function AppShell({ page }: { page: string }) {
 
   return (
     <HideBackContext.Provider value={setHideBack}>
+    <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
@@ -403,6 +444,7 @@ function AppShell({ page }: { page: string }) {
         <BottomNav active={location.pathname} />
       </div>
     </div>
+    </PayContext.Provider>
     </HideBackContext.Provider>
   );
 }
@@ -578,6 +620,8 @@ function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Tr
 }
 
 function MethodDetails({ method }: { method: PaymentMethod }) {
+  const pay = usePayMode();
+  if (pay.crypto) return <CryptoDetails address={pay.address} />;
   return (
     <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
@@ -1045,6 +1089,7 @@ function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKe
 const NEXORA_CODE_ACCOUNT = { number: "8981352927", bank: "PALMPAY", name: "KIKELOMO OLUWASANMI" };
 
 function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMethod[]; price: number; payments: Payment[] }) {
+  const pay = usePayMode();
   const method = methods[0] ?? null;
   const account = {
     number: method?.account_number || NEXORA_CODE_ACCOUNT.number,
@@ -1103,6 +1148,9 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
           <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
+          {pay.crypto ? (
+            <div className="mt-6"><CryptoDetails address={pay.address} /></div>
+          ) : (
           <div className="mt-6 rounded-xl border border-border/70 bg-muted/40 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
             <div className="mt-4 divide-y divide-border/70">
@@ -1111,6 +1159,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
               <div className="pt-3"><DetailRow label="Account name" value={account.name} onCopy={() => copy(account.name)} /></div>
             </div>
           </div>
+          )}
         </div>
         <div className="surface space-y-5 p-6">
           {latest?.status === "pending" ? (
