@@ -23,7 +23,7 @@ type CarPlan = Database["public"]["Tables"]["car_plans"]["Row"];
 type Payment = Database["public"]["Tables"]["payments"]["Row"];
 
 export const WITHDRAWAL_THRESHOLD = 5000;
-export const FIXED_DEPOSIT_AMOUNT = 6200;
+export const FIXED_DEPOSIT_AMOUNT = 15000;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
 const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

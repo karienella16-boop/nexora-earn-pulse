@@ -76,7 +76,7 @@ export const submitPayment = createServerFn({ method: "POST" })
       amount = Number(plan.price);
       rewardAmount = Number(plan.reward_amount);
     } else {
-      amount = await readNumberSetting(supabase, "deposit_fixed_amount", 6200);
+      amount = await readNumberSetting(supabase, "deposit_fixed_amount", 15000);
     }
 
     const { data: payment, error } = await supabase
