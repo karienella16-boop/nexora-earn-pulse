@@ -231,6 +231,13 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
 }
 
 function HomePage() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (data.session) await navigate({ to: "/dashboard" });
+    })();
+  }, [navigate]);
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border/60">
@@ -240,7 +247,9 @@ function HomePage() {
           <Button asChild className="shadow-glow"><Link to="/register">Get started</Link></Button>
         </div>
       </header>
+      <div className="shell pt-3"><LiveFeed /></div>
       <main>
+
         <section className="shell grid min-h-[calc(100vh-5rem)] items-center gap-10 py-16 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
             <p className="eyebrow">THE REWARDS WALLET FOR YOUR NEXT MOVE</p>
