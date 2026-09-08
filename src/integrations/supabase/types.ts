@@ -361,6 +361,8 @@ export type Database = {
           avatar_url: string | null
           country: string | null
           created_at: string
+          currency: string
+          dial_code: string | null
           email_verified: boolean
           first_name: string
           id: string
@@ -373,6 +375,8 @@ export type Database = {
           avatar_url?: string | null
           country?: string | null
           created_at?: string
+          currency?: string
+          dial_code?: string | null
           email_verified?: boolean
           first_name?: string
           id: string
@@ -385,6 +389,8 @@ export type Database = {
           avatar_url?: string | null
           country?: string | null
           created_at?: string
+          currency?: string
+          dial_code?: string | null
           email_verified?: boolean
           first_name?: string
           id?: string
@@ -790,6 +796,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      currency_for_dial_code: { Args: { _dial: string }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -14,6 +14,8 @@ import car2 from "@/assets/car-2.jpg";
 import car3 from "@/assets/car-3.jpg";
 import car4 from "@/assets/car-4.jpg";
 import type { Database } from "@/integrations/supabase/types";
+import { COUNTRY_LIST, countryByName, currencyInfo, formatMoney } from "@/lib/currency";
+import { getExchangeRates } from "@/lib/nexora.functions";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type Wallet = Database["public"]["Tables"]["wallets"]["Row"];
@@ -26,17 +28,21 @@ export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
-// Display currency: Naira for Nigerian members, US dollars (USDT settlement) for everyone else.
-const display = { usd: false, rate: 1550 };
-export function setDisplayCurrency(country: string | null | undefined, rate: number) {
-  display.usd = !!country && country.trim().toLowerCase() !== "nigeria";
-  display.rate = rate > 0 ? rate : 1550;
+// Display currency comes from the member's saved profile currency (set from their signup phone country code).
+// Stored values are always NGN; they are converted with live rates for display only.
+const display = { currency: "NGN", rate: 1 };
+export function setDisplayCurrency(currency: string | null | undefined, rates: Record<string, number>) {
+  const code = String(currency ?? "NGN").trim().toUpperCase() || "NGN";
+  const rate = Number(rates[code]);
+  display.currency = Number.isFinite(rate) && rate > 0 ? code : "NGN";
+  display.rate = display.currency === "NGN" ? 1 : rate;
 }
-const usd = (value: number) => `$${Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const money = (value: number | string | null | undefined) =>
-  display.usd
-    ? usd(Number(value ?? 0) / display.rate)
-    : `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const displayCurrency = () => display.currency;
+const currencySymbol = () => currencyInfo(display.currency).symbol;
+const money = (value: number | string | null | undefined) => formatMoney(Number(value ?? 0) * display.rate, display.currency);
+// Convert an amount typed in the member's currency back to the stored base currency (NGN).
+const toBaseAmount = (value: number | string | null | undefined) => Number(value ?? 0) / (display.rate || 1);
+
 const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
 const ADMIN_EMAIL = "redpay313@gmail.com";
 const autoReference = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
@@ -71,7 +77,8 @@ function underThousand(n: number): string {
   if (n < 100) return [tens[Math.floor(n / 10)]!, ones[n % 10]!].filter(Boolean).join(" ");
   return [`${ones[Math.floor(n / 100)]!} Hundred`, underThousand(n % 100)].filter(Boolean).join(" ");
 }
-function nairaInWords(value: number | string | null | undefined): string {
+function amountInWords(value: number | string | null | undefined): string {
+  if (displayCurrency() !== "NGN") return "";
   const n = Math.floor(Math.abs(Number(value ?? 0)));
   if (n === 0) return "Zero Naira";
   const parts: string[] = [];
@@ -144,9 +151,9 @@ function LiveFeed() {
   );
 }
 
-const COUNTRIES: { name: string; code: string }[] = [
-  { name: "Nigeria", code: "+234" }, { name: "Afghanistan", code: "+93" }, { name: "Albania", code: "+355" }, { name: "Algeria", code: "+213" }, { name: "Angola", code: "+244" }, { name: "Argentina", code: "+54" }, { name: "Australia", code: "+61" }, { name: "Austria", code: "+43" }, { name: "Bahrain", code: "+973" }, { name: "Bangladesh", code: "+880" }, { name: "Belgium", code: "+32" }, { name: "Benin", code: "+229" }, { name: "Botswana", code: "+267" }, { name: "Brazil", code: "+55" }, { name: "Burkina Faso", code: "+226" }, { name: "Burundi", code: "+257" }, { name: "Cameroon", code: "+237" }, { name: "Canada", code: "+1" }, { name: "Chad", code: "+235" }, { name: "Chile", code: "+56" }, { name: "China", code: "+86" }, { name: "Colombia", code: "+57" }, { name: "Congo (DRC)", code: "+243" }, { name: "Côte d'Ivoire", code: "+225" }, { name: "Denmark", code: "+45" }, { name: "Egypt", code: "+20" }, { name: "Ethiopia", code: "+251" }, { name: "Finland", code: "+358" }, { name: "France", code: "+33" }, { name: "Gabon", code: "+241" }, { name: "Gambia", code: "+220" }, { name: "Germany", code: "+49" }, { name: "Ghana", code: "+233" }, { name: "Greece", code: "+30" }, { name: "Guinea", code: "+224" }, { name: "India", code: "+91" }, { name: "Indonesia", code: "+62" }, { name: "Ireland", code: "+353" }, { name: "Italy", code: "+39" }, { name: "Jamaica", code: "+1876" }, { name: "Japan", code: "+81" }, { name: "Jordan", code: "+962" }, { name: "Kenya", code: "+254" }, { name: "Kuwait", code: "+965" }, { name: "Lebanon", code: "+961" }, { name: "Liberia", code: "+231" }, { name: "Libya", code: "+218" }, { name: "Malawi", code: "+265" }, { name: "Malaysia", code: "+60" }, { name: "Mali", code: "+223" }, { name: "Mauritius", code: "+230" }, { name: "Mexico", code: "+52" }, { name: "Morocco", code: "+212" }, { name: "Mozambique", code: "+258" }, { name: "Namibia", code: "+264" }, { name: "Netherlands", code: "+31" }, { name: "New Zealand", code: "+64" }, { name: "Niger", code: "+227" }, { name: "Norway", code: "+47" }, { name: "Oman", code: "+968" }, { name: "Pakistan", code: "+92" }, { name: "Philippines", code: "+63" }, { name: "Poland", code: "+48" }, { name: "Portugal", code: "+351" }, { name: "Qatar", code: "+974" }, { name: "Romania", code: "+40" }, { name: "Russia", code: "+7" }, { name: "Rwanda", code: "+250" }, { name: "Saudi Arabia", code: "+966" }, { name: "Senegal", code: "+221" }, { name: "Sierra Leone", code: "+232" }, { name: "Singapore", code: "+65" }, { name: "Somalia", code: "+252" }, { name: "South Africa", code: "+27" }, { name: "South Korea", code: "+82" }, { name: "Spain", code: "+34" }, { name: "Sri Lanka", code: "+94" }, { name: "Sudan", code: "+249" }, { name: "Sweden", code: "+46" }, { name: "Switzerland", code: "+41" }, { name: "Tanzania", code: "+255" }, { name: "Thailand", code: "+66" }, { name: "Togo", code: "+228" }, { name: "Tunisia", code: "+216" }, { name: "Turkey", code: "+90" }, { name: "Uganda", code: "+256" }, { name: "Ukraine", code: "+380" }, { name: "United Arab Emirates", code: "+971" }, { name: "United Kingdom", code: "+44" }, { name: "United States", code: "+1" }, { name: "Vietnam", code: "+84" }, { name: "Zambia", code: "+260" }, { name: "Zimbabwe", code: "+263" },
-];
+const COUNTRIES = [...COUNTRY_LIST]
+  .sort((a, b) => (a.name === "Nigeria" ? -1 : b.name === "Nigeria" ? 1 : a.name.localeCompare(b.name)))
+  .map((item) => ({ name: item.name, code: item.dial, currency: item.currency }));
 
 const PayContext = createContext<{ country: string; trc20: string }>({ country: "Nigeria", trc20: "" });
 function usePayMode() {
@@ -219,6 +226,8 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
               first_name: String(form.get("firstName") ?? ""),
               phone: `${String(form.get("countryCode") ?? "")} ${String(form.get("phone") ?? "")}`.trim(),
               country: String(form.get("country") ?? ""),
+              dial_code: String(form.get("countryCode") ?? ""),
+              currency: countryByName(String(form.get("country") ?? ""))?.currency ?? "NGN",
             },
           },
         });
@@ -261,7 +270,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   >
                     {COUNTRIES.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.code})</option>)}
                   </select>
-                  <p className="mt-1.5 text-xs text-muted-foreground">Nigerian members see prices in Naira and pay by bank transfer. Members outside Nigeria see prices in US dollars and pay with USDT (TRC20).</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Your country sets your account currency and it stays the same afterwards. Nigerian members pay by bank transfer; members outside Nigeria pay with USDT (TRC20).</p>
                 </div>
               )}
               {!isLogin && (
@@ -393,7 +402,12 @@ function AppShell({ page }: { page: string }) {
       setPayments(paymentsResult.data ?? []);
       const map: Record<string, unknown> = {};
       for (const row of settingsResult.data ?? []) map[row.key] = row.value;
-      setDisplayCurrency(profileResult.data?.country ?? "Nigeria", Number(map["usd_rate"] ?? 1550));
+      const profileCurrency = (profileResult.data as { currency?: string | null } | null)?.currency ?? countryByName(profileResult.data?.country)?.currency ?? "NGN";
+      let rates: Record<string, number> = { NGN: 1 };
+      if (profileCurrency !== "NGN") {
+        try { rates = (await getExchangeRates()).rates as Record<string, number>; } catch { rates = { NGN: 1 }; }
+      }
+      setDisplayCurrency(profileCurrency, rates);
       setSettings(map);
       setEmail(user.email ?? "");
       setLoading(false);
@@ -508,14 +522,14 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Total Balance</p>
-            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
+            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? `${currencySymbol()}••••••` : money(wallet.available_balance)}</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : amountInWords(wallet.available_balance)}</p>
           </div>
           <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.available_balance)}</p></div>
-          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.pending_balance)}</p></div>
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.available_balance)}</p></div>
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.pending_balance)}</p></div>
         </div>
         <div className="mt-5 grid grid-cols-5 gap-2">
           <QuickAction to="/nexora-code" icon={ShieldCheck} label="Nexora" active />
@@ -941,7 +955,9 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const amount = Number(form.amount);
+    const entered = Number(form.amount);
+    // The member types the amount in their own currency; balances are stored in the base currency.
+    const amount = Math.round(toBaseAmount(entered) * 100) / 100;
     if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
     if (amount < minWithdrawal) { toast.error(`The minimum withdrawal amount is ${money(minWithdrawal)}`); return; }
     if (amount > eligible) { toast.error("Amount is higher than your eligible balance"); return; }
@@ -1078,6 +1094,7 @@ function NotificationsPage() {
 function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
   const [name, setName] = useState(profile.first_name);
   const [country, setCountry] = useState(profile.country ?? "");
+  const profileCurrency = (profile as { currency?: string | null }).currency ?? "NGN";
   const save = async () => {
     const { error } = await supabase.from("profiles").update({ first_name: name.trim(), country: country.trim() }).eq("id", profile.id);
     if (error) toast.error(error.message); else toast.success("Profile updated");
@@ -1093,6 +1110,7 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <div><label className="field-label">First name</label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div><label className="field-label">Country</label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" /></div>
+          <div><label className="field-label">Account currency</label><Input value={`${currencyInfo(profileCurrency).currency} (${currencyInfo(profileCurrency).symbol})`} readOnly /><p className="mt-1.5 text-xs text-muted-foreground">Set from the phone country code you signed up with{profile.dial_code ? ` (${profile.dial_code})` : ""}. It cannot be changed here.</p></div>
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button onClick={save}>Save changes <Check /></Button>
@@ -1182,7 +1200,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
         <div className="surface p-6">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
           <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
-          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network — the same value as the ₦{Number(price).toLocaleString("en-NG")} Naira price.</p>}
+          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network at today's exchange rate.</p>}
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
           {pay.crypto ? (
             <div className="mt-6"><CryptoDetails address={pay.address} /></div>
@@ -1345,7 +1363,7 @@ function LegalPage({ page }: { page: string }) {
       <article className="surface space-y-7 p-6 text-sm leading-7 text-muted-foreground sm:p-9">
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Welcome bonus and promotional rewards" : "Account information"}</h2>
-          <p className="mt-2">{terms ? `The ₦30,000.00 welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
+          <p className="mt-2">{terms ? `The ${money(30000)} welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
         </div>
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Payments and withdrawals" : "Wallet activity"}</h2>
