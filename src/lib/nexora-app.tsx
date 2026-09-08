@@ -246,21 +246,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
             <form onSubmit={submit} className="mt-7 space-y-4">
               {!isLogin && <Field label="First name" name="firstName" placeholder="Amina" />}
               {!isLogin && (
-                <div className="grid grid-cols-[0.45fr_1fr] gap-3">
-                  <div>
-                    <label className="field-label" htmlFor="countryCode">Code</label>
-                    <Input id="countryCode" name="countryCode" value={dialCode} onChange={(event) => setDialCode(event.target.value)} className="h-10" required />
-                  </div>
-                  <div>
-                    <label className="field-label" htmlFor="phone">Phone number</label>
-                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-10" required />
-                  </div>
-                </div>
-              )}
-              <Field label="Email address" name="email" placeholder="you@example.com" type="email" />
-              <Field label="Password" name="password" placeholder="Minimum 8 characters" type="password" />
-              {!isLogin && <Field label="Confirm password" name="confirmPassword" placeholder="Repeat your password" type="password" />}
-              {!isLogin && (
                 <div>
                   <label className="field-label" htmlFor="country">Country</label>
                   <select
@@ -277,9 +262,23 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   >
                     {COUNTRIES.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.code})</option>)}
                   </select>
-                  <p className="mt-1.5 text-xs text-muted-foreground">Members outside Nigeria pay with USDT (TRC20) instead of a Nigerian bank transfer.</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Nigerian members see prices in Naira and pay by bank transfer. Members outside Nigeria see prices in US dollars and pay with USDT (TRC20).</p>
                 </div>
               )}
+              {!isLogin && (
+                <div>
+                  <label className="field-label" htmlFor="phone">Phone number</label>
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-10 min-w-[4rem] place-items-center rounded-md border border-input px-3 text-sm text-muted-foreground">{dialCode}</span>
+                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-10 flex-1" required />
+                  </div>
+                  <input type="hidden" name="countryCode" value={dialCode} />
+                </div>
+              )}
+              <Field label="Email address" name="email" placeholder="you@example.com" type="email" />
+              <Field label="Password" name="password" placeholder="Minimum 8 characters" type="password" />
+              {!isLogin && <Field label="Confirm password" name="confirmPassword" placeholder="Repeat your password" type="password" />}
+
 
               {!isLogin && (
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
