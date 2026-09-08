@@ -214,13 +214,14 @@ function AdminUsers() {
 
       <Panel>
         <table className="w-full min-w-[900px] text-sm">
-          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Phone</Th><Th>Country</Th><Th>Balance</Th><Th>Status</Th><Th>Actions</Th></tr></thead>
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Phone</Th><Th>Country</Th><Th>Currency</Th><Th>Balance</Th><Th>Status</Th><Th>Actions</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
             {visible.map((row) => (
               <tr key={row.id}>
                 <Td>{row.first_name || "—"}</Td>
                 <Td>{row.phone || "—"}</Td>
-                <Td>{row.country || "—"}</Td>
+                <Td>{row.country || "—"}{row.dial_code ? ` (${row.dial_code})` : ""}</Td>
+                <Td><span className="chip">{row.currency || "NGN"}</span></Td>
                 <Td>{money(row.available_balance)}</Td>
                 <Td><span className="chip capitalize">{row.account_status}</span></Td>
                 <Td>

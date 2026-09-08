@@ -205,7 +205,7 @@ export const adminListUsers = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
-    let query = supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, country, account_status, created_at").order("created_at", { ascending: false }).limit(100);
+    let query = supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, country, currency, dial_code, account_status, created_at").order("created_at", { ascending: false }).limit(100);
     if (data.search) query = query.or(`first_name.ilike.%${data.search}%,phone.ilike.%${data.search}%,country.ilike.%${data.search}%`);
     const { data: profiles } = await query;
     const ids = (profiles ?? []).map((row: any) => row.id);

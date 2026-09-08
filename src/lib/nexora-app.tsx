@@ -1090,6 +1090,7 @@ function NotificationsPage() {
 function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
   const [name, setName] = useState(profile.first_name);
   const [country, setCountry] = useState(profile.country ?? "");
+  const profileCurrency = (profile as { currency?: string | null }).currency ?? "NGN";
   const save = async () => {
     const { error } = await supabase.from("profiles").update({ first_name: name.trim(), country: country.trim() }).eq("id", profile.id);
     if (error) toast.error(error.message); else toast.success("Profile updated");
@@ -1105,6 +1106,7 @@ function ProfilePage({ profile, email }: { profile: Profile; email: string }) {
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <div><label className="field-label">First name</label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div><label className="field-label">Country</label><Input value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Nigeria" /></div>
+          <div><label className="field-label">Account currency</label><Input value={`${currencyInfo(profileCurrency).currency} (${currencyInfo(profileCurrency).symbol})`} readOnly /><p className="mt-1.5 text-xs text-muted-foreground">Set from the phone country code you signed up with{profile.dial_code ? ` (${profile.dial_code})` : ""}. It cannot be changed here.</p></div>
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Button onClick={save}>Save changes <Check /></Button>
