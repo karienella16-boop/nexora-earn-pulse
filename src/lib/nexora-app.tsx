@@ -648,6 +648,12 @@ function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Tr
   );
 }
 
+function PlanCryptoNote({ price }: { price: number }) {
+  const pay = usePayMode();
+  if (!pay.crypto) return null;
+  return <p className="mt-2 text-xs leading-5 text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network to the wallet address above, then upload your transaction receipt.</p>;
+}
+
 function MethodDetails({ method }: { method: PaymentMethod }) {
   const pay = usePayMode();
   if (pay.crypto) return <CryptoDetails address={pay.address} />;
