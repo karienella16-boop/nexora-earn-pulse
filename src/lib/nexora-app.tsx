@@ -453,6 +453,7 @@ function AppShell({ page }: { page: string }) {
     <HideBackContext.Provider value={setHideBack}>
     <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
     <div className="min-h-screen bg-background">
+      <LiveFeed />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
         <p className="nav-label mt-8">Workspace</p>
