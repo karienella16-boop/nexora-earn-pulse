@@ -34,6 +34,7 @@ export function setDisplayCurrency(country: string | null | undefined, rate: num
   display.rate = rate > 0 ? rate : 1550;
 }
 const usd = (value: number) => `$${Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const nairaFromUsd = (value: number) => Math.round(value * display.rate);
 const money = (value: number | string | null | undefined) =>
   display.usd
     ? usd(Number(value ?? 0) / display.rate)
