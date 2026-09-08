@@ -394,6 +394,7 @@ function AppShell({ page }: { page: string }) {
       setPayments(paymentsResult.data ?? []);
       const map: Record<string, unknown> = {};
       for (const row of settingsResult.data ?? []) map[row.key] = row.value;
+      setDisplayCurrency(profileResult.data?.country ?? "Nigeria", Number(map["usd_rate"] ?? 1550));
       setSettings(map);
       setEmail(user.email ?? "");
       setLoading(false);
