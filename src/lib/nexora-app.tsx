@@ -26,7 +26,19 @@ export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
-const money = (value: number | string | null | undefined) => `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const NEXORA_CODE_PRICE_USD = 6;
+// Display currency: Naira for Nigerian members, US dollars (USDT settlement) for everyone else.
+const display = { usd: false, rate: 1550 };
+export function setDisplayCurrency(country: string | null | undefined, rate: number) {
+  display.usd = !!country && country.trim().toLowerCase() !== "nigeria";
+  display.rate = rate > 0 ? rate : 1550;
+}
+const usd = (value: number) => `$${Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const nairaFromUsd = (value: number) => Math.round(value * display.rate);
+const money = (value: number | string | null | undefined) =>
+  display.usd
+    ? usd(Number(value ?? 0) / display.rate)
+    : `₦${Number(value ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
 const ADMIN_EMAIL = "redpay313@gmail.com";
 const autoReference = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
@@ -165,12 +177,30 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("Nigeria");
   const [dialCode, setDialCode] = useState("+234");
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
+    let active = true;
+    const started = Date.now();
     void (async () => {
       const { data } = await supabase.auth.getSession();
-      if (data.session) await navigate({ to: "/dashboard" });
+      if (!active) return;
+      if (data.session) { await navigate({ to: "/dashboard", replace: true }); return; }
+      const wait = Math.max(0, 2000 - (Date.now() - started));
+      window.setTimeout(() => { if (active) setChecking(false); }, wait);
     })();
+    return () => { active = false; };
   }, [navigate]);
+
+  if (checking) return (
+    <div className="grid min-h-screen place-items-center bg-background px-6">
+      <div className="text-center">
+        <span className="mx-auto grid size-14 animate-pulse place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-7 fill-current" /></span>
+        <h1 className="mt-5 font-heading text-xl font-bold">Nexora Earnings</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Checking your session…</p>
+      </div>
+    </div>
+  );
+
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -217,21 +247,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
             <form onSubmit={submit} className="mt-7 space-y-4">
               {!isLogin && <Field label="First name" name="firstName" placeholder="Amina" />}
               {!isLogin && (
-                <div className="grid grid-cols-[0.45fr_1fr] gap-3">
-                  <div>
-                    <label className="field-label" htmlFor="countryCode">Code</label>
-                    <Input id="countryCode" name="countryCode" value={dialCode} onChange={(event) => setDialCode(event.target.value)} className="h-10" required />
-                  </div>
-                  <div>
-                    <label className="field-label" htmlFor="phone">Phone number</label>
-                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-10" required />
-                  </div>
-                </div>
-              )}
-              <Field label="Email address" name="email" placeholder="you@example.com" type="email" />
-              <Field label="Password" name="password" placeholder="Minimum 8 characters" type="password" />
-              {!isLogin && <Field label="Confirm password" name="confirmPassword" placeholder="Repeat your password" type="password" />}
-              {!isLogin && (
                 <div>
                   <label className="field-label" htmlFor="country">Country</label>
                   <select
@@ -248,9 +263,23 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   >
                     {COUNTRIES.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.code})</option>)}
                   </select>
-                  <p className="mt-1.5 text-xs text-muted-foreground">Members outside Nigeria pay with USDT (TRC20) instead of a Nigerian bank transfer.</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Nigerian members see prices in Naira and pay by bank transfer. Members outside Nigeria see prices in US dollars and pay with USDT (TRC20).</p>
                 </div>
               )}
+              {!isLogin && (
+                <div>
+                  <label className="field-label" htmlFor="phone">Phone number</label>
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-10 min-w-[4rem] place-items-center rounded-md border border-input px-3 text-sm text-muted-foreground">{dialCode}</span>
+                    <Input id="phone" name="phone" placeholder="800 000 0000" className="h-10 flex-1" required />
+                  </div>
+                  <input type="hidden" name="countryCode" value={dialCode} />
+                </div>
+              )}
+              <Field label="Email address" name="email" placeholder="you@example.com" type="email" />
+              <Field label="Password" name="password" placeholder="Minimum 8 characters" type="password" />
+              {!isLogin && <Field label="Confirm password" name="confirmPassword" placeholder="Repeat your password" type="password" />}
+
 
               {!isLogin && (
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
@@ -366,6 +395,7 @@ function AppShell({ page }: { page: string }) {
       setPayments(paymentsResult.data ?? []);
       const map: Record<string, unknown> = {};
       for (const row of settingsResult.data ?? []) map[row.key] = row.value;
+      setDisplayCurrency(profileResult.data?.country ?? "Nigeria", Number(map["usd_rate"] ?? 1550));
       setSettings(map);
       setEmail(user.email ?? "");
       setLoading(false);
@@ -619,6 +649,12 @@ function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Tr
   );
 }
 
+function PlanCryptoNote({ price }: { price: number }) {
+  const pay = usePayMode();
+  if (!pay.crypto) return null;
+  return <p className="mt-2 text-xs leading-5 text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network to the wallet address above, then upload your transaction receipt.</p>;
+}
+
 function MethodDetails({ method }: { method: PaymentMethod }) {
   const pay = usePayMode();
   if (pay.crypto) return <CryptoDetails address={pay.address} />;
@@ -758,6 +794,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
           <div>
             <label className="field-label" htmlFor="plan-amount">Payment amount</label>
             <Input id="plan-amount" value={money(selected.price)} readOnly className="h-10" />
+            <PlanCryptoNote price={Number(selected.price)} />
           </div>
           <div>
             <p className="field-label">Payment receipt</p>
@@ -1126,7 +1163,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
     setBusy(true);
     try {
       const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: autoReference("NXC"), receiptPath: path } });
+      const chargedAmount = pay.crypto ? nairaFromUsd(NEXORA_CODE_PRICE_USD) : price;
+      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: chargedAmount, reference: autoReference("NXC"), receiptPath: path } });
       setReceipt(null);
       await refresh();
       toast.success("Receipt uploaded. Your payment is under review.");
@@ -1146,7 +1184,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="surface p-6">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
-          <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
+          <p className="mt-1 font-heading text-3xl font-bold">{pay.crypto ? `$${NEXORA_CODE_PRICE_USD.toFixed(2)}` : money(price)}</p>
+          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {NEXORA_CODE_PRICE_USD.toFixed(2)} USDT on the TRON (TRC20) network.</p>}
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
           {pay.crypto ? (
             <div className="mt-6"><CryptoDetails address={pay.address} /></div>
