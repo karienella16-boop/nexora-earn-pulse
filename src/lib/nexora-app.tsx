@@ -397,7 +397,12 @@ function AppShell({ page }: { page: string }) {
       setPayments(paymentsResult.data ?? []);
       const map: Record<string, unknown> = {};
       for (const row of settingsResult.data ?? []) map[row.key] = row.value;
-      setDisplayCurrency(profileResult.data?.country ?? "Nigeria", Number(map["usd_rate"] ?? 1550));
+      const profileCurrency = (profileResult.data as { currency?: string | null } | null)?.currency ?? countryByName(profileResult.data?.country)?.currency ?? "NGN";
+      let rates: Record<string, number> = { NGN: 1 };
+      if (profileCurrency !== "NGN") {
+        try { rates = (await getExchangeRates()).rates as Record<string, number>; } catch { rates = { NGN: 1 }; }
+      }
+      setDisplayCurrency(profileCurrency, rates);
       setSettings(map);
       setEmail(user.email ?? "");
       setLoading(false);
