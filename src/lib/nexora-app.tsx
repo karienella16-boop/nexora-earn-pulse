@@ -122,34 +122,54 @@ const LIVE_NAMES = ["Tunde", "Chiamaka", "Ifeanyi", "Aisha", "Gift", "Emeka", "B
 const LIVE_CARS = ["Toyota Camry", "Honda Accord", "Toyota Corolla", "Lexus RX", "Toyota RAV4", "Mercedes-Benz GLE", "Kia Sportage", "Hyundai Elantra", "Toyota Highlander", "Nexora Cruise 60", "Nexora Cruise 80"];
 const LIVE_AMOUNTS = [20000, 25000, 35000, 45000, 50000, 65000, 80000, 95000, 110000, 125000, 150000, 200000];
 
-function liveEvent(seed: number) {
-  const pick = <T,>(list: T[], offset: number) => list[(seed * 7 + offset * 13) % list.length]!;
-  const name = pick(LIVE_NAMES, seed + 1);
-  if (seed % 2 === 0) {
-    const amount = pick(LIVE_AMOUNTS, seed + 3);
-    return { text: `${name} withdrew ${money(amount)}`, kind: "withdraw" as const };
+const LIVE_SURNAMES = ["A.", "B.", "C.", "D.", "E.", "F.", "G.", "H.", "K.", "M.", "O.", "S."];
+
+function randomLiveEvent(recent: string[]) {
+  const pool = LIVE_NAMES.filter((name) => !recent.includes(name));
+  const list = pool.length ? pool : LIVE_NAMES;
+  const name = `${list[Math.floor(Math.random() * list.length)]!} ${LIVE_SURNAMES[Math.floor(Math.random() * LIVE_SURNAMES.length)]!}`;
+  const base = name.split(" ")[0]!;
+  if (Math.random() < 0.5) {
+    const amount = LIVE_AMOUNTS[Math.floor(Math.random() * LIVE_AMOUNTS.length)]!;
+    return { id: Math.random(), base, text: `${name} withdrew ${money(amount)}`, kind: "withdraw" as const };
   }
-  return { text: `${name} ordered ${pick(LIVE_CARS, seed + 5)}`, kind: "order" as const };
+  const car = LIVE_CARS[Math.floor(Math.random() * LIVE_CARS.length)]!;
+  return { id: Math.random(), base, text: `${name} ordered ${car}`, kind: "order" as const };
 }
 
+// Floating live activity popup shown on every signed-in page.
 function LiveFeed() {
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 97));
+  const [event, setEvent] = useState<ReturnType<typeof randomLiveEvent> | null>(null);
+  const recent = useRef<string[]>([]);
+
   useEffect(() => {
-    const timer = setInterval(() => setSeed((value) => (value + 1 + Math.floor(Math.random() * 3)) % 97), 10000);
-    return () => clearInterval(timer);
+    let hideTimer: ReturnType<typeof setTimeout>;
+    const show = () => {
+      const next = randomLiveEvent(recent.current);
+      recent.current = [...recent.current, next.base].slice(-8);
+      setEvent(next);
+      hideTimer = setTimeout(() => setEvent(null), 6000);
+    };
+    const first = setTimeout(show, 2500);
+    const timer = setInterval(show, 10000);
+    return () => { clearTimeout(first); clearTimeout(hideTimer); clearInterval(timer); };
   }, []);
-  const event = liveEvent(seed);
+
+  if (!event) return null;
   return (
-    <div className="flex items-center gap-2.5 overflow-hidden rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
-      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
-        <span className="size-1.5 animate-pulse rounded-full bg-primary" /> Live
-      </span>
-      <span key={seed} className="min-w-0 flex-1 truncate text-xs text-foreground/90 animate-in fade-in slide-in-from-right-4 duration-500">
-        {event.kind === "withdraw" ? "💸 " : "🚗 "}{event.text}
-      </span>
+    <div className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex justify-center px-3 lg:left-56">
+      <div key={event.id} className="flex max-w-md items-center gap-2.5 overflow-hidden rounded-full border border-primary/40 bg-secondary/95 px-3 py-2 shadow-glow backdrop-blur animate-in fade-in slide-in-from-top-4 duration-500">
+        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+          <span className="size-1.5 animate-pulse rounded-full bg-primary" /> Live
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs text-foreground/90">
+          {event.kind === "withdraw" ? "💸 " : "🚗 "}{event.text}
+        </span>
+      </div>
     </div>
   );
 }
+
 
 const COUNTRIES = [...COUNTRY_LIST]
   .sort((a, b) => (a.name === "Nigeria" ? -1 : b.name === "Nigeria" ? 1 : a.name.localeCompare(b.name)))
