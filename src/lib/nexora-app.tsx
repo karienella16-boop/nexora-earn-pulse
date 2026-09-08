@@ -223,6 +223,8 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
               first_name: String(form.get("firstName") ?? ""),
               phone: `${String(form.get("countryCode") ?? "")} ${String(form.get("phone") ?? "")}`.trim(),
               country: String(form.get("country") ?? ""),
+              dial_code: String(form.get("countryCode") ?? ""),
+              currency: countryByName(String(form.get("country") ?? ""))?.currency ?? "NGN",
             },
           },
         });
