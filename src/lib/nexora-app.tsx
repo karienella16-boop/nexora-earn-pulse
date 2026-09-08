@@ -26,7 +26,6 @@ export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
 
-export const NEXORA_CODE_PRICE_USD = 6;
 // Display currency: Naira for Nigerian members, US dollars (USDT settlement) for everyone else.
 const display = { usd: false, rate: 1550 };
 export function setDisplayCurrency(country: string | null | undefined, rate: number) {
@@ -34,7 +33,6 @@ export function setDisplayCurrency(country: string | null | undefined, rate: num
   display.rate = rate > 0 ? rate : 1550;
 }
 const usd = (value: number) => `$${Number(value ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const nairaFromUsd = (value: number) => Math.round(value * display.rate);
 const money = (value: number | string | null | undefined) =>
   display.usd
     ? usd(Number(value ?? 0) / display.rate)
