@@ -163,6 +163,8 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState("Nigeria");
+  const [dialCode, setDialCode] = useState("+234");
   useEffect(() => {
     void (async () => {
       const { data } = await supabase.auth.getSession();
