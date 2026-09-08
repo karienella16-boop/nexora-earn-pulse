@@ -345,7 +345,8 @@ function AppShell({ page }: { page: string }) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user ?? (await supabase.auth.getUser()).data.user;
       if (!user) { if (active) setLoading(false); return; }
       const [profileResult, walletResult, transactionsResult, methodsResult, plansResult, paymentsResult, settingsResult] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
