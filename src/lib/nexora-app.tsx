@@ -215,10 +215,10 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
             <form onSubmit={submit} className="mt-7 space-y-4">
               {!isLogin && <Field label="First name" name="firstName" placeholder="Amina" />}
               {!isLogin && (
-                <div className="grid grid-cols-[0.4fr_1fr] gap-3">
+                <div className="grid grid-cols-[0.45fr_1fr] gap-3">
                   <div>
                     <label className="field-label" htmlFor="countryCode">Code</label>
-                    <Input id="countryCode" name="countryCode" defaultValue="+234" className="h-10" required />
+                    <Input id="countryCode" name="countryCode" value={dialCode} onChange={(event) => setDialCode(event.target.value)} className="h-10" required />
                   </div>
                   <div>
                     <label className="field-label" htmlFor="phone">Phone number</label>
@@ -232,11 +232,24 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
               {!isLogin && (
                 <div>
                   <label className="field-label" htmlFor="country">Country</label>
-                  <select id="country" name="country" required defaultValue="Nigeria" className="h-12 w-full rounded-md border border-input bg-transparent px-3 text-sm">
-                    {["Nigeria", "Ghana", "Kenya", "South Africa", "United Kingdom", "United States"].map((item) => <option key={item} value={item}>{item}</option>)}
+                  <select
+                    id="country"
+                    name="country"
+                    required
+                    value={country}
+                    onChange={(event) => {
+                      setCountry(event.target.value);
+                      const match = COUNTRIES.find((item) => item.name === event.target.value);
+                      if (match) setDialCode(match.code);
+                    }}
+                    className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  >
+                    {COUNTRIES.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.code})</option>)}
                   </select>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Members outside Nigeria pay with USDT (TRC20) instead of a Nigerian bank transfer.</p>
                 </div>
               )}
+
               {!isLogin && (
                 <label className="flex items-start gap-3 text-sm text-muted-foreground">
                   <input type="checkbox" required className="mt-1 size-4 rounded border-border" />
@@ -271,7 +284,7 @@ function HomePage() {
           <Button asChild className="shadow-glow"><Link to="/register">Get started</Link></Button>
         </div>
       </header>
-      <div className="shell pt-3"><LiveFeed /></div>
+      
       <main>
 
         <section className="shell grid min-h-[calc(100vh-5rem)] items-center gap-10 py-16 lg:grid-cols-[1.05fr_0.95fr]">
