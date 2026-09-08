@@ -840,7 +840,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="ORDER CAR" title="Order car" text="Choose a published plan. Promotional rewards are only applied after an administrator approves your payment, and no profit is guaranteed." />
-      <LiveFeed />
+      
 
       <div className="grid gap-4 md:grid-cols-2">
         {plans.map((plan) => (
