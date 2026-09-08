@@ -576,3 +576,30 @@ export const adminListAudit = createServerFn({ method: "GET" })
     const { data } = await supabaseAdmin.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(150);
     return data ?? [];
   });
+
+/* ---------------- exchange rates ---------------- */
+
+// Live NGN-based rates from the open exchangerate-api feed, cached in settings for 6 hours.
+export const getExchangeRates = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+  const supabaseAdmin = rawAdmin as AnyClient;
+  const { data: cached } = await supabaseAdmin.from("settings").select("value, updated_at").eq("key", "fx_rates_ngn").maybeSingle();
+  const fresh = cached?.updated_at ? Date.now() - new Date(cached.updated_at).getTime() < 6 * 60 * 60 * 1000 : false;
+  const cachedRates = (cached?.value ?? null) as Record<string, number> | null;
+  if (fresh && cachedRates && Object.keys(cachedRates).length > 1) return { rates: cachedRates, base: "NGN" };
+
+  try {
+    const response = await fetch("https://open.er-api.com/v6/latest/NGN");
+    const payload = (await response.json()) as { result?: string; rates?: Record<string, number> };
+    if (payload.result === "success" && payload.rates && payload.rates["USD"]) {
+      await supabaseAdmin.from("settings").upsert(
+        { key: "fx_rates_ngn", value: payload.rates as never, description: "Live exchange rates with NGN as base currency", updated_at: new Date().toISOString() },
+        { onConflict: "key" },
+      );
+      return { rates: payload.rates, base: "NGN" };
+    }
+  } catch {
+    // fall through to cached values
+  }
+  return { rates: cachedRates ?? { NGN: 1 }, base: "NGN" };
+});
