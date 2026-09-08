@@ -388,6 +388,7 @@ function AppShell({ page }: { page: string }) {
 
   return (
     <HideBackContext.Provider value={setHideBack}>
+    <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
@@ -442,6 +443,7 @@ function AppShell({ page }: { page: string }) {
         <BottomNav active={location.pathname} />
       </div>
     </div>
+    </PayContext.Provider>
     </HideBackContext.Provider>
   );
 }
@@ -617,6 +619,8 @@ function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Tr
 }
 
 function MethodDetails({ method }: { method: PaymentMethod }) {
+  const pay = usePayMode();
+  if (pay.crypto) return <CryptoDetails address={pay.address} />;
   return (
     <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
