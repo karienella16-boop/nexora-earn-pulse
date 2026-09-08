@@ -787,6 +787,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
           <div>
             <label className="field-label" htmlFor="plan-amount">Payment amount</label>
             <Input id="plan-amount" value={money(selected.price)} readOnly className="h-10" />
+            <PlanCryptoNote price={Number(selected.price)} />
           </div>
           <div>
             <p className="field-label">Payment receipt</p>
