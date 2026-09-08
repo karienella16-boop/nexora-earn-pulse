@@ -1,0 +1,2 @@
+UPDATE public.car_plans SET name = 'Toyota Camry — Prime', image_key = 'car-2', updated_at = now() WHERE price = 60000;
+UPDATE public.car_plans SET name = 'Mercedes-Benz GLE — Signature', image_key = 'car-4', updated_at = now() WHERE price = 80000;
