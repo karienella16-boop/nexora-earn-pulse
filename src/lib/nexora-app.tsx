@@ -84,10 +84,19 @@ function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 function Field({ label, name, placeholder, type = "text", required = true }: { label: string; name: string; placeholder: string; type?: string; required?: boolean }) {
+  const [show, setShow] = useState(false);
+  const isPassword = type === "password";
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      <Input id={name} name={name} type={type} placeholder={placeholder} className="h-10" required={required} />
+      <div className="relative">
+        <Input id={name} name={name} type={isPassword && show ? "text" : type} placeholder={placeholder} className={isPassword ? "h-10 pr-10" : "h-10"} required={required} />
+        {isPassword && (
+          <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition hover:text-foreground">
+            {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -96,6 +105,13 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled && data.session) void navigate({ to: "/dashboard", replace: true });
+    });
+    return () => { cancelled = true; };
+  }, [navigate]);
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
