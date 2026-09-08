@@ -1,4 +1,0 @@
-INSERT INTO public.car_plans (name, price, reward_amount, image_key, sort_order, active, terms, eligibility)
-VALUES
-('Nexora Cruise 60', 60000, 110000, 'car-1', 5, true, 'Promotional reward only. Not guaranteed income. Reward is credited after the order payment is approved and the account passes review.', 'Open to verified members with an approved payment.'),
-('Nexora Cruise 80', 80000, 125000, 'car-2', 6, true, 'Promotional reward only. Not guaranteed income. Reward is credited after the order payment is approved and the account passes review.', 'Open to verified members with an approved payment.');

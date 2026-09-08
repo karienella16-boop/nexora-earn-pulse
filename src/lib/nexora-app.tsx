@@ -84,19 +84,10 @@ function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 function Field({ label, name, placeholder, type = "text", required = true }: { label: string; name: string; placeholder: string; type?: string; required?: boolean }) {
-  const [show, setShow] = useState(false);
-  const isPassword = type === "password";
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      <div className="relative">
-        <Input id={name} name={name} type={isPassword && show ? "text" : type} placeholder={placeholder} className={isPassword ? "h-10 pr-10" : "h-10"} required={required} />
-        {isPassword && (
-          <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition hover:text-foreground">
-            {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-          </button>
-        )}
-      </div>
+      <Input id={name} name={name} type={type} placeholder={placeholder} className="h-10" required={required} />
     </div>
   );
 }
@@ -105,13 +96,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled && data.session) void navigate({ to: "/dashboard", replace: true });
-    });
-    return () => { cancelled = true; };
-  }, [navigate]);
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -196,49 +180,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   );
 }
 
-const LIVE_NAMES = ["Tunde", "Amaka", "Chidi", "Bola", "Ifeanyi", "Zainab", "Segun", "Ngozi", "Musa", "Blessing", "Emeka", "Halima", "Kelvin", "Yemi", "Grace", "Suleiman", "Peter", "Adaeze", "Femi", "Rita", "Uche", "Aisha", "Damilola", "Obinna"];
-const LIVE_ACTIONS = ["withdrew", "received", "cashed out", "was paid"];
-type LiveItem = { id: number; name: string; action: string; amount: number };
-let liveSeq = 0;
-function makeLiveItem(): LiveItem {
-  const name = LIVE_NAMES[Math.floor(Math.random() * LIVE_NAMES.length)]!;
-  const action = LIVE_ACTIONS[Math.floor(Math.random() * LIVE_ACTIONS.length)]!;
-  const amount = (Math.floor(Math.random() * 46) + 5) * 5000;
-  liveSeq += 1;
-  return { id: liveSeq, name, action, amount };
-}
-
-function LiveFeed() {
-  const [item, setItem] = useState<LiveItem | null>(null);
-  useEffect(() => {
-    setItem(makeLiveItem());
-    const timer = setInterval(() => setItem(makeLiveItem()), 4000);
-    return () => clearInterval(timer);
-  }, []);
-  if (!item) return null;
-  return (
-    <div className="flex items-center gap-2.5 overflow-hidden rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
-      <span className="relative flex size-2 shrink-0">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-70" />
-        <span className="relative inline-flex size-2 rounded-full bg-primary" />
-      </span>
-      <span className="text-[10px] font-bold uppercase tracking-wide text-primary">Live</span>
-      <p key={item.id} className="min-w-0 flex-1 animate-in fade-in slide-in-from-bottom-2 truncate text-xs text-muted-foreground">
-        <span className="font-semibold text-foreground">{item.name}</span> {item.action} <span className="font-semibold text-primary">{money(item.amount)}</span>
-      </p>
-    </div>
-  );
-}
-
 function HomePage() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    let cancelled = false;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled && data.session) void navigate({ to: "/dashboard", replace: true });
-    });
-    return () => { cancelled = true; };
-  }, [navigate]);
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border/60">
@@ -433,7 +375,6 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   const latestPayment = payments[0];
   return (
     <div className="space-y-5">
-      <LiveFeed />
       <section className="balance-card !p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
