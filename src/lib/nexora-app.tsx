@@ -84,13 +84,56 @@ function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 function Field({ label, name, placeholder, type = "text", required = true }: { label: string; name: string; placeholder: string; type?: string; required?: boolean }) {
+  const [show, setShow] = useState(false);
+  const isPassword = type === "password";
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      <Input id={name} name={name} type={type} placeholder={placeholder} className="h-10" required={required} />
+      <div className="relative">
+        <Input id={name} name={name} type={isPassword && show ? "text" : type} placeholder={placeholder} className={isPassword ? "h-10 pr-10" : "h-10"} required={required} />
+        {isPassword && (
+          <button type="button" onClick={() => setShow((value) => !value)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition hover:text-foreground">
+            {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
+
+const LIVE_NAMES = ["Tunde", "Chiamaka", "Ifeanyi", "Aisha", "Gift", "Emeka", "Blessing", "Musa", "Ngozi", "Segun", "Halima", "Kelvin", "Adaeze", "Yusuf", "Bola", "Chinedu", "Fatima", "Uche", "Damilola", "Peace", "Samuel", "Zainab", "Oluwaseun", "Nkechi"];
+const LIVE_CARS = ["Toyota Camry", "Honda Accord", "Toyota Corolla", "Lexus RX", "Toyota RAV4", "Mercedes-Benz GLE", "Kia Sportage", "Hyundai Elantra", "Toyota Highlander", "Nexora Cruise 60", "Nexora Cruise 80"];
+const LIVE_AMOUNTS = [20000, 25000, 35000, 45000, 50000, 65000, 80000, 95000, 110000, 125000, 150000, 200000];
+
+function liveEvent(seed: number) {
+  const pick = <T,>(list: T[], offset: number) => list[(seed * 7 + offset * 13) % list.length]!;
+  const name = pick(LIVE_NAMES, seed + 1);
+  if (seed % 2 === 0) {
+    const amount = pick(LIVE_AMOUNTS, seed + 3);
+    return { text: `${name} withdrew ${money(amount)}`, kind: "withdraw" as const };
+  }
+  return { text: `${name} ordered ${pick(LIVE_CARS, seed + 5)}`, kind: "order" as const };
+}
+
+function LiveFeed() {
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 97));
+  useEffect(() => {
+    const timer = setInterval(() => setSeed((value) => (value + 1 + Math.floor(Math.random() * 3)) % 97), 4000);
+    return () => clearInterval(timer);
+  }, []);
+  const event = liveEvent(seed);
+  return (
+    <div className="flex items-center gap-2.5 overflow-hidden rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5">
+      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+        <span className="size-1.5 animate-pulse rounded-full bg-primary" /> Live
+      </span>
+      <span key={seed} className="min-w-0 flex-1 truncate text-xs text-foreground/90 animate-in fade-in slide-in-from-right-4 duration-500">
+        {event.kind === "withdraw" ? "💸 " : "🚗 "}{event.text}
+      </span>
+    </div>
+  );
+}
+
 
 function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
