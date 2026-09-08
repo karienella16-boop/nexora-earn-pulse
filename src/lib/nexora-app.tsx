@@ -75,7 +75,8 @@ function underThousand(n: number): string {
   if (n < 100) return [tens[Math.floor(n / 10)]!, ones[n % 10]!].filter(Boolean).join(" ");
   return [`${ones[Math.floor(n / 100)]!} Hundred`, underThousand(n % 100)].filter(Boolean).join(" ");
 }
-function nairaInWords(value: number | string | null | undefined): string {
+function amountInWords(value: number | string | null | undefined): string {
+  if (displayCurrency() !== "NGN") return "";
   const n = Math.floor(Math.abs(Number(value ?? 0)));
   if (n === 0) return "Zero Naira";
   const parts: string[] = [];
@@ -267,7 +268,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   >
                     {COUNTRIES.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.code})</option>)}
                   </select>
-                  <p className="mt-1.5 text-xs text-muted-foreground">Nigerian members see prices in Naira and pay by bank transfer. Members outside Nigeria see prices in US dollars and pay with USDT (TRC20).</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">Your country sets your account currency and it stays the same afterwards. Nigerian members pay by bank transfer; members outside Nigeria pay with USDT (TRC20).</p>
                 </div>
               )}
               {!isLogin && (
@@ -519,14 +520,14 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Total Balance</p>
-            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? "₦••••••" : money(wallet.available_balance)}</p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : nairaInWords(wallet.available_balance)}</p>
+            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? `${currencySymbol()}••••••` : money(wallet.available_balance)}</p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : amountInWords(wallet.available_balance)}</p>
           </div>
           <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.available_balance)}</p></div>
-          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? "₦••••" : money(wallet.pending_balance)}</p></div>
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.available_balance)}</p></div>
+          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.pending_balance)}</p></div>
         </div>
         <div className="mt-5 grid grid-cols-5 gap-2">
           <QuickAction to="/nexora-code" icon={ShieldCheck} label="Nexora" active />
@@ -1193,7 +1194,7 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
         <div className="surface p-6">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Nexora code price</p>
           <p className="mt-1 font-heading text-3xl font-bold">{money(price)}</p>
-          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network — the same value as the ₦{Number(price).toLocaleString("en-NG")} Naira price.</p>}
+          {pay.crypto && <p className="mt-1 text-xs text-muted-foreground">Send exactly {money(price)} worth of USDT on the TRON (TRC20) network at today's exchange rate.</p>}
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. Your code is issued after an administrator confirms the payment. Paying for a code never guarantees withdrawal approval.</p>
           {pay.crypto ? (
             <div className="mt-6"><CryptoDetails address={pay.address} /></div>
@@ -1356,7 +1357,7 @@ function LegalPage({ page }: { page: string }) {
       <article className="surface space-y-7 p-6 text-sm leading-7 text-muted-foreground sm:p-9">
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Welcome bonus and promotional rewards" : "Account information"}</h2>
-          <p className="mt-2">{terms ? `The ₦30,000.00 welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
+          <p className="mt-2">{terms ? `The ${money(30000)} welcome bonus and all plan rewards are promotional credit, not cash and not guaranteed income. Promotional credit becomes withdrawable only when your eligible balance reaches ${money(WITHDRAWAL_THRESHOLD)} and your account passes review.` : "We use the information needed to create and secure your account, provide wallet activity, process support, and meet operational requirements."}</p>
         </div>
         <div>
           <h2 className="font-heading text-lg font-semibold text-foreground">{terms ? "Payments and withdrawals" : "Wallet activity"}</h2>
