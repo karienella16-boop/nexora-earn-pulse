@@ -40,6 +40,8 @@ export function setDisplayCurrency(currency: string | null | undefined, rates: R
 export const displayCurrency = () => display.currency;
 const currencySymbol = () => currencyInfo(display.currency).symbol;
 const money = (value: number | string | null | undefined) => formatMoney(Number(value ?? 0) * display.rate, display.currency);
+// Convert an amount typed in the member's currency back to the stored base currency (NGN).
+const toBaseAmount = (value: number | string | null | undefined) => Number(value ?? 0) / (display.rate || 1);
 
 const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
 const ADMIN_EMAIL = "redpay313@gmail.com";
@@ -953,7 +955,9 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const amount = Number(form.amount);
+    const entered = Number(form.amount);
+    // The member types the amount in their own currency; balances are stored in the base currency.
+    const amount = Math.round(toBaseAmount(entered) * 100) / 100;
     if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
     if (amount < minWithdrawal) { toast.error(`The minimum withdrawal amount is ${money(minWithdrawal)}`); return; }
     if (amount > eligible) { toast.error("Amount is higher than your eligible balance"); return; }
