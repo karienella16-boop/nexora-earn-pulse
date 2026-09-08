@@ -134,6 +134,30 @@ function LiveFeed() {
   );
 }
 
+const COUNTRIES: { name: string; code: string }[] = [
+  { name: "Nigeria", code: "+234" }, { name: "Afghanistan", code: "+93" }, { name: "Albania", code: "+355" }, { name: "Algeria", code: "+213" }, { name: "Angola", code: "+244" }, { name: "Argentina", code: "+54" }, { name: "Australia", code: "+61" }, { name: "Austria", code: "+43" }, { name: "Bahrain", code: "+973" }, { name: "Bangladesh", code: "+880" }, { name: "Belgium", code: "+32" }, { name: "Benin", code: "+229" }, { name: "Botswana", code: "+267" }, { name: "Brazil", code: "+55" }, { name: "Burkina Faso", code: "+226" }, { name: "Burundi", code: "+257" }, { name: "Cameroon", code: "+237" }, { name: "Canada", code: "+1" }, { name: "Chad", code: "+235" }, { name: "Chile", code: "+56" }, { name: "China", code: "+86" }, { name: "Colombia", code: "+57" }, { name: "Congo (DRC)", code: "+243" }, { name: "Côte d'Ivoire", code: "+225" }, { name: "Denmark", code: "+45" }, { name: "Egypt", code: "+20" }, { name: "Ethiopia", code: "+251" }, { name: "Finland", code: "+358" }, { name: "France", code: "+33" }, { name: "Gabon", code: "+241" }, { name: "Gambia", code: "+220" }, { name: "Germany", code: "+49" }, { name: "Ghana", code: "+233" }, { name: "Greece", code: "+30" }, { name: "Guinea", code: "+224" }, { name: "India", code: "+91" }, { name: "Indonesia", code: "+62" }, { name: "Ireland", code: "+353" }, { name: "Italy", code: "+39" }, { name: "Jamaica", code: "+1876" }, { name: "Japan", code: "+81" }, { name: "Jordan", code: "+962" }, { name: "Kenya", code: "+254" }, { name: "Kuwait", code: "+965" }, { name: "Lebanon", code: "+961" }, { name: "Liberia", code: "+231" }, { name: "Libya", code: "+218" }, { name: "Malawi", code: "+265" }, { name: "Malaysia", code: "+60" }, { name: "Mali", code: "+223" }, { name: "Mauritius", code: "+230" }, { name: "Mexico", code: "+52" }, { name: "Morocco", code: "+212" }, { name: "Mozambique", code: "+258" }, { name: "Namibia", code: "+264" }, { name: "Netherlands", code: "+31" }, { name: "New Zealand", code: "+64" }, { name: "Niger", code: "+227" }, { name: "Norway", code: "+47" }, { name: "Oman", code: "+968" }, { name: "Pakistan", code: "+92" }, { name: "Philippines", code: "+63" }, { name: "Poland", code: "+48" }, { name: "Portugal", code: "+351" }, { name: "Qatar", code: "+974" }, { name: "Romania", code: "+40" }, { name: "Russia", code: "+7" }, { name: "Rwanda", code: "+250" }, { name: "Saudi Arabia", code: "+966" }, { name: "Senegal", code: "+221" }, { name: "Sierra Leone", code: "+232" }, { name: "Singapore", code: "+65" }, { name: "Somalia", code: "+252" }, { name: "South Africa", code: "+27" }, { name: "South Korea", code: "+82" }, { name: "Spain", code: "+34" }, { name: "Sri Lanka", code: "+94" }, { name: "Sudan", code: "+249" }, { name: "Sweden", code: "+46" }, { name: "Switzerland", code: "+41" }, { name: "Tanzania", code: "+255" }, { name: "Thailand", code: "+66" }, { name: "Togo", code: "+228" }, { name: "Tunisia", code: "+216" }, { name: "Turkey", code: "+90" }, { name: "Uganda", code: "+256" }, { name: "Ukraine", code: "+380" }, { name: "United Arab Emirates", code: "+971" }, { name: "United Kingdom", code: "+44" }, { name: "United States", code: "+1" }, { name: "Vietnam", code: "+84" }, { name: "Zambia", code: "+260" }, { name: "Zimbabwe", code: "+263" },
+];
+
+const PayContext = createContext<{ country: string; trc20: string }>({ country: "Nigeria", trc20: "" });
+function usePayMode() {
+  const { country, trc20 } = useContext(PayContext);
+  const isNigeria = !country || country.trim().toLowerCase() === "nigeria";
+  return { crypto: !isNigeria, address: trc20 };
+}
+
+function CryptoDetails({ address }: { address: string }) {
+  return (
+    <div className="rounded-xl border border-border/70 bg-muted/40 p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">USDT (TRC20) payment</p>
+      <div className="mt-3 divide-y divide-border/70">
+        <div className="pb-3"><DetailRow label="Network" value="TRON (TRC20)" /></div>
+        <div className="pt-3"><DetailRow label="Wallet address" value={address || "Not configured yet"} /></div>
+      </div>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">Send only USDT on the TRC20 network to this address, then upload your payment receipt or transaction screenshot.</p>
+    </div>
+  );
+}
+
 
 function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
