@@ -176,12 +176,30 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("Nigeria");
   const [dialCode, setDialCode] = useState("+234");
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
+    let active = true;
+    const started = Date.now();
     void (async () => {
       const { data } = await supabase.auth.getSession();
-      if (data.session) await navigate({ to: "/dashboard" });
+      if (!active) return;
+      if (data.session) { await navigate({ to: "/dashboard", replace: true }); return; }
+      const wait = Math.max(0, 2000 - (Date.now() - started));
+      window.setTimeout(() => { if (active) setChecking(false); }, wait);
     })();
+    return () => { active = false; };
   }, [navigate]);
+
+  if (checking) return (
+    <div className="grid min-h-screen place-items-center bg-background px-6">
+      <div className="text-center">
+        <span className="mx-auto grid size-14 animate-pulse place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-7 fill-current" /></span>
+        <h1 className="mt-5 font-heading text-xl font-bold">Nexora Earnings</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Checking your session…</p>
+      </div>
+    </div>
+  );
+
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
