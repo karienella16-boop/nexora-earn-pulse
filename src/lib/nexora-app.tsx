@@ -560,7 +560,6 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
         </div>
       </section>
 
-      <LiveFeed />
 
 
 
