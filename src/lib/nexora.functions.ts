@@ -122,7 +122,9 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const eligible = Math.max(available, Number(wallet?.withdrawable_balance ?? 0));
     if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
     if (data.amount < minimumWithdrawal) throw new Error(`The minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}`);
-    if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");
+    // Currency conversion and rounding can nudge a full-balance request slightly over; clamp instead of rejecting.
+    const requested = data.amount > eligible && data.amount <= eligible * 1.02 + 1 ? eligible : data.amount;
+    if (requested > eligible) throw new Error(`You can withdraw up to ₦${eligible.toLocaleString()}`);
 
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
