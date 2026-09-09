@@ -797,12 +797,20 @@ export type Database = {
     }
     Functions: {
       currency_for_dial_code: { Args: { _dial: string }; Returns: string }
+      debit_wallet_for_withdrawal: {
+        Args: { _amount: number; _user_id: string }
+        Returns: number
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      refund_wallet_withdrawal: {
+        Args: { _amount: number; _user_id: string }
+        Returns: undefined
       }
     }
     Enums: {
