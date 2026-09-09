@@ -122,7 +122,9 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const eligible = Math.max(available, Number(wallet?.withdrawable_balance ?? 0));
     if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
     if (data.amount < minimumWithdrawal) throw new Error(`The minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}`);
-    if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");
+    // Currency conversion and rounding can nudge a full-balance request slightly over; clamp instead of rejecting.
+    const requested = data.amount > eligible && data.amount <= eligible * 1.02 + 1 ? eligible : data.amount;
+    if (requested > eligible) throw new Error(`You can withdraw up to ₦${eligible.toLocaleString()}`);
 
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
@@ -131,9 +133,9 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .insert({
         user_id: userId,
         reference: reference("WD"),
-        amount: data.amount,
+        amount: requested,
         fee: 0,
-        net_amount: data.amount,
+        net_amount: requested,
         bank_name: data.bankName,
         account_name: data.accountName,
         account_number_last4: data.accountNumber.slice(-4),
@@ -145,9 +147,9 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("wallets")
       .update({
-        withdrawable_balance: Math.max(eligible - data.amount, 0),
-        available_balance: Math.max(available - data.amount, 0),
-        pending_balance: data.amount,
+        withdrawable_balance: Math.max(eligible - requested, 0),
+        available_balance: Math.max(available - requested, 0),
+        pending_balance: requested,
       })
       .eq("user_id", userId);
     if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
