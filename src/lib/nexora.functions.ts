@@ -110,24 +110,30 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const { data: codeRow } = await codeAdmin.from("withdrawal_codes").select("id, code, active, status, assigned_user_id").ilike("code", submittedCode).maybeSingle();
     const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+
+    // available_balance in the database is the single source of truth for withdrawable funds.
     const [{ data: wallet }, { data: profile }] = await Promise.all([
-      supabase.from("wallets").select("withdrawable_balance, available_balance").eq("user_id", userId).maybeSingle(),
+      supabase.from("wallets").select("available_balance").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
     ]);
     if (profile?.account_status !== "active") throw new Error("Your account is not currently eligible for withdrawals");
-    const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 5000);
-    const minimumWithdrawal = await readNumberSetting(supabase, "minimum_withdrawal", 20000);
-    // The whole wallet balance can be withdrawn, not only the withdrawable slice.
-    const available = Number(wallet?.available_balance ?? 0);
-    const eligible = Math.max(available, Number(wallet?.withdrawable_balance ?? 0));
-    if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
-    if (data.amount < minimumWithdrawal) throw new Error(`The minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}`);
-    // Currency conversion and rounding can nudge a full-balance request slightly over; clamp instead of rejecting.
-    const requested = data.amount > eligible && data.amount <= eligible * 1.02 + 1 ? eligible : data.amount;
-    if (requested > eligible) throw new Error(`You can withdraw up to ₦${eligible.toLocaleString()}`);
 
-    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
-    const supabaseAdmin = rawAdmin as AnyClient;
+    const minimumWithdrawal = await readNumberSetting(supabase, "minimum_withdrawal", 20000);
+    const availableBalance = Number(wallet?.available_balance);
+    const requested = Number(data.amount);
+
+    if (!Number.isFinite(requested) || requested <= 0) throw new Error("Enter a valid withdrawal amount");
+    if (!Number.isFinite(availableBalance)) throw new Error("Unable to verify your available balance. Please try again.");
+    // Minimum-withdrawal and insufficient-balance are separate, independent checks.
+    if (requested < minimumWithdrawal) throw new Error(`Minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}.`);
+    if (requested > availableBalance) throw new Error("Amount is higher than your available balance.");
+
+    // Atomic debit: locks the wallet row and re-checks the balance, so a double submit can't spend twice.
+    const { error: debitError } = await supabaseAdmin.rpc("debit_wallet_for_withdrawal", { _user_id: userId, _amount: requested });
+    if (debitError) throw new Error(debitError.message || "Amount is higher than your available balance.");
+
     const { data: withdrawal, error } = await supabaseAdmin
       .from("withdrawals")
       .insert({
@@ -143,17 +149,13 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       })
       .select("id, reference, status")
       .single();
-    if (error || !withdrawal) throw new Error("Unable to create withdrawal request");
-    await supabaseAdmin
-      .from("wallets")
-      .update({
-        withdrawable_balance: Math.max(eligible - requested, 0),
-        available_balance: Math.max(available - requested, 0),
-        pending_balance: requested,
-      })
-      .eq("user_id", userId);
+    if (error || !withdrawal) {
+      await supabaseAdmin.rpc("refund_wallet_withdrawal", { _user_id: userId, _amount: requested });
+      throw new Error("Unable to create withdrawal request");
+    }
     if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
     return withdrawal;
+
   });
 
 export const getPublicSettings = createServerFn({ method: "GET" })
