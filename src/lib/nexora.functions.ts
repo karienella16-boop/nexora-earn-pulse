@@ -111,13 +111,15 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
     const [{ data: wallet }, { data: profile }] = await Promise.all([
-      supabase.from("wallets").select("withdrawable_balance").eq("user_id", userId).maybeSingle(),
+      supabase.from("wallets").select("withdrawable_balance, available_balance").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
     ]);
     if (profile?.account_status !== "active") throw new Error("Your account is not currently eligible for withdrawals");
     const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 5000);
     const minimumWithdrawal = await readNumberSetting(supabase, "minimum_withdrawal", 20000);
-    const eligible = Number(wallet?.withdrawable_balance ?? 0);
+    // The whole wallet balance can be withdrawn, not only the withdrawable slice.
+    const available = Number(wallet?.available_balance ?? 0);
+    const eligible = Math.max(available, Number(wallet?.withdrawable_balance ?? 0));
     if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
     if (data.amount < minimumWithdrawal) throw new Error(`The minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}`);
     if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");
