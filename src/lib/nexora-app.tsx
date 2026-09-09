@@ -654,7 +654,7 @@ function SectionHeading({ title, action }: { title: string; action?: React.React
 }
 
 function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Transaction[] }) {
-  const eligible = Math.max(Number(wallet.available_balance), Number(wallet.withdrawable_balance));
+  const eligible = Number(wallet.available_balance);
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="YOUR MONEY" title="Wallet" text="Keep your balance and eligible amount in clear view." action={<Button asChild><Link to="/deposit"><Plus />Add funds</Link></Button>} />
