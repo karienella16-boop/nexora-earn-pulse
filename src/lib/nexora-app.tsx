@@ -1083,10 +1083,16 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
         <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-10" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
         <div><label className="field-label" htmlFor="wd-bank">Bank name</label><select id="wd-bank" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} required><option value="">Select your bank</option>{NIGERIAN_BANKS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}</select></div>
         <div>
-          <div className="flex items-center justify-between"><label className="field-label" htmlFor="wd-amount">Amount</label><button type="button" className="text-xs font-semibold text-primary" onClick={() => setForm({ ...form, amount: String(Math.floor(eligible * display.rate)) })}>Withdraw all</button></div>
-          <Input id="wd-amount" className="h-10" inputMode="numeric" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })} placeholder={`Minimum ${money(minWithdrawal)}`} required />
-          <p className="mt-1.5 text-xs text-muted-foreground">Available to withdraw: {money(eligible)} · Minimum: {money(minWithdrawal)}</p>
+          <div className="flex items-center justify-between"><label className="field-label" htmlFor="wd-amount">Amount</label><button type="button" className="text-xs font-semibold text-primary" onClick={() => { const value = String(Math.floor(eligible * display.rate)); setFullAmount(value); setForm({ ...form, amount: value }); }}>Withdraw all</button></div>
+          <Input id="wd-amount" className="h-10" inputMode="numeric" value={form.amount} onChange={(e) => { setFullAmount(null); setForm({ ...form, amount: e.target.value.replace(/\D/g, "") }); }} placeholder={`Minimum ${money(minWithdrawal)}`} required />
+          <div className="mt-2 space-y-1 rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground">
+            <div className="flex justify-between"><span>Available balance</span><span className="font-semibold text-foreground">{available === null ? "—" : money(eligible)}</span></div>
+            <div className="flex justify-between"><span>Withdrawal amount</span><span className="font-semibold text-foreground">{enteredBase > 0 ? money(enteredBase) : "—"}</span></div>
+            <div className="flex justify-between"><span>Remaining balance</span><span className="font-semibold text-foreground">{validEntry ? money(eligible - enteredBase) : "—"}</span></div>
+            <div className="flex justify-between"><span>Minimum withdrawal</span><span>{money(minWithdrawal)}</span></div>
+          </div>
         </div>
+
         <div>
           <label className="field-label" htmlFor="wd-code">Nexora code</label>
           <Input id="wd-code" className="h-10" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
