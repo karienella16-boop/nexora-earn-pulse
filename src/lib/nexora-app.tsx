@@ -978,10 +978,12 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
     event.preventDefault();
     const entered = Number(form.amount);
     // The member types the amount in their own currency; balances are stored in the base currency.
-    const amount = Math.round(toBaseAmount(entered) * 100) / 100;
+    let amount = Math.round(toBaseAmount(entered) * 100) / 100;
+    // Currency rounding can push a "withdraw everything" request a few cents over the stored balance.
+    if (amount > eligible && amount <= eligible * 1.02 + 1) amount = eligible;
     if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
     if (amount < minWithdrawal) { toast.error(`The minimum withdrawal amount is ${money(minWithdrawal)}`); return; }
-    if (amount > eligible) { toast.error("Amount is higher than your eligible balance"); return; }
+    if (amount > eligible) { toast.error(`You can withdraw up to ${money(eligible)}`); return; }
     setBusy(true);
     try {
       await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
