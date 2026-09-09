@@ -949,7 +949,8 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
 }
 
 function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; codePrice: number; minWithdrawal: number }) {
-  const eligible = Number(wallet.withdrawable_balance);
+  // Members can withdraw their whole balance, not just the withdrawable slice.
+  const eligible = Math.max(Number(wallet.available_balance), Number(wallet.withdrawable_balance));
 
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
   const [busy, setBusy] = useState(false);
