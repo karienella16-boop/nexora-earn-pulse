@@ -111,13 +111,15 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
     const [{ data: wallet }, { data: profile }] = await Promise.all([
-      supabase.from("wallets").select("withdrawable_balance").eq("user_id", userId).maybeSingle(),
+      supabase.from("wallets").select("withdrawable_balance, available_balance").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("account_status").eq("id", userId).maybeSingle(),
     ]);
     if (profile?.account_status !== "active") throw new Error("Your account is not currently eligible for withdrawals");
     const threshold = await readNumberSetting(supabase, "withdrawal_threshold", 5000);
     const minimumWithdrawal = await readNumberSetting(supabase, "minimum_withdrawal", 20000);
-    const eligible = Number(wallet?.withdrawable_balance ?? 0);
+    // The whole wallet balance can be withdrawn, not only the withdrawable slice.
+    const available = Number(wallet?.available_balance ?? 0);
+    const eligible = Math.max(available, Number(wallet?.withdrawable_balance ?? 0));
     if (eligible < threshold) throw new Error(`A minimum eligible balance of ₦${threshold.toLocaleString()} is required`);
     if (data.amount < minimumWithdrawal) throw new Error(`The minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}`);
     if (data.amount > eligible) throw new Error("Amount is higher than your eligible balance");
@@ -140,7 +142,14 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .select("id, reference, status")
       .single();
     if (error || !withdrawal) throw new Error("Unable to create withdrawal request");
-    await supabaseAdmin.from("wallets").update({ withdrawable_balance: eligible - data.amount, pending_balance: data.amount }).eq("user_id", userId);
+    await supabaseAdmin
+      .from("wallets")
+      .update({
+        withdrawable_balance: Math.max(eligible - data.amount, 0),
+        available_balance: Math.max(available - data.amount, 0),
+        pending_balance: data.amount,
+      })
+      .eq("user_id", userId);
     if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
     return withdrawal;
   });
@@ -405,11 +414,15 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
     await supabaseAdmin.from("withdrawals").update({ status: data.status, admin_note: data.note ?? null, reviewed_by: context.userId }).eq("id", data.withdrawalId);
 
     if (data.status === "rejected" && withdrawal.status !== "rejected") {
-      const { data: wallet } = await supabaseAdmin.from("wallets").select("withdrawable_balance, pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
+      const { data: wallet } = await supabaseAdmin.from("wallets").select("withdrawable_balance, available_balance, pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
       if (wallet) {
         await supabaseAdmin
           .from("wallets")
-          .update({ withdrawable_balance: Number(wallet.withdrawable_balance) + Number(withdrawal.amount), pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0) })
+          .update({
+            withdrawable_balance: Number(wallet.withdrawable_balance) + Number(withdrawal.amount),
+            available_balance: Number(wallet.available_balance) + Number(withdrawal.amount),
+            pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0),
+          })
           .eq("user_id", withdrawal.user_id);
       }
     }
