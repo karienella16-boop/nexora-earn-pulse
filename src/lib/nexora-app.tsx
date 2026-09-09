@@ -949,18 +949,31 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
 }
 
 function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; codePrice: number; minWithdrawal: number }) {
-  // Members can withdraw their whole balance, not just the withdrawable slice.
-  const eligible = Math.max(Number(wallet.available_balance), Number(wallet.withdrawable_balance));
+  // available_balance from the database is the single source of truth for withdrawable funds.
+  const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
 
   const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
+  const [fullAmount, setFullAmount] = useState<string | null>(null);
+
+  /** Always read the current balance straight from the database. */
+  const fetchAvailable = async (userId: string) => {
+    const { data } = await supabase.from("wallets").select("available_balance").eq("user_id", userId).maybeSingle();
+    const value = Number(data?.available_balance);
+    const next = Number.isFinite(value) ? value : null;
+    setAvailable(next);
+    return next;
+  };
 
   const load = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setChecked(true); return; }
-    const { data } = await supabase.from("withdrawals").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const [{ data }] = await Promise.all([
+      supabase.from("withdrawals").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      fetchAvailable(user.id),
+    ]);
     setLatest(data ?? null);
     setChecked(true);
   };
@@ -977,24 +990,39 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; co
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const entered = Number(form.amount);
-    // The member types the amount in their own currency; balances are stored in the base currency.
-    let amount = Math.round(toBaseAmount(entered) * 100) / 100;
-    // Currency rounding can push a "withdraw everything" request a few cents over the stored balance.
-    if (amount > eligible && amount <= eligible * 1.02 + 1) amount = eligible;
-    if (!amount || amount <= 0) { toast.error("Enter the amount you want to withdraw"); return; }
-    if (amount < minWithdrawal) { toast.error(`The minimum withdrawal amount is ${money(minWithdrawal)}`); return; }
-    if (amount > eligible) { toast.error(`You can withdraw up to ${money(eligible)}`); return; }
+    if (!Number.isFinite(entered) || entered <= 0) { toast.error("Enter a valid withdrawal amount"); return; }
+
     setBusy(true);
     try {
+      // Re-read the authoritative balance right before submitting so the check never uses stale data.
+      const { data: { user } } = await supabase.auth.getUser();
+      const fresh = user ? await fetchAvailable(user.id) : null;
+      if (fresh === null) { toast.error("Unable to verify your available balance. Please try again."); setBusy(false); return; }
+
+      // The member types the amount in their own currency; balances are stored in the base currency.
+      // "Withdraw all" submits the exact stored balance so display rounding can never block it.
+      const amount = fullAmount !== null && form.amount === fullAmount
+        ? fresh
+        : Math.round(toBaseAmount(entered) * 100) / 100;
+
+      if (amount < minWithdrawal) { toast.error(`Minimum withdrawal amount is ${money(minWithdrawal)}.`); setBusy(false); return; }
+      if (amount > fresh) { toast.error("Amount is higher than your available balance."); setBusy(false); return; }
+
       await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
       toast.success("Withdrawal request submitted");
       setForm({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
+      setFullAmount(null);
       await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Withdrawal could not be submitted");
     }
     setBusy(false);
   };
+
+  const eligible = available ?? 0;
+  const enteredBase = Math.round(toBaseAmount(Number(form.amount) || 0) * 100) / 100;
+  const validEntry = enteredBase > 0 && enteredBase >= minWithdrawal && enteredBase <= eligible;
+
 
   const status = latest?.status ?? "";
   const locked = checked && (status === "pending" || status === "under_review");
