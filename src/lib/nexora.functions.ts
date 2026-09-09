@@ -414,11 +414,15 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
     await supabaseAdmin.from("withdrawals").update({ status: data.status, admin_note: data.note ?? null, reviewed_by: context.userId }).eq("id", data.withdrawalId);
 
     if (data.status === "rejected" && withdrawal.status !== "rejected") {
-      const { data: wallet } = await supabaseAdmin.from("wallets").select("withdrawable_balance, pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
+      const { data: wallet } = await supabaseAdmin.from("wallets").select("withdrawable_balance, available_balance, pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
       if (wallet) {
         await supabaseAdmin
           .from("wallets")
-          .update({ withdrawable_balance: Number(wallet.withdrawable_balance) + Number(withdrawal.amount), pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0) })
+          .update({
+            withdrawable_balance: Number(wallet.withdrawable_balance) + Number(withdrawal.amount),
+            available_balance: Number(wallet.available_balance) + Number(withdrawal.amount),
+            pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0),
+          })
           .eq("user_id", withdrawal.user_id);
       }
     }
