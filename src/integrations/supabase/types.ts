@@ -884,10 +884,20 @@ export type Database = {
         Args: { _amount: number; _user_id: string }
         Returns: undefined
       }
-      review_payment_atomically: {
-        Args: { _decision: string; _payment_id: string; _reason?: string }
-        Returns: Json
-      }
+      review_payment_atomically:
+        | {
+            Args: { _decision: string; _payment_id: string; _reason?: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _admin_id: string
+              _decision: string
+              _payment_id: string
+              _reason: string
+            }
+            Returns: Json
+          }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
