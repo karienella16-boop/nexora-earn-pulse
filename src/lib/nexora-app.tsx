@@ -16,6 +16,7 @@ import car4 from "@/assets/car-4.jpg";
 import type { Database } from "@/integrations/supabase/types";
 import { COUNTRY_LIST, countryByName, currencyInfo, formatMoney } from "@/lib/currency";
 import { getExchangeRates } from "@/lib/nexora.functions";
+import { announceRegistration } from "@/lib/push.functions";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type Wallet = Database["public"]["Tables"]["wallets"]["Row"];
