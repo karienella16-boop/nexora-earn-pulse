@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.review_payment_atomically(uuid, text, text);

@@ -271,11 +271,14 @@ function AdminPayments() {
   const [filter, setFilter] = useState(String((location.search as any)?.status ?? "pending"));
   const [reason, setReason] = useState<Record<string, string>>({});
   const [viewer, setViewer] = useState<{ row: any; url: string } | null>(null);
+  const [reviewingId, setReviewingId] = useState("");
   const load = useCallback(async (status: string) => {
     try { setRows(await adminListPayments({ data: { status } }) as any[]); } catch { toast.error("Unable to load payments"); }
   }, []);
   useEffect(() => { void load(filter); }, [filter, load]);
   const review = async (id: string, decision: "approved" | "rejected") => {
+    if (reviewingId) return;
+    setReviewingId(id);
     try {
       await adminReviewPayment({ data: { paymentId: id, decision, reason: reason[id] } });
       toast.success(`Payment ${decision}`);
@@ -283,6 +286,7 @@ function AdminPayments() {
       await load(filter);
     }
     catch (error) { toast.error(error instanceof Error ? error.message : "Review failed"); }
+    finally { setReviewingId(""); }
   };
   const openReceipt = useCallback(async (row: any) => {
     try { const { url } = await getReceiptUrl({ data: { path: row.receipt_path } }); setViewer({ row, url }); }
@@ -319,8 +323,8 @@ function AdminPayments() {
                     {row.status === "pending" && (
                       <>
                         <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason" className="h-9 w-44" />
-                        <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
-                        <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
+                        <Button size="sm" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}>{reviewingId === row.id ? "Saving…" : "Approve"}</Button>
+                        <Button size="sm" variant="outline" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
                       </>
                     )}
                   </div>
@@ -347,8 +351,8 @@ function AdminPayments() {
               <div className="mt-4 space-y-3">
                 <Input value={reason[viewer.row.id] ?? ""} onChange={(event) => setReason({ ...reason, [viewer.row.id]: event.target.value })} placeholder="Rejection reason (shown to the member)" className="h-11" />
                 <div className="flex gap-2">
-                  <Button className="flex-1" onClick={() => void review(viewer.row.id, "approved")}>Approve payment</Button>
-                  <Button className="flex-1" variant="outline" onClick={() => void review(viewer.row.id, "rejected")}>Reject payment</Button>
+                  <Button className="flex-1" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "approved")}>{reviewingId === viewer.row.id ? "Saving…" : "Approve payment"}</Button>
+                  <Button className="flex-1" variant="outline" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "rejected")}>Reject payment</Button>
                 </div>
               </div>
             )}
@@ -618,7 +622,7 @@ function AdminNotifications() {
       setPermission(permissionState());
       await refresh();
       await sendTestPush();
-      toast.success("This device is registered. A test notification is on its way.");
+      toast.success("Push notifications are enabled. A test notification is on its way.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to enable notifications");
     }
@@ -626,7 +630,11 @@ function AdminNotifications() {
   };
 
   const test = async () => {
-    try { const result = await sendTestPush(); toast.success(`Test notification sent to ${result.sent} device(s).`); }
+    try {
+      const result = await sendTestPush();
+      if (result.sent > 0) toast.success(`Test notification sent to ${result.sent} device(s).`);
+      else toast.error(result.retired > 0 ? "An expired device was removed. Enable notifications again on that device." : "No notification was delivered. Check the registered device and permission.");
+    }
     catch (error) { toast.error(error instanceof Error ? error.message : "Unable to send the test notification"); }
   };
 
@@ -654,11 +662,11 @@ function AdminNotifications() {
         </div>
         {ios && !installed && (
           <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs leading-5 text-foreground">
-            On iPhone, first tap Share → <strong>Add to Home Screen</strong>, then open Nexora Earnings from the new Home Screen icon and return here to enable notifications.
+            Open Nexora directly in Safari, tap Share → <strong>Add to Home Screen</strong>, enable <strong>Open as Web App</strong>, tap Add, then open Nexora from its Home Screen icon and return here.
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => void enable()}>{busy ? "Enabling…" : "Enable admin notifications"}</Button>
+          <Button size="sm" disabled={busy || (ios && !installed)} onClick={() => void enable()}>{busy ? "Enabling…" : "Enable Push Notifications"}</Button>
           <Button size="sm" variant="outline" onClick={() => void test()}>Send test notification</Button>
         </div>
         <p className="text-xs text-muted-foreground">Permission on this device: <span className="capitalize">{permission}</span></p>
