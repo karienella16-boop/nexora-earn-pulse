@@ -3,3 +3,6 @@
 - [x] Add server-validated reward, deposit, and withdrawal actions
 - [x] Add admin workspace routes and review/configuration surfaces
 - [x] Verify public and admin routes in desktop/mobile browser preview
+- [x] Add iPhone Safari installation guidance and Home Screen metadata
+- [x] Harden real admin Web Push registration, testing, and payment deep links
+- [x] Make payment approval atomic to prevent duplicate credits

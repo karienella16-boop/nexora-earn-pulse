@@ -95,7 +95,12 @@ export const submitPayment = createServerFn({ method: "POST" })
       .single();
     if (error || !payment) throw new Error("Unable to submit your payment");
 
-    await supabase.from("receipts").insert({ payment_id: payment.id, user_id: userId, file_path: data.receiptPath });
+    const { error: receiptError } = await supabase.from("receipts").insert({ payment_id: payment.id, user_id: userId, file_path: data.receiptPath });
+    if (receiptError) {
+      const { supabaseAdmin: cleanupAdmin } = await import("@/integrations/supabase/client.server");
+      await (cleanupAdmin as AnyClient).from("payments").delete().eq("id", payment.id).eq("status", "pending");
+      throw new Error("Unable to attach your receipt. Please submit the payment again.");
+    }
 
     // Notify admin devices only after the pending record exists. Never auto-approves.
     const [{ data: methodRow }, { data: payer }] = await Promise.all([
@@ -104,8 +109,8 @@ export const submitPayment = createServerFn({ method: "POST" })
     ]);
     const { sendAdminPush } = await import("./push.server");
     await sendAdminPush("new_payment", {
-      title: "🔔 New payment received",
-      body: `₦${Number(amount).toLocaleString("en-NG")} submitted by ${payer?.first_name || "a user"}.\nPayment method: ${methodRow?.name ?? "Bank transfer"}\nStatus: Pending\n\nTap to review.`,
+      title: "🔔 Nexora Earnings",
+      body: `New Payment Received\n\nAmount: ₦${Number(amount).toLocaleString("en-NG")}\nMethod: ${methodRow?.name ?? "Nigerian Bank Transfer"}\nStatus: Pending\n\nTap to review.`,
       url: `/admin/payments?status=pending&payment=${payment.id}`,
       tag: `payment-${payment.id}`,
     });
@@ -314,108 +319,14 @@ export const adminReviewPayment = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
-    const { data: payment } = await supabaseAdmin.from("payments").select("*").eq("id", data.paymentId).maybeSingle();
-    if (!payment) throw new Error("Payment not found");
-    if (payment.status !== "pending") throw new Error("This payment has already been reviewed");
-    if (data.decision === "rejected" && !data.reason) throw new Error("Add a rejection reason");
-
-    const { error } = await supabaseAdmin
-      .from("payments")
-      .update({ status: data.decision, rejection_reason: data.decision === "rejected" ? data.reason! : null, reviewed_by: context.userId, reviewed_at: new Date().toISOString() })
-      .eq("id", data.paymentId)
-      .eq("status", "pending");
-    if (error) throw new Error("Unable to update this payment");
-
-    if (data.decision === "approved") {
-      const reward = Number(payment.reward_amount ?? 0);
-      await supabaseAdmin.from("transactions").insert({
-        user_id: payment.user_id,
-        reference: reference("PAY"),
-        type: payment.kind === "car_plan" ? "car_plan_payment" : "deposit",
-        description: payment.kind === "car_plan" ? "Car plan payment approved" : "Add funds approved",
-        amount: Number(payment.amount),
-        status: "completed",
-        metadata: { payment_id: payment.id },
-      });
-      const { data: wallet } = await supabaseAdmin.from("wallets").select("available_balance, promotional_balance, withdrawable_balance").eq("user_id", payment.user_id).maybeSingle();
-      if (wallet) {
-        if (reward > 0) {
-          await supabaseAdmin.from("transactions").insert({
-            user_id: payment.user_id,
-            reference: reference("REWARD"),
-            type: "promotional_reward",
-            description: "Promotional reward for approved car plan",
-            amount: reward,
-            status: "completed",
-            metadata: { payment_id: payment.id, promotional: true },
-          });
-        }
-        await supabaseAdmin
-          .from("wallets")
-          .update({
-            available_balance: Number(wallet.available_balance) + Number(payment.amount) + reward,
-            promotional_balance: Number(wallet.promotional_balance) + reward,
-            withdrawable_balance: Number(wallet.withdrawable_balance) + Number(payment.amount) + reward,
-          })
-          .eq("user_id", payment.user_id);
-      }
-    }
-
-    let issuedCode: string | null = null;
-    if (data.decision === "approved" && payment.kind === "deposit") {
-      const { data: existing } = await supabaseAdmin
-        .from("withdrawal_codes")
-        .select("id, code")
-        .eq("assigned_user_id", payment.user_id)
-        .eq("active", true)
-        .limit(1);
-      if (existing && existing.length) {
-        issuedCode = existing[0].code;
-      } else {
-        const { data: free } = await supabaseAdmin
-          .from("withdrawal_codes")
-          .select("id, code")
-          .is("assigned_user_id", null)
-          .eq("active", true)
-          .eq("status", "available")
-          .limit(1);
-        if (free && free.length) {
-          await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: payment.user_id }).eq("id", free[0].id);
-          issuedCode = free[0].code;
-        } else {
-          const generated = `NEXORA${Math.floor(100000 + Math.random() * 900000)}`;
-          const { data: created } = await supabaseAdmin
-            .from("withdrawal_codes")
-            .insert({
-              code: generated,
-              label: "Nexora withdrawal code",
-              description: "Issued after your Nexora code payment was confirmed. Use it when requesting a withdrawal.",
-              price: Number(payment.amount),
-              active: true,
-              status: "assigned",
-              assigned_user_id: payment.user_id,
-              created_by: context.userId,
-            })
-            .select("code")
-            .single();
-          issuedCode = created?.code ?? generated;
-        }
-      }
-    }
-
-    await supabaseAdmin.from("notifications").insert({
-      user_id: payment.user_id,
-      title: data.decision === "approved" ? "Payment confirmed" : "Payment rejected",
-      message:
-        data.decision === "approved"
-          ? issuedCode
-            ? `Your payment ${payment.reference} was confirmed. Your Nexora code is ${issuedCode}.`
-            : `Your payment ${payment.reference} was approved and the published promotional reward has been applied.`
-          : `Your payment ${payment.reference} was rejected. Reason: ${data.reason}`,
-      type: data.decision === "approved" ? "success" : "warning",
+    const { data: result, error } = await supabaseAdmin.rpc("review_payment_atomically", {
+      _payment_id: data.paymentId,
+      _decision: data.decision,
+      _reason: data.reason ?? "",
+      _admin_id: context.userId,
     });
-    await logAction({ admin_id: context.userId, action: `payment_${data.decision}`, target: payment.id, reason: data.reason ?? null, previous_value: { status: "pending" }, new_value: { status: data.decision, amount: payment.amount } });
-    return { ok: true };
+    if (error) throw new Error(error.message || "Unable to review this payment");
+    return result;
   });
 
 export const adminListWithdrawals = createServerFn({ method: "GET" })
