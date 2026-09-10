@@ -34,6 +34,7 @@ const adminNav = [
   ["Nexora code", "/admin/nexora-code", KeyRound],
   ["Support", "/admin/support", Ticket],
   ["Audit", "/admin/audit-logs", FileClock],
+  ["Notifications", "/admin/notifications", Bell],
   ["Settings", "/admin/settings", Settings],
 ] as const;
 
@@ -138,6 +139,7 @@ export function AdminPage({ section }: { section: string }) {
           {section === "support" && <AdminSupport />}
           {section === "settings" && <AdminSettings />}
           {section === "audit-logs" && <AdminAudit />}
+          {section === "notifications" && <AdminNotifications />}
         </div>
       </main>
     </div>
