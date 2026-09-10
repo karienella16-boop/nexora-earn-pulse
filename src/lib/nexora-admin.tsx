@@ -284,10 +284,20 @@ function AdminPayments() {
     }
     catch (error) { toast.error(error instanceof Error ? error.message : "Review failed"); }
   };
-  const openReceipt = async (row: any) => {
+  const openReceipt = useCallback(async (row: any) => {
     try { const { url } = await getReceiptUrl({ data: { path: row.receipt_path } }); setViewer({ row, url }); }
     catch { toast.error("Unable to open the receipt"); }
-  };
+  }, []);
+  // Deep link from a push notification: open that exact payment for review.
+  const deepLinkId = String((location.search as any)?.payment ?? "");
+  const [opened, setOpened] = useState("");
+  useEffect(() => {
+    if (!deepLinkId || opened === deepLinkId) return;
+    const target = rows.find((row) => row.id === deepLinkId);
+    if (!target) return;
+    setOpened(deepLinkId);
+    if (target.receipt_path) void openReceipt(target);
+  }, [deepLinkId, rows, opened, openReceipt]);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
