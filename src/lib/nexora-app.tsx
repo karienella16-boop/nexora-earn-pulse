@@ -253,7 +253,13 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
         });
     setBusy(false);
     if (result.error) { toast.error(result.error.message); return; }
-    if (!isLogin) { toast.success("Account created. Welcome to Nexora Earnings."); await navigate({ to: "/welcome" }); return; }
+    if (!isLogin) {
+      toast.success("Account created. Welcome to Nexora Earnings.");
+      // Server re-verifies the account is new before alerting admin devices.
+      void announceRegistration().catch(() => undefined);
+      await navigate({ to: "/welcome" });
+      return;
+    }
     await navigate({ to: "/dashboard" });
   };
   return (
