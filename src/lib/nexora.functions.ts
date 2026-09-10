@@ -96,6 +96,20 @@ export const submitPayment = createServerFn({ method: "POST" })
     if (error || !payment) throw new Error("Unable to submit your payment");
 
     await supabase.from("receipts").insert({ payment_id: payment.id, user_id: userId, file_path: data.receiptPath });
+
+    // Notify admin devices only after the pending record exists. Never auto-approves.
+    const [{ data: methodRow }, { data: payer }] = await Promise.all([
+      supabase.from("payment_methods").select("name").eq("id", method.id).maybeSingle(),
+      supabase.from("profiles").select("first_name").eq("id", userId).maybeSingle(),
+    ]);
+    const { sendAdminPush } = await import("./push.server");
+    await sendAdminPush("new_payment", {
+      title: "🔔 New payment received",
+      body: `₦${Number(amount).toLocaleString("en-NG")} submitted by ${payer?.first_name || "a user"}.\nPayment method: ${methodRow?.name ?? "Bank transfer"}\nStatus: Pending\n\nTap to review.`,
+      url: `/admin/payments?status=pending&payment=${payment.id}`,
+      tag: `payment-${payment.id}`,
+    });
+
     return payment;
   });
 
@@ -154,6 +168,16 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       throw new Error("Unable to create withdrawal request");
     }
     if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
+
+    const { data: requester } = await supabase.from("profiles").select("first_name").eq("id", userId).maybeSingle();
+    const { sendAdminPush } = await import("./push.server");
+    await sendAdminPush("new_withdrawal", {
+      title: "🔔 New withdrawal request",
+      body: `₦${requested.toLocaleString("en-NG")} requested by ${requester?.first_name || "a user"}.\nBank: ${data.bankName}\nStatus: Pending\n\nTap to review.`,
+      url: `/admin/withdrawals?status=pending&withdrawal=${withdrawal.id}`,
+      tag: `withdrawal-${withdrawal.id}`,
+    });
+
     return withdrawal;
 
   });

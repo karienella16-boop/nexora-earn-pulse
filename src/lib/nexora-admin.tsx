@@ -25,6 +25,16 @@ import {
   adminUserDetail,
   getReceiptUrl,
 } from "@/lib/nexora.functions";
+import {
+  getNotificationPrefs,
+  getPushPublicKey,
+  listPushDevices,
+  removePushDevice,
+  saveNotificationPrefs,
+  savePushSubscription,
+  sendTestPush,
+} from "@/lib/push.functions";
+import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
 const adminNav = [
   ["Overview", "/admin/dashboard", LayoutDashboard],
@@ -34,6 +44,7 @@ const adminNav = [
   ["Nexora code", "/admin/nexora-code", KeyRound],
   ["Support", "/admin/support", Ticket],
   ["Audit", "/admin/audit-logs", FileClock],
+  ["Notifications", "/admin/notifications", Bell],
   ["Settings", "/admin/settings", Settings],
 ] as const;
 
@@ -138,6 +149,7 @@ export function AdminPage({ section }: { section: string }) {
           {section === "support" && <AdminSupport />}
           {section === "settings" && <AdminSettings />}
           {section === "audit-logs" && <AdminAudit />}
+          {section === "notifications" && <AdminNotifications />}
         </div>
       </main>
     </div>
@@ -272,10 +284,20 @@ function AdminPayments() {
     }
     catch (error) { toast.error(error instanceof Error ? error.message : "Review failed"); }
   };
-  const openReceipt = async (row: any) => {
+  const openReceipt = useCallback(async (row: any) => {
     try { const { url } = await getReceiptUrl({ data: { path: row.receipt_path } }); setViewer({ row, url }); }
     catch { toast.error("Unable to open the receipt"); }
-  };
+  }, []);
+  // Deep link from a push notification: open that exact payment for review.
+  const deepLinkId = String((location.search as any)?.payment ?? "");
+  const [opened, setOpened] = useState("");
+  useEffect(() => {
+    if (!deepLinkId || opened === deepLinkId) return;
+    const target = rows.find((row) => row.id === deepLinkId);
+    if (!target) return;
+    setOpened(deepLinkId);
+    if (target.receipt_path) void openReceipt(target);
+  }, [deepLinkId, rows, opened, openReceipt]);
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
@@ -552,5 +574,128 @@ function AdminAudit() {
       </table>
       {!rows.length && <Empty text="No admin actions recorded yet." />}
     </Panel>
+  );
+}
+
+const prefLabels: Array<[keyof NotificationPrefs, string, string]> = [
+  ["new_payment", "New payment or deposit", "A member submits a payment receipt for review."],
+  ["new_withdrawal", "New withdrawal request", "A member requests a payout with a valid Nexora code."],
+  ["new_registration", "New user registration", "Someone creates a Nexora Earnings account."],
+  ["system_alert", "Important system alerts", "Platform issues and security notices."],
+];
+
+type NotificationPrefs = { new_payment: boolean; new_withdrawal: boolean; new_registration: boolean; system_alert: boolean };
+
+function AdminNotifications() {
+  const [devices, setDevices] = useState<any[]>([]);
+  const [prefs, setPrefs] = useState<NotificationPrefs>({ new_payment: true, new_withdrawal: true, new_registration: true, system_alert: true });
+  const [busy, setBusy] = useState(false);
+  const [installed, setInstalled] = useState(true);
+  const [ios, setIos] = useState(false);
+  const [permission, setPermission] = useState<string>("default");
+
+  const refresh = useCallback(async () => {
+    try {
+      const [deviceRows, saved] = await Promise.all([listPushDevices(), getNotificationPrefs()]);
+      setDevices(deviceRows as any[]);
+      setPrefs(saved as NotificationPrefs);
+    } catch { toast.error("Unable to load your notification settings"); }
+  }, []);
+
+  useEffect(() => {
+    setInstalled(isHomeScreenApp());
+    setIos(isIos());
+    setPermission(permissionState());
+    void refresh();
+  }, [refresh]);
+
+  const enable = async () => {
+    setBusy(true);
+    try {
+      const { publicKey } = await getPushPublicKey();
+      const registration = await registerAdminPush(publicKey);
+      await savePushSubscription({ data: registration });
+      setPermission(permissionState());
+      await refresh();
+      await sendTestPush();
+      toast.success("This device is registered. A test notification is on its way.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to enable notifications");
+    }
+    setBusy(false);
+  };
+
+  const test = async () => {
+    try { const result = await sendTestPush(); toast.success(`Test notification sent to ${result.sent} device(s).`); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Unable to send the test notification"); }
+  };
+
+  const toggle = async (key: keyof NotificationPrefs) => {
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    try { await saveNotificationPrefs({ data: next }); toast.success("Notification settings saved"); }
+    catch { setPrefs(prefs); toast.error("Unable to save your notification settings"); }
+  };
+
+  const remove = async (id: string) => {
+    try { await removePushDevice({ data: { id } }); await refresh(); toast.success("Device removed"); }
+    catch { toast.error("Unable to remove this device"); }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="surface space-y-4 p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary"><Bell className="size-5" /></span>
+          <div className="min-w-0">
+            <h2 className="font-heading text-lg font-semibold">Phone push notifications</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Get alerted on your phone lock screen when a member submits a payment, requests a withdrawal or joins — even when the site is closed.</p>
+          </div>
+        </div>
+        {ios && !installed && (
+          <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs leading-5 text-foreground">
+            On iPhone, first tap Share → <strong>Add to Home Screen</strong>, then open Nexora Earnings from the new Home Screen icon and return here to enable notifications.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={busy} onClick={() => void enable()}>{busy ? "Enabling…" : "Enable admin notifications"}</Button>
+          <Button size="sm" variant="outline" onClick={() => void test()}>Send test notification</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Permission on this device: <span className="capitalize">{permission}</span></p>
+      </div>
+
+      <div className="surface p-5">
+        <h3 className="font-heading text-base font-semibold">What you get notified about</h3>
+        <div className="mt-3 space-y-2">
+          {prefLabels.map(([key, title, description]) => (
+            <button key={key} type="button" onClick={() => void toggle(key)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-left transition hover:border-primary/50">
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{title}</span>
+                <span className="block text-xs text-muted-foreground">{description}</span>
+              </span>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${prefs[key] ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>{prefs[key] ? "On" : "Off"}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <Panel>
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Device</Th><Th>Status</Th><Th>Registered</Th><Th>Last used</Th><Th>Remove</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {devices.map((device) => (
+              <tr key={device.id}>
+                <Td>{device.device_name ?? "Admin device"}</Td>
+                <Td><span className="chip">{device.active ? "Active" : "Expired"}</span></Td>
+                <Td>{new Date(device.created_at).toLocaleString()}</Td>
+                <Td>{device.last_used_at ? new Date(device.last_used_at).toLocaleString() : "—"}</Td>
+                <Td><Button size="sm" variant="outline" onClick={() => void remove(device.id)}>Remove</Button></Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!devices.length && <Empty text="No device is registered for notifications yet." />}
+      </Panel>
+    </div>
   );
 }

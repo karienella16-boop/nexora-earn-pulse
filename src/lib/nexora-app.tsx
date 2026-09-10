@@ -16,6 +16,7 @@ import car4 from "@/assets/car-4.jpg";
 import type { Database } from "@/integrations/supabase/types";
 import { COUNTRY_LIST, countryByName, currencyInfo, formatMoney } from "@/lib/currency";
 import { getExchangeRates } from "@/lib/nexora.functions";
+import { announceRegistration } from "@/lib/push.functions";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 type Wallet = Database["public"]["Tables"]["wallets"]["Row"];
@@ -253,7 +254,13 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
         });
     setBusy(false);
     if (result.error) { toast.error(result.error.message); return; }
-    if (!isLogin) { toast.success("Account created. Welcome to Nexora Earnings."); await navigate({ to: "/welcome" }); return; }
+    if (!isLogin) {
+      toast.success("Account created. Welcome to Nexora Earnings.");
+      // Server re-verifies the account is new before alerting admin devices.
+      void announceRegistration().catch(() => undefined);
+      await navigate({ to: "/welcome" });
+      return;
+    }
     await navigate({ to: "/dashboard" });
   };
   return (

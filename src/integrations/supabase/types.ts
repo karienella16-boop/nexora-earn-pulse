@@ -14,6 +14,78 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_notification_prefs: {
+        Row: {
+          admin_user_id: string
+          created_at: string
+          id: string
+          new_payment: boolean
+          new_registration: boolean
+          new_withdrawal: boolean
+          system_alert: boolean
+          updated_at: string
+        }
+        Insert: {
+          admin_user_id: string
+          created_at?: string
+          id?: string
+          new_payment?: boolean
+          new_registration?: boolean
+          new_withdrawal?: boolean
+          system_alert?: boolean
+          updated_at?: string
+        }
+        Update: {
+          admin_user_id?: string
+          created_at?: string
+          id?: string
+          new_payment?: boolean
+          new_registration?: boolean
+          new_withdrawal?: boolean
+          system_alert?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      admin_push_subscriptions: {
+        Row: {
+          active: boolean
+          admin_user_id: string
+          auth: string
+          created_at: string
+          device_name: string | null
+          endpoint: string
+          id: string
+          last_used_at: string | null
+          p256dh: string
+          platform: string | null
+        }
+        Insert: {
+          active?: boolean
+          admin_user_id: string
+          auth: string
+          created_at?: string
+          device_name?: string | null
+          endpoint: string
+          id?: string
+          last_used_at?: string | null
+          p256dh: string
+          platform?: string | null
+        }
+        Update: {
+          active?: boolean
+          admin_user_id?: string
+          auth?: string
+          created_at?: string
+          device_name?: string | null
+          endpoint?: string
+          id?: string
+          last_used_at?: string | null
+          p256dh?: string
+          platform?: string | null
+        }
+        Relationships: []
+      }
       admin_users: {
         Row: {
           access_level: Database["public"]["Enums"]["app_role"]
