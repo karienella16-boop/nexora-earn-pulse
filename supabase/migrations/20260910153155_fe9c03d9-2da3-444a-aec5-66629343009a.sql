@@ -1,0 +1,2 @@
+REVOKE ALL ON FUNCTION public.review_payment_atomically(uuid, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.review_payment_atomically(uuid, text, text) TO service_role;
