@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, WalletCards, X, Zap } from "lucide-react";
+import { InstallAppBanner } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -461,6 +462,7 @@ function AppShell({ page }: { page: string }) {
     <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
     <div className="min-h-screen bg-background">
       <LiveFeed />
+      <InstallAppBanner />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
         <p className="nav-label mt-8">Workspace</p>
