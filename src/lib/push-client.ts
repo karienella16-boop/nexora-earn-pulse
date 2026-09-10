@@ -77,12 +77,14 @@ export async function registerAdminPush(publicKey: string): Promise<PushRegistra
   });
 
   const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error("This device returned an incomplete subscription.");
+  const p256dh = json.keys?.["p256dh"];
+  const auth = json.keys?.["auth"];
+  if (!json.endpoint || !p256dh || !auth) throw new Error("This device returned an incomplete subscription.");
 
   return {
     endpoint: json.endpoint,
-    p256dh: json.keys.p256dh,
-    auth: json.keys.auth,
+    p256dh,
+    auth,
     deviceName: describeDevice(),
     platform: typeof navigator === "undefined" ? "unknown" : navigator.userAgent.slice(0, 120),
   };
