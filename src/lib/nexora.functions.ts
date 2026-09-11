@@ -356,9 +356,19 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
     if (!withdrawal) throw new Error("Withdrawal not found");
     if (data.status === "rejected" && !data.note) throw new Error("Add a reason for the member");
 
-    await supabaseAdmin.from("withdrawals").update({ status: data.status, admin_note: data.note ?? null, reviewed_by: context.userId }).eq("id", data.withdrawalId);
+    if (withdrawal.status === data.status) throw new Error("This withdrawal is already in that state");
+    if (withdrawal.status === "approved" || withdrawal.status === "rejected") throw new Error("This withdrawal has already been reviewed");
 
-    if (data.status === "rejected" && withdrawal.status !== "rejected") {
+    // Guarded update: only one concurrent review can move the row out of its current state.
+    const { data: changed } = await supabaseAdmin
+      .from("withdrawals")
+      .update({ status: data.status, admin_note: data.note ?? null, reviewed_by: context.userId })
+      .eq("id", data.withdrawalId)
+      .eq("status", withdrawal.status)
+      .select("id");
+    if (!changed?.length) throw new Error("This withdrawal has already been reviewed");
+
+    if (data.status === "rejected") {
       const { data: wallet } = await supabaseAdmin.from("wallets").select("withdrawable_balance, available_balance, pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
       if (wallet) {
         await supabaseAdmin
@@ -371,6 +381,7 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
           .eq("user_id", withdrawal.user_id);
       }
     }
+
     if (data.status === "approved") {
       const { data: wallet } = await supabaseAdmin.from("wallets").select("pending_balance").eq("user_id", withdrawal.user_id).maybeSingle();
       if (wallet) await supabaseAdmin.from("wallets").update({ pending_balance: Math.max(Number(wallet.pending_balance) - Number(withdrawal.amount), 0) }).eq("user_id", withdrawal.user_id);
