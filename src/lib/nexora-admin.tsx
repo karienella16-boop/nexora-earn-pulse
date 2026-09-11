@@ -396,9 +396,10 @@ function AdminWithdrawals() {
                 <Td>
                   <div className="flex items-center gap-2">
                     <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
-                    <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
-                    <Button size="sm" variant="outline" onClick={() => void review(row.id, "under_review")}>Under review</Button>
-                    <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
+                    <Button size="sm" disabled={busyId === row.id} onClick={() => void review(row.id, "approved")}>{busyId === row.id ? "Saving…" : "Approve"}</Button>
+                    <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => void review(row.id, "under_review")}>Under review</Button>
+                    <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
+
                   </div>
                 </Td>
               </tr>
