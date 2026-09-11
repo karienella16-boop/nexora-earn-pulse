@@ -1,0 +1,2 @@
+ALTER TABLE public.admin_push_subscriptions DROP CONSTRAINT IF EXISTS admin_push_subscriptions_endpoint_key;
+CREATE UNIQUE INDEX IF NOT EXISTS admin_push_subscriptions_admin_endpoint_key ON public.admin_push_subscriptions (admin_user_id, endpoint);

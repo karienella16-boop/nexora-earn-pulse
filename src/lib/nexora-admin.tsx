@@ -370,10 +370,15 @@ function AdminWithdrawals() {
   const [note, setNote] = useState<Record<string, string>>({});
   const load = useCallback(async () => { try { setRows(await adminListWithdrawals() as any[]); } catch { toast.error("Unable to load withdrawals"); } }, []);
   useEffect(() => { void load(); }, [load]);
+  const [busyId, setBusyId] = useState("");
   const review = async (id: string, status: "approved" | "rejected" | "under_review") => {
+    if (busyId) return;
+    setBusyId(id);
     try { await adminReviewWithdrawal({ data: { withdrawalId: id, status, note: note[id] } }); toast.success("Withdrawal updated"); await load(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
+    finally { setBusyId(""); }
   };
+
   const visible = filter === "all" ? rows : rows.filter((row) => row.status === filter);
   return (
     <div className="space-y-5">
@@ -391,9 +396,10 @@ function AdminWithdrawals() {
                 <Td>
                   <div className="flex items-center gap-2">
                     <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
-                    <Button size="sm" onClick={() => void review(row.id, "approved")}>Approve</Button>
-                    <Button size="sm" variant="outline" onClick={() => void review(row.id, "under_review")}>Under review</Button>
-                    <Button size="sm" variant="outline" onClick={() => void review(row.id, "rejected")}>Reject</Button>
+                    <Button size="sm" disabled={busyId === row.id} onClick={() => void review(row.id, "approved")}>{busyId === row.id ? "Saving…" : "Approve"}</Button>
+                    <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => void review(row.id, "under_review")}>Under review</Button>
+                    <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
+
                   </div>
                 </Td>
               </tr>
