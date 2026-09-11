@@ -46,7 +46,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
           active: true,
           last_used_at: new Date().toISOString(),
         },
-        { onConflict: "endpoint" },
+        { onConflict: "admin_user_id,endpoint" },
       )
       .select("id, device_name, platform, created_at, last_used_at, active")
       .single();

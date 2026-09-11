@@ -104,16 +104,22 @@ export const submitPayment = createServerFn({ method: "POST" })
 
     // Notify admin devices only after the pending record exists. Never auto-approves.
     const [{ data: methodRow }, { data: payer }] = await Promise.all([
-      supabase.from("payment_methods").select("name").eq("id", method.id).maybeSingle(),
+      supabase.from("payment_methods").select("name, currency").eq("id", method.id).maybeSingle(),
       supabase.from("profiles").select("first_name").eq("id", userId).maybeSingle(),
     ]);
+    const methodName = methodRow?.name ?? "Nigerian Bank Transfer";
+    const who = payer?.first_name?.trim() || "A member";
+    const isCrypto = /usdt|trc|crypto|tether/i.test(`${methodName} ${methodRow?.currency ?? ""}`);
     const { sendAdminPush } = await import("./push.server");
     await sendAdminPush("new_payment", {
       title: "🔔 Nexora Earnings",
-      body: `New Payment Received\n\nAmount: ₦${Number(amount).toLocaleString("en-NG")}\nMethod: ${methodRow?.name ?? "Nigerian Bank Transfer"}\nStatus: Pending\n\nTap to review.`,
+      body: isCrypto
+        ? `New USDT Payment\n\n${who} submitted a USDT payment.\n\nAmount: ₦${Number(amount).toLocaleString("en-NG")}\nNetwork: TRC20\nStatus: Pending\n\nTap to review.`
+        : `New Payment Receipt\n\n${who} submitted a payment of ₦${Number(amount).toLocaleString("en-NG")}.\n\nPayment method: ${methodName}\nStatus: Pending\n\nTap to review.`,
       url: `/admin/payments?status=pending&payment=${payment.id}`,
       tag: `payment-${payment.id}`,
     });
+
 
     return payment;
   });
