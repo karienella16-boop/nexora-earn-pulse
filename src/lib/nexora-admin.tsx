@@ -370,10 +370,15 @@ function AdminWithdrawals() {
   const [note, setNote] = useState<Record<string, string>>({});
   const load = useCallback(async () => { try { setRows(await adminListWithdrawals() as any[]); } catch { toast.error("Unable to load withdrawals"); } }, []);
   useEffect(() => { void load(); }, [load]);
+  const [busyId, setBusyId] = useState("");
   const review = async (id: string, status: "approved" | "rejected" | "under_review") => {
+    if (busyId) return;
+    setBusyId(id);
     try { await adminReviewWithdrawal({ data: { withdrawalId: id, status, note: note[id] } }); toast.success("Withdrawal updated"); await load(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
+    finally { setBusyId(""); }
   };
+
   const visible = filter === "all" ? rows : rows.filter((row) => row.status === filter);
   return (
     <div className="space-y-5">
