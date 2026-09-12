@@ -735,6 +735,7 @@ async function uploadReceipt(receipt: File) {
 
 function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods: PaymentMethod[]; payments: Payment[] }) {
   const [selected, setSelected] = useState<CarPlan | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
