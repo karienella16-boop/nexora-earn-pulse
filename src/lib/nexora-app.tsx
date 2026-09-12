@@ -875,6 +875,10 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="ORDER CAR" title="Order car" text="Choose a published plan. Promotional rewards are only applied after an administrator approves your payment, and no profit is guaranteed." />
+      <p className="rounded-xl border border-border/70 bg-muted/30 p-4 text-xs leading-5 text-muted-foreground">
+        Earn plan orders are a separate payment from your Nexora Code payment, and both are recorded separately. Ordering a plan never deducts from your existing wallet or withdrawal balance, and it is not required to release money you have already earned.
+      </p>
+
       
 
       <div className="grid gap-4 md:grid-cols-2">
