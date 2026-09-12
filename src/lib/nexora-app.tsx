@@ -805,6 +805,29 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     );
   }
 
+  if (selected && !confirmed) return (
+    <div className="mx-auto max-w-lg space-y-5">
+      <PageHeader eyebrow="CONFIRM YOUR ORDER" title="Confirm this Earn plan" text="Review the plan before you pay. This is a separate transaction from your Nexora Code payment." />
+      <div className="surface overflow-hidden">
+        <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-44 w-full object-cover" loading="lazy" width={1024} height={640} />
+        <div className="space-y-3 p-6 text-sm">
+          <div className="flex justify-between"><span className="text-muted-foreground">Plan</span><span className="font-semibold">{selected.name}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Amount to pay</span><span className="font-semibold">{money(selected.price)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Promotional reward</span><span className="font-semibold text-primary">{money(selected.reward_amount)}</span></div>
+          <p className="rounded-xl bg-muted/40 p-4 leading-6 text-muted-foreground">{selected.terms}</p>
+          <p className="text-xs text-muted-foreground">Eligibility: {selected.eligibility}</p>
+          <p className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-5 text-muted-foreground">
+            This Earn plan order is recorded separately from your Nexora Code payment. Nothing is deducted from your wallet or withdrawal balance — you pay this amount directly and an administrator reviews it.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button variant="outline" onClick={() => setSelected(null)}>Choose another plan</Button>
+        <Button onClick={() => setConfirmed(true)}>Confirm and continue <ArrowRight /></Button>
+      </div>
+    </div>
+  );
+
   if (selected) return (
     <div className="space-y-5">
       <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => setSelected(null)}>← Change plan</Button>} />
