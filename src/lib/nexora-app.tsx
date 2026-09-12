@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
@@ -734,6 +735,7 @@ async function uploadReceipt(receipt: File) {
 
 function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods: PaymentMethod[]; payments: Payment[] }) {
   const [selected, setSelected] = useState<CarPlan | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -804,9 +806,32 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     );
   }
 
+  if (selected && !confirmed) return (
+    <div className="mx-auto max-w-lg space-y-5">
+      <PageHeader eyebrow="CONFIRM YOUR ORDER" title="Confirm this Earn plan" text="Review the plan before you pay. This is a separate transaction from your Nexora Code payment." />
+      <div className="surface overflow-hidden">
+        <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-44 w-full object-cover" loading="lazy" width={1024} height={640} />
+        <div className="space-y-3 p-6 text-sm">
+          <div className="flex justify-between"><span className="text-muted-foreground">Plan</span><span className="font-semibold">{selected.name}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Amount to pay</span><span className="font-semibold">{money(selected.price)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Promotional reward</span><span className="font-semibold text-primary">{money(selected.reward_amount)}</span></div>
+          <p className="rounded-xl bg-muted/40 p-4 leading-6 text-muted-foreground">{selected.terms}</p>
+          <p className="text-xs text-muted-foreground">Eligibility: {selected.eligibility}</p>
+          <p className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-5 text-muted-foreground">
+            This Earn plan order is recorded separately from your Nexora Code payment. Nothing is deducted from your wallet or withdrawal balance — you pay this amount directly and an administrator reviews it.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button variant="outline" onClick={() => { setSelected(null); setConfirmed(false); }}>Choose another plan</Button>
+        <Button onClick={() => setConfirmed(true)}>Confirm and continue <ArrowRight /></Button>
+      </div>
+    </div>
+  );
+
   if (selected) return (
     <div className="space-y-5">
-      <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => setSelected(null)}>← Change plan</Button>} />
+      <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => { setSelected(null); setConfirmed(false); }}>← Change plan</Button>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface overflow-hidden">
           <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />
@@ -850,6 +875,10 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="ORDER CAR" title="Order car" text="Choose a published plan. Promotional rewards are only applied after an administrator approves your payment, and no profit is guaranteed." />
+      <p className="rounded-xl border border-border/70 bg-muted/30 p-4 text-xs leading-5 text-muted-foreground">
+        Earn plan orders are a separate payment from your Nexora Code payment, and both are recorded separately. Ordering a plan never deducts from your existing wallet or withdrawal balance, and it is not required to release money you have already earned.
+      </p>
+
       
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -864,7 +893,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
               </div>
               <p className="mt-4 text-sm leading-6 text-muted-foreground">{plan.terms}</p>
               <p className="mt-2 text-xs text-muted-foreground">Eligibility: {plan.eligibility}</p>
-              <Button className="mt-5 h-11 w-full" onClick={() => setSelected(plan)}><Car />Order this plan</Button>
+              <Button className="mt-5 h-11 w-full" onClick={() => { setSelected(plan); setConfirmed(false); }}><Car />Order this plan</Button>
             </div>
           </article>
         ))}
@@ -1261,10 +1290,37 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   const codePayments = livePayments.filter((item) => item.kind === "deposit");
   const latest = codePayments[0] ?? null;
   const activeCode = myCodes.find((item) => item.active && item.status !== "used") ?? myCodes[0] ?? null;
+  const navigate = useNavigate();
+  const [approvalPopup, setApprovalPopup] = useState(false);
 
+  useEffect(() => {
+    if (!latest || latest.status !== "approved") return;
+    const key = `nxc-approved-${latest.id}`;
+    if (typeof window !== "undefined" && window.localStorage.getItem(key)) return;
+    const timer = window.setTimeout(() => {
+      window.localStorage.setItem(key, "1");
+      setApprovalPopup(true);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [latest?.id, latest?.status]);
 
   return (
     <div className="space-y-5">
+      <Dialog open={approvalPopup} onOpenChange={setApprovalPopup}>
+        <DialogContent className="max-w-sm text-center">
+          <DialogHeader className="items-center">
+            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success/10 text-success"><CircleCheck /></span>
+            <DialogTitle className="mt-3 font-heading text-xl">Payment Approved ✅</DialogTitle>
+            <DialogDescription className="leading-6">
+              Your Nexora Code payment has been approved. Before using your Nexora Code, you can explore our available Earn plans. Earn plans are a separate order and payment — nothing is taken from your existing balance.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 grid gap-2">
+            <Button onClick={() => { setApprovalPopup(false); void navigate({ to: "/earn" }); }}>Explore Earn Plans</Button>
+            <Button variant="outline" onClick={() => { setApprovalPopup(false); void navigate({ to: "/nexora-code" }); }}>Use Nexora Code</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Buy your Nexora code" text="A Nexora code is required as a verification step when you request a withdrawal." />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="surface p-6">
