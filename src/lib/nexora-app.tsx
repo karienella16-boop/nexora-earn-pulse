@@ -823,7 +823,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Button variant="outline" onClick={() => setSelected(null)}>Choose another plan</Button>
+        <Button variant="outline" onClick={() => { setSelected(null); setConfirmed(false); }}>Choose another plan</Button>
         <Button onClick={() => setConfirmed(true)}>Confirm and continue <ArrowRight /></Button>
       </div>
     </div>
@@ -831,7 +831,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
 
   if (selected) return (
     <div className="space-y-5">
-      <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => setSelected(null)}>← Change plan</Button>} />
+      <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => { setSelected(null); setConfirmed(false); }}>← Change plan</Button>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface overflow-hidden">
           <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />
@@ -889,7 +889,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
               </div>
               <p className="mt-4 text-sm leading-6 text-muted-foreground">{plan.terms}</p>
               <p className="mt-2 text-xs text-muted-foreground">Eligibility: {plan.eligibility}</p>
-              <Button className="mt-5 h-11 w-full" onClick={() => setSelected(plan)}><Car />Order this plan</Button>
+              <Button className="mt-5 h-11 w-full" onClick={() => { setSelected(plan); setConfirmed(false); }}><Car />Order this plan</Button>
             </div>
           </article>
         ))}
