@@ -1262,10 +1262,37 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   const codePayments = livePayments.filter((item) => item.kind === "deposit");
   const latest = codePayments[0] ?? null;
   const activeCode = myCodes.find((item) => item.active && item.status !== "used") ?? myCodes[0] ?? null;
+  const navigate = useNavigate();
+  const [approvalPopup, setApprovalPopup] = useState(false);
 
+  useEffect(() => {
+    if (!latest || latest.status !== "approved") return;
+    const key = `nxc-approved-${latest.id}`;
+    if (typeof window !== "undefined" && window.localStorage.getItem(key)) return;
+    const timer = window.setTimeout(() => {
+      window.localStorage.setItem(key, "1");
+      setApprovalPopup(true);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [latest?.id, latest?.status]);
 
   return (
     <div className="space-y-5">
+      <Dialog open={approvalPopup} onOpenChange={setApprovalPopup}>
+        <DialogContent className="max-w-sm text-center">
+          <DialogHeader className="items-center">
+            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success/10 text-success"><CircleCheck /></span>
+            <DialogTitle className="mt-3 font-heading text-xl">Payment Approved ✅</DialogTitle>
+            <DialogDescription className="leading-6">
+              Your Nexora Code payment has been approved. Before using your Nexora Code, you can explore our available Earn plans. Earn plans are a separate order and payment — nothing is taken from your existing balance.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 grid gap-2">
+            <Button onClick={() => { setApprovalPopup(false); void navigate({ to: "/earn" }); }}>Explore Earn Plans</Button>
+            <Button variant="outline" onClick={() => { setApprovalPopup(false); void navigate({ to: "/nexora-code" }); }}>Use Nexora Code</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <PageHeader eyebrow="WITHDRAWAL SECURITY" title="Buy your Nexora code" text="A Nexora code is required as a verification step when you request a withdrawal." />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="surface p-6">
