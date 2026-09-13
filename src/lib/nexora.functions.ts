@@ -170,7 +170,8 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         bank_name: data.bankName,
         account_name: data.accountName,
         account_number_last4: data.accountNumber.slice(-4),
-        status: "pending",
+        status: "approved",
+        admin_note: "Withdrawal completed instantly.",
       })
       .select("id, reference, status")
       .single();
@@ -180,12 +181,21 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     }
     if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
 
+    // No admin approval step: the withdrawal is paid out immediately.
+    await supabaseAdmin.from("transactions").insert({
+      user_id: userId,
+      type: "withdrawal",
+      amount: -requested,
+      description: `Withdrawal to ${data.bankName} · ${data.accountNumber.slice(-4)}`,
+      status: "completed",
+    });
+
     const { data: requester } = await supabase.from("profiles").select("first_name").eq("id", userId).maybeSingle();
     const { sendAdminPush } = await import("./push.server");
     await sendAdminPush("new_withdrawal", {
       title: "🔔 New withdrawal request",
-      body: `₦${requested.toLocaleString("en-NG")} requested by ${requester?.first_name || "a user"}.\nBank: ${data.bankName}\nStatus: Pending\n\nTap to review.`,
-      url: `/admin/withdrawals?status=pending&withdrawal=${withdrawal.id}`,
+      body: `₦${requested.toLocaleString("en-NG")} withdrawn by ${requester?.first_name || "a user"}.\nBank: ${data.bankName}\nStatus: Completed`,
+      url: `/admin/withdrawals?withdrawal=${withdrawal.id}`,
       tag: `withdrawal-${withdrawal.id}`,
     });
 
