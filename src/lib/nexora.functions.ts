@@ -194,8 +194,8 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const { sendAdminPush } = await import("./push.server");
     await sendAdminPush("new_withdrawal", {
       title: "🔔 New withdrawal request",
-      body: `₦${requested.toLocaleString("en-NG")} requested by ${requester?.first_name || "a user"}.\nBank: ${data.bankName}\nStatus: Pending\n\nTap to review.`,
-      url: `/admin/withdrawals?status=pending&withdrawal=${withdrawal.id}`,
+      body: `₦${requested.toLocaleString("en-NG")} withdrawn by ${requester?.first_name || "a user"}.\nBank: ${data.bankName}\nStatus: Completed`,
+      url: `/admin/withdrawals?withdrawal=${withdrawal.id}`,
       tag: `withdrawal-${withdrawal.id}`,
     });
 
