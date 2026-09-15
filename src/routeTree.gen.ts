@@ -38,6 +38,7 @@ import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWithdrawalCodesRouteImport } from './routes/admin.withdrawal-codes'
 import { Route as AdminWithdrawalsRouteImport } from './routes/admin.withdrawals'
+import { Route as ApiPublicTmpAdminPwRouteImport } from './routes/api/public/tmp-admin-pw'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -184,6 +185,11 @@ const AdminWithdrawalsRoute = AdminWithdrawalsRouteImport.update({
   path: '/admin/withdrawals',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTmpAdminPwRoute = ApiPublicTmpAdminPwRouteImport.update({
+  id: '/api/public/tmp-admin-pw',
+  path: '/api/public/tmp-admin-pw',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
+  '/api/public/tmp-admin-pw': typeof ApiPublicTmpAdminPwRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -246,6 +253,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
+  '/api/public/tmp-admin-pw': typeof ApiPublicTmpAdminPwRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -278,6 +286,7 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
+  '/api/public/tmp-admin-pw': typeof ApiPublicTmpAdminPwRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
+    | '/api/public/tmp-admin-pw'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
+    | '/api/public/tmp-admin-pw'
   id:
     | '__root__'
     | '/'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
+    | '/api/public/tmp-admin-pw'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -405,6 +417,7 @@ export interface RootRouteChildren {
   AdminUsersRoute: typeof AdminUsersRoute
   AdminWithdrawalCodesRoute: typeof AdminWithdrawalCodesRoute
   AdminWithdrawalsRoute: typeof AdminWithdrawalsRoute
+  ApiPublicTmpAdminPwRoute: typeof ApiPublicTmpAdminPwRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -612,6 +625,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWithdrawalsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tmp-admin-pw': {
+      id: '/api/public/tmp-admin-pw'
+      path: '/api/public/tmp-admin-pw'
+      fullPath: '/api/public/tmp-admin-pw'
+      preLoaderRoute: typeof ApiPublicTmpAdminPwRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -645,6 +665,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminUsersRoute: AdminUsersRoute,
   AdminWithdrawalCodesRoute: AdminWithdrawalCodesRoute,
   AdminWithdrawalsRoute: AdminWithdrawalsRoute,
+  ApiPublicTmpAdminPwRoute: ApiPublicTmpAdminPwRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
