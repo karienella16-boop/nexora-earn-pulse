@@ -58,9 +58,20 @@ export function AdminLogin() {
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) toast.error("Sign in failed. Check your administrator credentials.");
-    else await navigate({ to: "/admin/dashboard" });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error || !data.user) {
+      toast.error("Sign in failed. Check your administrator credentials.");
+      setBusy(false);
+      return;
+    }
+    const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", data.user.id).eq("role", "admin").maybeSingle();
+    if (!role) {
+      await supabase.auth.signOut();
+      toast.error("This account is not authorised for the admin dashboard.");
+      setBusy(false);
+      return;
+    }
+    await navigate({ to: "/admin/dashboard" });
     setBusy(false);
   };
   return (
