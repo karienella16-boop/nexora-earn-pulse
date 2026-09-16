@@ -1037,6 +1037,30 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
 
   useHideBack(checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review"));
 
+  // After three seconds on the pending screen, show the withdrawal approval fee step.
+  const pendingReview = checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review");
+  useEffect(() => {
+    if (!pendingReview) { setFeeGate(false); return; }
+    const timer = window.setTimeout(() => setFeeGate(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [pendingReview, latest?.id]);
+
+  const submitFee = async () => {
+    if (!feeMethod) { toast.error("No payment account is available right now"); return; }
+    if (!feeReceipt) { toast.error("Upload your payment receipt"); return; }
+    setFeeBusy(true);
+    try {
+      const path = await uploadReceipt(feeReceipt);
+      await submitPayment({ data: { kind: "withdrawal_fee", paymentMethodId: feeMethod.id, amount: feeAmount, reference: autoReference("WFEE"), receiptPath: path } });
+      setFeeReceipt(null);
+      await load();
+      toast.success("Receipt uploaded. Your withdrawal approval fee is under review.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
+    }
+    setFeeBusy(false);
+  };
+
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
