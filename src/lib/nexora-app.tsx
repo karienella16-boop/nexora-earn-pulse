@@ -1104,6 +1104,51 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const approved = checked && (status === "approved" || status === "completed" || status === "paid");
   const rejected = checked && status === "rejected";
 
+  if (locked && feeGate) {
+    const feeStatus = feePayment?.status ?? "";
+    return (
+      <div className="mx-auto max-w-xl space-y-5">
+        <PageHeader eyebrow="FINAL STEP" title="Pay for your withdrawal approval" text={`A one-time approval fee of ${money(feeAmount)} is required before your withdrawal of ${money(latest?.amount)} can be released.`} />
+        {feeStatus === "pending" ? (
+          <div className="surface p-6 text-center">
+            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
+            <h2 className="mt-5 font-heading text-xl font-bold">Approval fee under review</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">We received your receipt for {money(feePayment?.amount)}. Your withdrawal is released as soon as an administrator confirms this payment.</p>
+            <Button variant="outline" className="mt-6" onClick={() => void load()}>Refresh status</Button>
+          </div>
+        ) : (
+          <>
+            <div className="surface p-6">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Amount to pay</p>
+              <p className="mt-1 font-heading text-3xl font-bold">{money(feeAmount)}</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. This fee is paid directly and is never taken from your withdrawal balance.</p>
+              {pay.crypto ? (
+                <div className="mt-6"><CryptoDetails address={pay.address} /></div>
+              ) : (
+                <div className="mt-6 rounded-xl border border-border/70 bg-muted/40 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
+                  <div className="mt-4 divide-y divide-border/70">
+                    <div className="pb-3"><DetailRow label="Account number" value={feeAccount.number} /></div>
+                    <div className="py-3"><DetailRow label="Bank name" value={feeAccount.bank} /></div>
+                    <div className="pt-3"><DetailRow label="Account name" value={feeAccount.name} /></div>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="surface space-y-5 p-6">
+              {feeStatus === "rejected" && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{feePayment?.rejection_reason || "An administrator could not confirm this payment."} Upload a new receipt below.</p>}
+              <h2 className="font-heading text-lg font-semibold">Upload payment receipt</h2>
+              <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={feeReceipt} onChange={setFeeReceipt} /></div>
+              <Button onClick={submitFee} disabled={feeBusy} size="lg" className="h-10 w-full">{feeBusy ? "Submitting…" : "Submit receipt"} <ArrowRight /></Button>
+              <p className="text-xs leading-5 text-muted-foreground">Uploading a receipt does not approve your withdrawal automatically. An administrator reviews every payment.</p>
+            </div>
+          </>
+        )}
+        <Button variant="ghost" size="sm" className="w-full" onClick={() => setFeeGate(false)}>Back to withdrawal status</Button>
+      </div>
+    );
+  }
+
   if (locked) {
     return (
       <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
