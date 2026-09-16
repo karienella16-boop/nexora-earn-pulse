@@ -13,7 +13,7 @@ const withdrawalInput = z.object({
 const VALID_NEXORA_CODE = "nexora50";
 
 const paymentInput = z.object({
-  kind: z.enum(["car_plan", "deposit"]),
+  kind: z.enum(["car_plan", "deposit", "withdrawal_fee"]),
   carPlanId: z.string().uuid().optional(),
   paymentMethodId: z.string().uuid(),
   amount: z.number().positive().max(10_000_000),
@@ -75,6 +75,8 @@ export const submitPayment = createServerFn({ method: "POST" })
       if (!plan) throw new Error("This car plan is no longer available");
       amount = Number(plan.price);
       rewardAmount = Number(plan.reward_amount);
+    } else if (data.kind === "withdrawal_fee") {
+      amount = await readNumberSetting(supabase, "withdrawal_fee_amount", 25000);
     } else {
       amount = await readNumberSetting(supabase, "deposit_fixed_amount", 6200);
     }
