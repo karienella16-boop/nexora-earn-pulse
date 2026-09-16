@@ -503,7 +503,7 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "portal" && <MemberPortal payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
