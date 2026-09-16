@@ -1008,11 +1008,13 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const load = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setChecked(true); return; }
-    const [{ data }] = await Promise.all([
+    const [{ data }, { data: feeRow }] = await Promise.all([
       supabase.from("withdrawals").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("payments").select("*").eq("user_id", user.id).eq("kind", "withdrawal_fee").order("created_at", { ascending: false }).limit(1).maybeSingle(),
       fetchAvailable(user.id),
     ]);
     setLatest(data ?? null);
+    setFeePayment((feeRow ?? null) as Payment | null);
     setChecked(true);
   };
 
