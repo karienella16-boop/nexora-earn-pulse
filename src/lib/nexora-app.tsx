@@ -986,7 +986,7 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   );
 }
 
-function WithdrawPage({ wallet, codePrice, minWithdrawal }: { wallet: Wallet; codePrice: number; minWithdrawal: number }) {
+function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: { wallet: Wallet; codePrice: number; minWithdrawal: number; methods: PaymentMethod[]; feeAmount: number }) {
   // available_balance from the database is the single source of truth for withdrawable funds.
   const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
 
