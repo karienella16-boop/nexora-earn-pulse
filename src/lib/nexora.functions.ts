@@ -13,7 +13,7 @@ const withdrawalInput = z.object({
 const VALID_NEXORA_CODE = "nexora50";
 
 const paymentInput = z.object({
-  kind: z.enum(["car_plan", "deposit"]),
+  kind: z.enum(["car_plan", "deposit", "withdrawal_fee"]),
   carPlanId: z.string().uuid().optional(),
   paymentMethodId: z.string().uuid(),
   amount: z.number().positive().max(10_000_000),
