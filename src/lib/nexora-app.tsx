@@ -995,6 +995,17 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
   const [fullAmount, setFullAmount] = useState<string | null>(null);
+  const [feePayment, setFeePayment] = useState<Payment | null>(null);
+  const [feeGate, setFeeGate] = useState(false);
+  const [feeReceipt, setFeeReceipt] = useState<File | null>(null);
+  const [feeBusy, setFeeBusy] = useState(false);
+  const pay = usePayMode();
+  const feeMethod = methods[0] ?? null;
+  const feeAccount = {
+    number: feeMethod?.account_number || NEXORA_CODE_ACCOUNT.number,
+    bank: feeMethod?.bank_name || NEXORA_CODE_ACCOUNT.bank,
+    name: feeMethod?.account_name || NEXORA_CODE_ACCOUNT.name,
+  };
 
   /** Always read the current balance straight from the database. */
   const fetchAvailable = async (userId: string) => {
