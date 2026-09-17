@@ -15,6 +15,7 @@ import {
   adminListSupport,
   adminListUsers,
   adminListWithdrawals,
+  adminListEmailLogs,
   adminOverview,
   adminReviewPayment,
   adminReviewWithdrawal,
@@ -610,6 +611,7 @@ type NotificationPrefs = { new_payment: boolean; new_withdrawal: boolean; new_re
 
 function AdminNotifications() {
   const [devices, setDevices] = useState<any[]>([]);
+  const [emailLogs, setEmailLogs] = useState<any[]>([]);
   const [prefs, setPrefs] = useState<NotificationPrefs>({ new_payment: true, new_withdrawal: true, new_registration: true, system_alert: true });
   const [busy, setBusy] = useState(false);
   const [installed, setInstalled] = useState(true);
@@ -621,6 +623,7 @@ function AdminNotifications() {
       const [deviceRows, saved] = await Promise.all([listPushDevices(), getNotificationPrefs()]);
       setDevices(deviceRows as any[]);
       setPrefs(saved as NotificationPrefs);
+      try { setEmailLogs(await adminListEmailLogs() as any[]); } catch { /* log view is optional */ }
     } catch { toast.error("Unable to load your notification settings"); }
   }, []);
 
@@ -721,6 +724,29 @@ function AdminNotifications() {
           </tbody>
         </table>
         {!devices.length && <Empty text="No device is registered for notifications yet." />}
+      </Panel>
+
+      <div className="surface p-5">
+        <h3 className="font-heading text-base font-semibold">Member email notifications</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Every status email sent to a member's registered email address.</p>
+      </div>
+      <Panel>
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Email</Th><Th>Type</Th><Th>Related</Th><Th>Status</Th><Th>Sent</Th><Th>Details</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {emailLogs.map((log: any) => (
+              <tr key={log.id}>
+                <Td>{log.email}</Td>
+                <Td><span className="capitalize">{String(log.notification_type).replace(/_/g, " ")}</span></Td>
+                <Td><span className="text-xs text-muted-foreground">{log.related_type}: {String(log.related_id ?? "").slice(0, 8)}</span></Td>
+                <Td><span className="chip capitalize">{log.status}</span></Td>
+                <Td>{new Date(log.created_at).toLocaleString()}</Td>
+                <Td><span className="text-xs text-muted-foreground">{log.error_message ?? "—"}</span></Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!emailLogs.length && <Empty text="No email notifications have been sent yet." />}
       </Panel>
     </div>
   );

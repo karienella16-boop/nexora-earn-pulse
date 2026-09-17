@@ -244,6 +244,42 @@ export type Database = {
           },
         ]
       }
+      email_notifications: {
+        Row: {
+          created_at: string
+          email: string
+          error_message: string | null
+          id: string
+          notification_type: string
+          related_id: string | null
+          related_type: string | null
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          error_message?: string | null
+          id?: string
+          notification_type: string
+          related_id?: string | null
+          related_type?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          error_message?: string | null
+          id?: string
+          notification_type?: string
+          related_id?: string | null
+          related_type?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       nexora_codes: {
         Row: {
           active: boolean

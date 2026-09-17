@@ -23,6 +23,12 @@ const paymentInput = z.object({
 
 const reference = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
+const PAYMENT_KIND_LABELS: Record<string, string> = {
+  car_plan: "Car plan order",
+  deposit: "Nexora Code payment",
+  withdrawal_fee: "Withdrawal approval fee",
+};
+
 async function readNumberSetting(supabase: AnyClient, key: string, fallback: number) {
   const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle();
   const value = Number(data?.value ?? fallback);
@@ -122,6 +128,22 @@ export const submitPayment = createServerFn({ method: "POST" })
       tag: `payment-${payment.id}`,
     });
 
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId,
+      templateName: "payment-status",
+      notificationType: "payment_receipt_received",
+      relatedType: "payment",
+      relatedId: payment.id,
+      templateData: {
+        name: payer?.first_name?.trim() || "",
+        status: "received",
+        amount: naira(amount),
+        reference: payment.reference,
+        method: methodName,
+        kindLabel: PAYMENT_KIND_LABELS[data.kind],
+      },
+    });
 
     return payment;
   });
@@ -190,6 +212,23 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       url: `/admin/withdrawals?status=pending&withdrawal=${withdrawal.id}`,
       tag: `withdrawal-${withdrawal.id}`,
     });
+
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId,
+      templateName: "withdrawal-status",
+      notificationType: "withdrawal_submitted",
+      relatedType: "withdrawal",
+      relatedId: withdrawal.id,
+      templateData: {
+        name: requester?.first_name?.trim() || "",
+        status: "submitted",
+        amount: naira(requested),
+        reference: withdrawal.reference,
+        bankName: data.bankName,
+      },
+    });
+
 
     return withdrawal;
 
@@ -334,6 +373,31 @@ export const adminReviewPayment = createServerFn({ method: "POST" })
       _admin_id: context.userId,
     });
     if (error) throw new Error(error.message || "Unable to review this payment");
+
+    const { data: payment } = await supabaseAdmin
+      .from("payments")
+      .select("id, user_id, kind, amount, reference, status, rejection_reason")
+      .eq("id", data.paymentId)
+      .maybeSingle();
+    if (payment) {
+      const { data: reviewedProfile } = await supabaseAdmin.from("profiles").select("first_name").eq("id", payment.user_id).maybeSingle();
+      const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+      await notifyMemberByEmail({
+        userId: payment.user_id,
+        templateName: "payment-status",
+        notificationType: `payment_${data.decision}`,
+        relatedType: "payment",
+        relatedId: payment.id,
+        templateData: {
+          name: reviewedProfile?.first_name?.trim() || "",
+          status: data.decision === "approved" ? "approved" : "rejected",
+          amount: naira(payment.amount),
+          reference: payment.reference,
+          kindLabel: PAYMENT_KIND_LABELS[payment.kind] ?? "Payment",
+          reason: data.decision === "rejected" ? data.reason || payment.rejection_reason || "" : "",
+        },
+      });
+    }
     return result;
   });
 
@@ -397,7 +461,39 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
       type: data.status === "approved" ? "success" : data.status === "rejected" ? "warning" : "info",
     });
     await logAction({ admin_id: context.userId, action: `withdrawal_${data.status}`, target: withdrawal.id, reason: data.note ?? null, previous_value: { status: withdrawal.status }, new_value: { status: data.status, amount: withdrawal.amount } });
+
+    const { data: memberProfile } = await supabaseAdmin.from("profiles").select("first_name").eq("id", withdrawal.user_id).maybeSingle();
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId: withdrawal.user_id,
+      templateName: "withdrawal-status",
+      notificationType: `withdrawal_${data.status}`,
+      relatedType: "withdrawal",
+      relatedId: withdrawal.id,
+      templateData: {
+        name: memberProfile?.first_name?.trim() || "",
+        status: data.status,
+        amount: naira(withdrawal.amount),
+        reference: withdrawal.reference,
+        bankName: withdrawal.bank_name,
+        note: data.note ?? "",
+      },
+    });
     return { ok: true };
+  });
+
+export const adminListEmailLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin
+      .from("email_notifications")
+      .select("id, email, notification_type, related_type, related_id, status, error_message, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    return data ?? [];
   });
 
 export const adminListCodes = createServerFn({ method: "GET" })
