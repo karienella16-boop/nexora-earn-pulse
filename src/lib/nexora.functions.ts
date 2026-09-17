@@ -213,6 +213,23 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       tag: `withdrawal-${withdrawal.id}`,
     });
 
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId,
+      templateName: "withdrawal-status",
+      notificationType: "withdrawal_submitted",
+      relatedType: "withdrawal",
+      relatedId: withdrawal.id,
+      templateData: {
+        name: requester?.first_name?.trim() || "",
+        status: "submitted",
+        amount: naira(requested),
+        reference: withdrawal.reference,
+        bankName: data.bankName,
+      },
+    });
+
+
     return withdrawal;
 
   });
