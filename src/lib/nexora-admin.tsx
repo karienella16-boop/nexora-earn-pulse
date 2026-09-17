@@ -723,6 +723,29 @@ function AdminNotifications() {
         </table>
         {!devices.length && <Empty text="No device is registered for notifications yet." />}
       </Panel>
+
+      <div className="surface p-5">
+        <h3 className="font-heading text-base font-semibold">Member email notifications</h3>
+        <p className="mt-1 text-xs text-muted-foreground">Every status email sent to a member's registered email address.</p>
+      </div>
+      <Panel>
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Email</Th><Th>Type</Th><Th>Related</Th><Th>Status</Th><Th>Sent</Th><Th>Details</Th></tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {emailLogs.map((log) => (
+              <tr key={log.id}>
+                <Td>{log.email}</Td>
+                <Td className="capitalize">{String(log.notification_type).replace(/_/g, " ")}</Td>
+                <Td className="text-xs text-muted-foreground">{log.related_type}: {String(log.related_id ?? "").slice(0, 8)}</Td>
+                <Td><span className="chip capitalize">{log.status}</span></Td>
+                <Td>{new Date(log.created_at).toLocaleString()}</Td>
+                <Td className="text-xs text-muted-foreground">{log.error_message ?? "—"}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!emailLogs.length && <Empty text="No email notifications have been sent yet." />}
+      </Panel>
     </div>
   );
 }
