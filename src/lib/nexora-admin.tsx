@@ -15,6 +15,7 @@ import {
   adminListSupport,
   adminListUsers,
   adminListWithdrawals,
+  adminListEmailLogs,
   adminOverview,
   adminReviewPayment,
   adminReviewWithdrawal,
