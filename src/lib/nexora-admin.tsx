@@ -611,6 +611,7 @@ type NotificationPrefs = { new_payment: boolean; new_withdrawal: boolean; new_re
 
 function AdminNotifications() {
   const [devices, setDevices] = useState<any[]>([]);
+  const [emailLogs, setEmailLogs] = useState<any[]>([]);
   const [prefs, setPrefs] = useState<NotificationPrefs>({ new_payment: true, new_withdrawal: true, new_registration: true, system_alert: true });
   const [busy, setBusy] = useState(false);
   const [installed, setInstalled] = useState(true);
@@ -732,14 +733,14 @@ function AdminNotifications() {
         <table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Email</Th><Th>Type</Th><Th>Related</Th><Th>Status</Th><Th>Sent</Th><Th>Details</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
-            {emailLogs.map((log) => (
+            {emailLogs.map((log: any) => (
               <tr key={log.id}>
                 <Td>{log.email}</Td>
-                <Td className="capitalize">{String(log.notification_type).replace(/_/g, " ")}</Td>
-                <Td className="text-xs text-muted-foreground">{log.related_type}: {String(log.related_id ?? "").slice(0, 8)}</Td>
+                <Td><span className="capitalize">{String(log.notification_type).replace(/_/g, " ")}</span></Td>
+                <Td><span className="text-xs text-muted-foreground">{log.related_type}: {String(log.related_id ?? "").slice(0, 8)}</span></Td>
                 <Td><span className="chip capitalize">{log.status}</span></Td>
                 <Td>{new Date(log.created_at).toLocaleString()}</Td>
-                <Td className="text-xs text-muted-foreground">{log.error_message ?? "—"}</Td>
+                <Td><span className="text-xs text-muted-foreground">{log.error_message ?? "—"}</span></Td>
               </tr>
             ))}
           </tbody>
