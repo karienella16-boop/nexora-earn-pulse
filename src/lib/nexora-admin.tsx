@@ -623,6 +623,7 @@ function AdminNotifications() {
       const [deviceRows, saved] = await Promise.all([listPushDevices(), getNotificationPrefs()]);
       setDevices(deviceRows as any[]);
       setPrefs(saved as NotificationPrefs);
+      try { setEmailLogs(await adminListEmailLogs() as any[]); } catch { /* log view is optional */ }
     } catch { toast.error("Unable to load your notification settings"); }
   }, []);
 
