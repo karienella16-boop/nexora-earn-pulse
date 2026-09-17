@@ -373,6 +373,31 @@ export const adminReviewPayment = createServerFn({ method: "POST" })
       _admin_id: context.userId,
     });
     if (error) throw new Error(error.message || "Unable to review this payment");
+
+    const { data: payment } = await supabaseAdmin
+      .from("payments")
+      .select("id, user_id, kind, amount, reference, status, rejection_reason")
+      .eq("id", data.paymentId)
+      .maybeSingle();
+    if (payment) {
+      const { data: reviewedProfile } = await supabaseAdmin.from("profiles").select("first_name").eq("id", payment.user_id).maybeSingle();
+      const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+      await notifyMemberByEmail({
+        userId: payment.user_id,
+        templateName: "payment-status",
+        notificationType: `payment_${data.decision}`,
+        relatedType: "payment",
+        relatedId: payment.id,
+        templateData: {
+          name: reviewedProfile?.first_name?.trim() || "",
+          status: data.decision === "approved" ? "approved" : "rejected",
+          amount: naira(payment.amount),
+          reference: payment.reference,
+          kindLabel: PAYMENT_KIND_LABELS[payment.kind] ?? "Payment",
+          reason: data.decision === "rejected" ? data.reason || payment.rejection_reason || "" : "",
+        },
+      });
+    }
     return result;
   });
 
