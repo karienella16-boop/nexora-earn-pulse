@@ -23,6 +23,12 @@ const paymentInput = z.object({
 
 const reference = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
+const PAYMENT_KIND_LABELS: Record<string, string> = {
+  car_plan: "Car plan order",
+  deposit: "Nexora Code payment",
+  withdrawal_fee: "Withdrawal approval fee",
+};
+
 async function readNumberSetting(supabase: AnyClient, key: string, fallback: number) {
   const { data } = await supabase.from("settings").select("value").eq("key", key).maybeSingle();
   const value = Number(data?.value ?? fallback);
@@ -122,6 +128,22 @@ export const submitPayment = createServerFn({ method: "POST" })
       tag: `payment-${payment.id}`,
     });
 
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId,
+      templateName: "payment-status",
+      notificationType: "payment_receipt_received",
+      relatedType: "payment",
+      relatedId: payment.id,
+      templateData: {
+        name: payer?.first_name?.trim() || "",
+        status: "received",
+        amount: naira(amount),
+        reference: payment.reference,
+        method: methodName,
+        kindLabel: PAYMENT_KIND_LABELS[data.kind],
+      },
+    });
 
     return payment;
   });
