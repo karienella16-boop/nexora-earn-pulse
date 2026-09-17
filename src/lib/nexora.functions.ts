@@ -461,7 +461,39 @@ export const adminReviewWithdrawal = createServerFn({ method: "POST" })
       type: data.status === "approved" ? "success" : data.status === "rejected" ? "warning" : "info",
     });
     await logAction({ admin_id: context.userId, action: `withdrawal_${data.status}`, target: withdrawal.id, reason: data.note ?? null, previous_value: { status: withdrawal.status }, new_value: { status: data.status, amount: withdrawal.amount } });
+
+    const { data: memberProfile } = await supabaseAdmin.from("profiles").select("first_name").eq("id", withdrawal.user_id).maybeSingle();
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId: withdrawal.user_id,
+      templateName: "withdrawal-status",
+      notificationType: `withdrawal_${data.status}`,
+      relatedType: "withdrawal",
+      relatedId: withdrawal.id,
+      templateData: {
+        name: memberProfile?.first_name?.trim() || "",
+        status: data.status,
+        amount: naira(withdrawal.amount),
+        reference: withdrawal.reference,
+        bankName: withdrawal.bank_name,
+        note: data.note ?? "",
+      },
+    });
     return { ok: true };
+  });
+
+export const adminListEmailLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin
+      .from("email_notifications")
+      .select("id, email, notification_type, related_type, related_id, status, error_message, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    return data ?? [];
   });
 
 export const adminListCodes = createServerFn({ method: "GET" })
