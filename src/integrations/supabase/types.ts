@@ -140,6 +140,53 @@ export type Database = {
         }
         Relationships: []
       }
+      balance_adjustments: {
+        Row: {
+          admin_id: string
+          amount: number
+          created_at: string
+          id: string
+          new_balance: number
+          previous_balance: number
+          reason: string
+          reference: string
+          transaction_id: string | null
+          user_id: string
+        }
+        Insert: {
+          admin_id: string
+          amount: number
+          created_at?: string
+          id?: string
+          new_balance: number
+          previous_balance: number
+          reason?: string
+          reference: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          admin_id?: string
+          amount?: number
+          created_at?: string
+          id?: string
+          new_balance?: number
+          previous_balance?: number
+          reason?: string
+          reference?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "balance_adjustments_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       car_plans: {
         Row: {
           active: boolean
@@ -246,6 +293,7 @@ export type Database = {
       }
       email_notifications: {
         Row: {
+          audience: string
           created_at: string
           email: string
           error_message: string | null
@@ -257,6 +305,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          audience?: string
           created_at?: string
           email: string
           error_message?: string | null
@@ -268,6 +317,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          audience?: string
           created_at?: string
           email?: string
           error_message?: string | null
