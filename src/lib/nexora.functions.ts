@@ -145,6 +145,23 @@ export const submitPayment = createServerFn({ method: "POST" })
       },
     });
 
+    const { notifyAdminByEmail } = await import("./email-notify.server");
+    await notifyAdminByEmail({
+      toggleKey: "admin_email_new_payment",
+      notificationType: "admin_new_payment_upload",
+      relatedType: "payment",
+      relatedId: payment.id,
+      userId,
+      subject: "Nexora Earn — New User Upload",
+      heading: "New user upload",
+      intro: "New user upload received.",
+      uploadType: `${PAYMENT_KIND_LABELS[data.kind] ?? "Payment"} receipt`,
+      amount: naira(amount),
+      requestId: payment.reference,
+      reviewPath: `/admin/payments?status=pending&payment=${payment.id}`,
+      reviewLabel: "Review the upload",
+    });
+
     return payment;
   });
 
@@ -229,6 +246,22 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       },
     });
 
+    const { notifyAdminByEmail } = await import("./email-notify.server");
+    await notifyAdminByEmail({
+      toggleKey: "admin_email_new_withdrawal",
+      notificationType: "admin_new_withdrawal",
+      relatedType: "withdrawal",
+      relatedId: withdrawal.id,
+      userId,
+      subject: "Nexora Earn — New Withdrawal Request",
+      heading: "New withdrawal request",
+      intro: "New withdrawal request received.",
+      amount: naira(requested),
+      requestId: withdrawal.reference,
+      status: "Pending Review",
+      reviewPath: `/admin/withdrawals?status=pending&withdrawal=${withdrawal.id}`,
+      reviewLabel: "Review the withdrawal",
+    });
 
     return withdrawal;
 
