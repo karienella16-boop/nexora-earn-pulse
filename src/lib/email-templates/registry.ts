@@ -1,6 +1,9 @@
 import type { ComponentType } from 'react'
 import { template as paymentStatusTemplate } from './payment-status'
 import { template as withdrawalStatusTemplate } from './withdrawal-status'
+import { template as accountCreatedTemplate } from './account-created'
+import { template as balanceUpdatedTemplate } from './balance-updated'
+import { template as adminActivityTemplate } from './admin-activity'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -17,4 +20,7 @@ export interface TemplateEntry {
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'payment-status': paymentStatusTemplate,
   'withdrawal-status': withdrawalStatusTemplate,
+  'account-created': accountCreatedTemplate,
+  'balance-updated': balanceUpdatedTemplate,
+  'admin-activity': adminActivityTemplate,
 }
