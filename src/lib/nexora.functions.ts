@@ -703,3 +703,170 @@ export const getExchangeRates = createServerFn({ method: "GET" }).handler(async 
   }
   return { rates: cachedRates ?? { NGN: 1 }, base: "NGN" };
 });
+
+/* ---------------- support tickets & uploads ---------------- */
+
+export const submitSupportTicket = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ subject: z.string().trim().min(3).max(140), message: z.string().trim().min(10).max(4000) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: ticket, error } = await supabase
+      .from("support_tickets")
+      .insert({ user_id: userId, subject: data.subject, message: data.message })
+      .select("id")
+      .single();
+    if (error) throw new Error("Unable to send this message right now");
+
+    const { notifyAdminByEmail } = await import("./email-notify.server");
+    await notifyAdminByEmail({
+      toggleKey: "admin_email_other_activity",
+      notificationType: "admin_support_ticket",
+      relatedType: "account",
+      relatedId: ticket.id,
+      userId,
+      subject: "Nexora Earn — New Support Message",
+      heading: "New support message",
+      intro: `New support message received: ${data.subject}`,
+      uploadType: "Support message",
+      reviewPath: "/admin/support",
+      reviewLabel: "Open support messages",
+    });
+    return { ok: true };
+  });
+
+/** Alerts the admin about any other member upload (documents, profile images, proofs). */
+export const announceUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ uploadType: z.string().trim().min(2).max(80), reference: z.string().trim().min(3).max(120) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { notifyAdminByEmail } = await import("./email-notify.server");
+    await notifyAdminByEmail({
+      toggleKey: "admin_email_new_upload",
+      notificationType: "admin_user_upload",
+      relatedType: "account",
+      relatedId: context.userId,
+      userId: context.userId,
+      subject: "Nexora Earn — New User Upload",
+      heading: "New user upload",
+      intro: "New user upload received.",
+      uploadType: data.uploadType,
+      requestId: data.reference,
+      reviewPath: "/admin/users",
+      reviewLabel: "Open the Admin Panel",
+    });
+    return { ok: true };
+  });
+
+/* ---------------- balance adjustments ---------------- */
+
+export const adminAdjustBalance = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        amount: z.number().refine((value) => value !== 0, "Enter an amount").min(-10_000_000).max(10_000_000),
+        reason: z.string().trim().min(3).max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+
+    const { data: wallet } = await supabaseAdmin
+      .from("wallets")
+      .select("id, currency, available_balance, withdrawable_balance")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (!wallet) throw new Error("This member has no wallet yet");
+
+    const previous = Number(wallet.available_balance ?? 0);
+    const next = Math.round((previous + data.amount) * 100) / 100;
+    if (next < 0) throw new Error("This reduction is larger than the member's balance");
+
+    const withdrawable = Math.max(0, Math.round((Number(wallet.withdrawable_balance ?? 0) + data.amount) * 100) / 100);
+    const { error: walletError } = await supabaseAdmin
+      .from("wallets")
+      .update({ available_balance: next, withdrawable_balance: withdrawable, updated_at: new Date().toISOString() })
+      .eq("id", wallet.id);
+    if (walletError) throw new Error("Unable to update this balance");
+
+    const adjustmentReference = reference("ADJ");
+    const { data: transaction } = await supabaseAdmin
+      .from("transactions")
+      .insert({
+        user_id: data.userId,
+        reference: adjustmentReference,
+        type: "adjustment",
+        description: data.amount > 0 ? `Balance credit — ${data.reason}` : `Balance debit — ${data.reason}`,
+        amount: data.amount,
+        fee: 0,
+        currency: wallet.currency ?? "NGN",
+        status: "completed",
+        metadata: { reason: data.reason, admin_id: context.userId } as never,
+      })
+      .select("id")
+      .single();
+
+    await supabaseAdmin.from("balance_adjustments").insert({
+      reference: adjustmentReference,
+      admin_id: context.userId,
+      user_id: data.userId,
+      previous_balance: previous,
+      amount: data.amount,
+      new_balance: next,
+      reason: data.reason,
+      transaction_id: transaction?.id ?? null,
+    });
+
+    await supabaseAdmin.from("notifications").insert({
+      user_id: data.userId,
+      title: "Balance updated",
+      message: `Your balance was ${data.amount > 0 ? "credited" : "adjusted"}. Reference ${adjustmentReference}.`,
+      type: data.amount > 0 ? "success" : "info",
+    });
+
+    await logAction({
+      admin_id: context.userId,
+      action: "balance_adjusted",
+      target: data.userId,
+      reason: data.reason,
+      previous_value: { available_balance: previous },
+      new_value: { available_balance: next, amount: data.amount, reference: adjustmentReference },
+    });
+
+    const { data: memberProfile } = await supabaseAdmin.from("profiles").select("first_name").eq("id", data.userId).maybeSingle();
+    const { notifyMemberByEmail, naira } = await import("./email-notify.server");
+    await notifyMemberByEmail({
+      userId: data.userId,
+      templateName: "balance-updated",
+      notificationType: "balance_adjusted",
+      relatedType: "balance",
+      relatedId: adjustmentReference,
+      templateData: {
+        name: memberProfile?.first_name?.trim() || "",
+        amount: `${data.amount < 0 ? "-" : ""}${naira(Math.abs(data.amount))}`,
+        newBalance: naira(next),
+        reason: data.reason,
+      },
+    });
+
+    return { previousBalance: previous, newBalance: next, reference: adjustmentReference };
+  });
+
+export const adminListBalanceAdjustments = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin
+      .from("balance_adjustments")
+      .select("id, reference, user_id, previous_balance, amount, new_balance, reason, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    return data ?? [];
+  });
