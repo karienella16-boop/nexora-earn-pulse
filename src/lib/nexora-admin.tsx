@@ -325,7 +325,7 @@ function AdminPayments() {
               <tr key={row.id}>
                 <Td>{row.reference}</Td>
                 <Td>{row.member?.first_name || "—"}</Td>
-                <Td>{row.plan_name ?? (row.kind === "deposit" ? "Add funds" : "Car plan")}</Td>
+                <Td>{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Add funds" : "Car plan"))}</Td>
                 <Td>{money(row.amount)}</Td>
                 <Td>{money(row.reward_amount)}</Td>
                 <Td><span className="chip capitalize">{row.status}</span></Td>
