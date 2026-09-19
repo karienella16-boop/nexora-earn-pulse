@@ -845,7 +845,7 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
       templateName: "balance-updated",
       notificationType: "balance_adjusted",
       relatedType: "balance",
-      relatedId: adjustmentReference,
+      relatedId: transaction?.id ?? crypto.randomUUID(),
       templateData: {
         name: memberProfile?.first_name?.trim() || "",
         amount: `${data.amount < 0 ? "-" : ""}${naira(Math.abs(data.amount))}`,
