@@ -1,0 +1,2 @@
+ALTER TABLE public.transactions DROP CONSTRAINT IF EXISTS transactions_type_check;
+ALTER TABLE public.transactions ADD CONSTRAINT transactions_type_check CHECK (type = ANY (ARRAY['welcome_credit'::text, 'welcome_bonus'::text, 'promotional_reward'::text, 'deposit'::text, 'withdrawal'::text, 'withdrawal_fee'::text, 'adjustment'::text, 'fee'::text, 'car_plan_payment'::text]));
