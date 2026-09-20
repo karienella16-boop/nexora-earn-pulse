@@ -766,7 +766,7 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
     z
       .object({
         userId: z.string().uuid(),
-        amount: z.number().refine((value) => value !== 0, "Enter an amount").min(-10_000_000).max(10_000_000),
+        amount: z.number().min(-10_000_000).max(10_000_000).refine((value) => value !== 0, "Enter an amount"),
         reason: z.string().trim().min(3).max(300),
       })
       .parse(data),
