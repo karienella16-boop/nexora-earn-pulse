@@ -152,14 +152,16 @@ export const submitPayment = createServerFn({ method: "POST" })
       relatedType: "payment",
       relatedId: payment.id,
       userId,
-      subject: "Nexora Earn — New User Upload",
-      heading: "New user upload",
-      intro: "New user upload received.",
+      subject: "New Payment Submitted — Nexora",
+      heading: "New payment submitted",
+      intro: `A member submitted a ${(PAYMENT_KIND_LABELS[data.kind] ?? "payment").toLowerCase()} and it is waiting for your review.`,
       uploadType: `${PAYMENT_KIND_LABELS[data.kind] ?? "Payment"} receipt`,
+      method: methodName,
+      memberId: userId,
       amount: naira(amount),
       requestId: payment.reference,
       reviewPath: `/admin/payments?status=pending&payment=${payment.id}`,
-      reviewLabel: "Review the upload",
+      reviewLabel: "Review the payment",
     });
 
     return payment;
