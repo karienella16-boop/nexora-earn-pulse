@@ -870,3 +870,23 @@ export const adminListBalanceAdjustments = createServerFn({ method: "GET" })
       .limit(50);
     return data ?? [];
   });
+
+/**
+ * Marks an approved payment's congratulations popup as seen. The database is
+ * the source of truth, so the popup shows exactly once per approval on any device.
+ */
+export const acknowledgePaymentApproval = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ paymentId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    await supabaseAdmin
+      .from("payments")
+      .update({ approval_seen_at: new Date().toISOString() })
+      .eq("id", data.paymentId)
+      .eq("user_id", context.userId)
+      .eq("status", "approved")
+      .is("approval_seen_at", null);
+    return { ok: true };
+  });
