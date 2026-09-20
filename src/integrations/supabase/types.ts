@@ -450,6 +450,7 @@ export type Database = {
       payments: {
         Row: {
           amount: number
+          approval_seen_at: string | null
           car_plan_id: string | null
           created_at: string
           id: string
@@ -466,6 +467,7 @@ export type Database = {
         }
         Insert: {
           amount: number
+          approval_seen_at?: string | null
           car_plan_id?: string | null
           created_at?: string
           id?: string
@@ -482,6 +484,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          approval_seen_at?: string | null
           car_plan_id?: string | null
           created_at?: string
           id?: string

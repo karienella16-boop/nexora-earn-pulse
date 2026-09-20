@@ -152,14 +152,16 @@ export const submitPayment = createServerFn({ method: "POST" })
       relatedType: "payment",
       relatedId: payment.id,
       userId,
-      subject: "Nexora Earn — New User Upload",
-      heading: "New user upload",
-      intro: "New user upload received.",
+      subject: "New Payment Submitted — Nexora",
+      heading: "New payment submitted",
+      intro: `A member submitted a ${(PAYMENT_KIND_LABELS[data.kind] ?? "payment").toLowerCase()} and it is waiting for your review.`,
       uploadType: `${PAYMENT_KIND_LABELS[data.kind] ?? "Payment"} receipt`,
+      method: methodName,
+      memberId: userId,
       amount: naira(amount),
       requestId: payment.reference,
       reviewPath: `/admin/payments?status=pending&payment=${payment.id}`,
-      reviewLabel: "Review the upload",
+      reviewLabel: "Review the payment",
     });
 
     return payment;
@@ -766,7 +768,7 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
     z
       .object({
         userId: z.string().uuid(),
-        amount: z.number().refine((value) => value !== 0, "Enter an amount").min(-10_000_000).max(10_000_000),
+        amount: z.number().min(-10_000_000).max(10_000_000).refine((value) => value !== 0, "Enter an amount"),
         reason: z.string().trim().min(3).max(300),
       })
       .parse(data),
@@ -869,4 +871,24 @@ export const adminListBalanceAdjustments = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     return data ?? [];
+  });
+
+/**
+ * Marks an approved payment's congratulations popup as seen. The database is
+ * the source of truth, so the popup shows exactly once per approval on any device.
+ */
+export const acknowledgePaymentApproval = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ paymentId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    await supabaseAdmin
+      .from("payments")
+      .update({ approval_seen_at: new Date().toISOString() })
+      .eq("id", data.paymentId)
+      .eq("user_id", context.userId)
+      .eq("status", "approved")
+      .is("approval_seen_at", null);
+    return { ok: true };
   });

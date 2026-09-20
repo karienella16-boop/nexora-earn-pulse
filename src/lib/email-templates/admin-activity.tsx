@@ -7,7 +7,9 @@ interface Props {
   intro?: string
   userName?: string
   userEmail?: string
+  userId?: string
   uploadType?: string
+  method?: string
   amount?: string
   requestId?: string
   date?: string
@@ -21,7 +23,9 @@ const Email = ({
   intro = 'New activity received.',
   userName,
   userEmail,
+  userId,
   uploadType,
+  method,
   amount,
   requestId,
   date,
@@ -42,9 +46,11 @@ const Email = ({
         <Section style={card}>
           {userName ? <Text style={row}><b>User:</b> {userName}</Text> : null}
           {userEmail ? <Text style={row}><b>Email:</b> {userEmail}</Text> : null}
-          {uploadType ? <Text style={row}><b>Upload type:</b> {uploadType}</Text> : null}
+          {userId ? <Text style={row}><b>User ID:</b> {userId}</Text> : null}
+          {uploadType ? <Text style={row}><b>Submission type:</b> {uploadType}</Text> : null}
+          {method ? <Text style={row}><b>Payment method:</b> {method}</Text> : null}
           {amount ? <Text style={row}><b>Amount:</b> {amount}</Text> : null}
-          {requestId ? <Text style={row}><b>Request ID:</b> {requestId}</Text> : null}
+          {requestId ? <Text style={row}><b>Reference ID:</b> {requestId}</Text> : null}
           {date ? <Text style={row}><b>Date:</b> {date}</Text> : null}
           <Text style={row}><b>Status:</b> {status}</Text>
         </Section>
