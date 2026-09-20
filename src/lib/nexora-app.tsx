@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
+import { acknowledgePaymentApproval, requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
@@ -547,8 +547,30 @@ function StatusChip({ status }: { status: string }) {
 function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
   const [hidden, setHidden] = useState(false);
   const latestPayment = payments[0];
+
+  // Celebration shows once per approval; the database records that it was seen.
+  const unseenApproval = payments.find((item) => item.status === "approved" && !item.approval_seen_at) ?? null;
+  const [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    if (!unseenApproval) return;
+    setCelebrate(true);
+    void acknowledgePaymentApproval({ data: { paymentId: unseenApproval.id } }).catch(() => undefined);
+    const timer = window.setTimeout(() => setCelebrate(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [unseenApproval?.id]);
+
   return (
     <div className="space-y-5">
+      {celebrate && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-6 backdrop-blur-sm nx-pop-fade" role="status" aria-live="polite">
+          <div className="surface nx-pop-in w-full max-w-xs rounded-2xl border-primary/40 p-7 text-center shadow-glow">
+            <span className="mx-auto block text-4xl">🎉</span>
+            <h2 className="mt-3 font-heading text-2xl font-bold">Congratulations!</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Your payment has been approved successfully.</p>
+          </div>
+        </div>
+      )}
+
       <section className="balance-card !p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
