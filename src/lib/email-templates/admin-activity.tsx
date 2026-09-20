@@ -7,7 +7,9 @@ interface Props {
   intro?: string
   userName?: string
   userEmail?: string
+  userId?: string
   uploadType?: string
+  method?: string
   amount?: string
   requestId?: string
   date?: string

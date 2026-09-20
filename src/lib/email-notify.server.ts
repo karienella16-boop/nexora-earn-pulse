@@ -109,6 +109,8 @@ interface AdminAlertArgs {
   heading: string
   intro: string
   uploadType?: string
+  method?: string
+  memberId?: string
   amount?: string
   requestId?: string
   status?: string
@@ -170,7 +172,9 @@ export async function notifyAdminByEmail(args: AdminAlertArgs): Promise<void> {
         intro: args.intro,
         userName: memberName || 'A member',
         userEmail: memberEmail,
+        userId: args.memberId ?? args.userId,
         uploadType: args.uploadType,
+        method: args.method,
         amount: args.amount,
         requestId: args.requestId,
         date: new Date().toLocaleString('en-NG', { timeZone: 'Africa/Lagos' }),
