@@ -634,6 +634,8 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
 
 
 
+      <LiveShowcase />
+
       <Link to="/earn" className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-4 shadow-glow transition hover:brightness-110">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20"><Zap className="size-4 text-white" /></span>
         <span className="min-w-0">
