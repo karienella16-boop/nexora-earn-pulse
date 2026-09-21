@@ -721,21 +721,8 @@ export const submitSupportTicket = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error("Unable to send this message right now");
-
-    const { notifyAdminByEmail } = await import("./email-notify.server");
-    await notifyAdminByEmail({
-      toggleKey: "admin_email_other_activity",
-      notificationType: "admin_support_ticket",
-      relatedType: "account",
-      relatedId: ticket.id,
-      userId,
-      subject: "Nexora Earn — New Support Message",
-      heading: "New support message",
-      intro: `New support message received: ${data.subject}`,
-      uploadType: "Support message",
-      reviewPath: "/admin/support",
-      reviewLabel: "Open support messages",
-    });
+    void ticket;
+    // Admin emails are limited to payment receipts and withdrawal requests.
     return { ok: true };
   });
 
