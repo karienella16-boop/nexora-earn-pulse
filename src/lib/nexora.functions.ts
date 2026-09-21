@@ -726,26 +726,12 @@ export const submitSupportTicket = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Alerts the admin about any other member upload (documents, profile images, proofs). */
+/** No-op kept for compatibility: admin emails are limited to payment receipts and withdrawals. */
 export const announceUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ uploadType: z.string().trim().min(2).max(80), reference: z.string().trim().min(3).max(120) }).parse(data))
-  .handler(async ({ data, context }) => {
-    const { notifyAdminByEmail } = await import("./email-notify.server");
-    await notifyAdminByEmail({
-      toggleKey: "admin_email_new_upload",
-      notificationType: "admin_user_upload",
-      relatedType: "account",
-      relatedId: context.userId,
-      userId: context.userId,
-      subject: "Nexora Earn — New User Upload",
-      heading: "New user upload",
-      intro: "New user upload received.",
-      uploadType: data.uploadType,
-      requestId: data.reference,
-      reviewPath: "/admin/users",
-      reviewLabel: "Open the Admin Panel",
-    });
+  .handler(async ({ data }) => {
+    void data;
     return { ok: true };
   });
 
