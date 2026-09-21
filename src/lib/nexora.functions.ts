@@ -152,7 +152,7 @@ export const submitPayment = createServerFn({ method: "POST" })
       relatedType: "payment",
       relatedId: payment.id,
       userId,
-      subject: "New Payment Submitted — Nexora",
+      subject: "🔔 Nexora — New Payment Receipt",
       heading: "New payment submitted",
       intro: `A member submitted a ${(PAYMENT_KIND_LABELS[data.kind] ?? "payment").toLowerCase()} and it is waiting for your review.`,
       uploadType: `${PAYMENT_KIND_LABELS[data.kind] ?? "Payment"} receipt`,
