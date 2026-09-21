@@ -544,6 +544,44 @@ function StatusChip({ status }: { status: string }) {
   return <span className={`chip capitalize ${tone}`}>{status.replaceAll("_", " ")}</span>;
 }
 
+/** Auto-rotating live showcase displayed on the member dashboard. */
+function LiveShowcase() {
+  const slides = [car1, car2, car3, car4];
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setIndex((value) => (value + 1) % slides.length), 4000);
+    return () => window.clearInterval(timer);
+  }, [slides.length]);
+  return (
+    <section className="surface relative overflow-hidden p-0">
+      <div className="relative h-44 w-full sm:h-56">
+        {slides.map((src, slideIndex) => (
+          <img
+            key={src}
+            src={src}
+            alt="Nexora branded vehicle"
+            className={`absolute inset-0 size-full object-cover transition-opacity duration-1000 ${slideIndex === index ? "opacity-100" : "opacity-0"}`}
+            loading="lazy"
+          />
+        ))}
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-1 text-[11px] font-semibold text-primary">
+            <span className="size-1.5 animate-pulse rounded-full bg-primary" /> LIVE
+          </span>
+          <h2 className="mt-2 font-heading text-lg font-bold">Nexora car branding in action</h2>
+          <p className="text-xs text-muted-foreground">Live images from active branding campaigns.</p>
+        </div>
+        <div className="absolute right-4 top-4 flex gap-1.5">
+          {slides.map((src, slideIndex) => (
+            <span key={src} className={`size-1.5 rounded-full ${slideIndex === index ? "bg-primary" : "bg-white/40"}`} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
   const [hidden, setHidden] = useState(false);
   const latestPayment = payments[0];
@@ -595,6 +633,8 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
 
 
 
+
+      <LiveShowcase />
 
       <Link to="/earn" className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-4 shadow-glow transition hover:brightness-110">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20"><Zap className="size-4 text-white" /></span>

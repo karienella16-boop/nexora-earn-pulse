@@ -158,8 +158,8 @@ export const announceRegistration = createServerFn({ method: "POST" })
       tag: `user-${context.userId}`,
     });
 
-    // Welcome email to the member and an activity alert to the admin address.
-    const { notifyMemberByEmail, notifyAdminByEmail } = await import("./email-notify.server");
+    // Welcome email to the member only. No admin email is sent for registrations.
+    const { notifyMemberByEmail } = await import("./email-notify.server");
     await notifyMemberByEmail({
       userId: context.userId,
       templateName: "account-created",
@@ -167,20 +167,6 @@ export const announceRegistration = createServerFn({ method: "POST" })
       relatedType: "account",
       relatedId: context.userId,
       templateData: { name: (profile.first_name as string | null)?.trim() || "" },
-    });
-    await notifyAdminByEmail({
-      toggleKey: "admin_email_new_registration",
-      notificationType: "admin_new_registration",
-      relatedType: "account",
-      relatedId: context.userId,
-      userId: context.userId,
-      subject: "Nexora Earn — New Account Created",
-      heading: "New account registration",
-      intro: "A new member just created a Nexora Earn account.",
-      uploadType: "Account registration",
-      status: "Active",
-      reviewPath: "/admin/users",
-      reviewLabel: "Open members",
     });
     return { ok: true };
   });
