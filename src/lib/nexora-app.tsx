@@ -1052,7 +1052,14 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   // available_balance from the database is the single source of truth for withdrawable funds.
   const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
 
-  const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
+  const [form, setForm] = useState({ accountNumber: "", bankCode: "", bankName: "", amount: "", nexoraCode: "" });
+  const [banks, setBanks] = useState<BankOption[]>([]);
+  const [banksError, setBanksError] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [verified, setVerified] = useState<{ accountName: string; bankName: string; bankCode: string; accountNumber: string } | null>(null);
+  const [verifyError, setVerifyError] = useState("");
+  const [ownerConfirmed, setOwnerConfirmed] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
