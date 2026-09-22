@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { acknowledgePaymentApproval, requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
+import { acknowledgePaymentApproval, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
@@ -46,7 +46,7 @@ const money = (value: number | string | null | undefined) => formatMoney(Number(
 // Convert an amount typed in the member's currency back to the stored base currency (NGN).
 const toBaseAmount = (value: number | string | null | undefined) => Number(value ?? 0) / (display.rate || 1);
 
-const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
+type BankOption = { name: string; code: string };
 const ADMIN_EMAIL = "arowojolu17@gmail.com";
 const autoReference = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
 
