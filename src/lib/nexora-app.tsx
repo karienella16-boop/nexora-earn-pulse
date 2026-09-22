@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { acknowledgePaymentApproval, requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
+import { acknowledgePaymentApproval, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
@@ -46,7 +46,7 @@ const money = (value: number | string | null | undefined) => formatMoney(Number(
 // Convert an amount typed in the member's currency back to the stored base currency (NGN).
 const toBaseAmount = (value: number | string | null | undefined) => Number(value ?? 0) / (display.rate || 1);
 
-const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Microfinance Bank", "Lotus Bank", "Moniepoint MFB", "OPay (Paycom)", "Optimus Bank", "PalmPay", "Parallex Bank", "Polaris Bank", "Premium Trust Bank", "Providus Bank", "Signature Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Taj Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
+type BankOption = { name: string; code: string };
 const ADMIN_EMAIL = "arowojolu17@gmail.com";
 const autoReference = (prefix: string) => `${prefix}-${Date.now().toString(36).toUpperCase()}`;
 
@@ -1052,7 +1052,14 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   // available_balance from the database is the single source of truth for withdrawable funds.
   const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
 
-  const [form, setForm] = useState({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
+  const [form, setForm] = useState({ accountNumber: "", bankCode: "", bankName: "", amount: "", nexoraCode: "" });
+  const [banks, setBanks] = useState<BankOption[]>([]);
+  const [banksError, setBanksError] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [verified, setVerified] = useState<{ accountName: string; bankName: string; bankCode: string; accountNumber: string } | null>(null);
+  const [verifyError, setVerifyError] = useState("");
+  const [ownerConfirmed, setOwnerConfirmed] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
@@ -1124,10 +1131,38 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   };
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+
+  // Load the Nigerian bank list (official bank codes) once.
+  useEffect(() => {
+    void (async () => {
+      try { setBanks(await listNigerianBanks() as BankOption[]); setBanksError(""); }
+      catch { setBanksError("Bank list is unavailable right now. Please try again shortly."); }
+    })();
+  }, []);
+
+  // Any change to the bank or account number invalidates a previous verification.
+  const resetVerification = () => { setVerified(null); setVerifyError(""); setOwnerConfirmed(false); };
+
+  const verify = async () => {
+    if (verifying) return;
+    setVerifying(true);
+    setVerifyError("");
+    setVerified(null);
+    setOwnerConfirmed(false);
+    try {
+      const result = await verifyBankAccount({ data: { bankCode: form.bankCode, bankName: form.bankName, accountNumber: form.accountNumber } }) as { accountName: string };
+      setVerified({ accountName: result.accountName, bankName: form.bankName, bankCode: form.bankCode, accountNumber: form.accountNumber });
+    } catch (error) {
+      setVerifyError(error instanceof Error ? error.message : "Unable to verify this account. Please check the bank and account number and try again.");
+    }
+    setVerifying(false);
+  };
+
+  const submit = async () => {
+    if (busy) return;
     const entered = Number(form.amount);
     if (!Number.isFinite(entered) || entered <= 0) { toast.error("Enter a valid withdrawal amount"); return; }
+    if (!verified || !ownerConfirmed) { toast.error("Verify your bank account and confirm it belongs to you"); return; }
 
     setBusy(true);
     try {
@@ -1145,9 +1180,11 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
       if (amount < minWithdrawal) { toast.error(`Minimum withdrawal amount is ${money(minWithdrawal)}.`); setBusy(false); return; }
       if (amount > fresh) { toast.error("Amount is higher than your available balance."); setBusy(false); return; }
 
-      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
-      toast.success("Withdrawal request submitted");
-      setForm({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
+      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), bankCode: form.bankCode.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim(), confirmedOwner: true } });
+      toast.success("Withdrawal request submitted successfully. Your request is now under review.");
+      setForm({ accountNumber: "", bankCode: "", bankName: "", amount: "", nexoraCode: "" });
+      resetVerification();
+      setConfirmOpen(false);
       setFullAmount(null);
       await load();
     } catch (error) {
@@ -1259,11 +1296,49 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
           <p className="mt-1 text-xs text-muted-foreground">{latest?.admin_note || "Please check your details and try again."}</p>
         </div>
       )}
-      <form onSubmit={submit} className="surface space-y-3.5 p-5">
+      <form onSubmit={(event) => { event.preventDefault(); if (canSubmit) setConfirmOpen(true); }} className="surface space-y-3.5 p-5">
         <h2 className="font-heading text-base font-semibold">Withdrawal details</h2>
-        <div><label className="field-label" htmlFor="wd-account-number">Account number</label><Input id="wd-account-number" className="h-10" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "") })} placeholder="10 digit account number" required /></div>
-        <div><label className="field-label" htmlFor="wd-account-name">Account name</label><Input id="wd-account-name" className="h-10" value={form.accountName} onChange={set("accountName")} placeholder="Account holder name" required /></div>
-        <div><label className="field-label" htmlFor="wd-bank">Bank name</label><select id="wd-bank" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} required><option value="">Select your bank</option>{NIGERIAN_BANKS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}</select></div>
+        <div>
+          <label className="field-label" htmlFor="wd-bank">Select bank</label>
+          <select
+            id="wd-bank"
+            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            value={form.bankCode}
+            onChange={(e) => {
+              const bank = banks.find((item) => item.code === e.target.value);
+              resetVerification();
+              setForm({ ...form, bankCode: bank?.code ?? "", bankName: bank?.name ?? "" });
+            }}
+            required
+          >
+            <option value="">{banks.length ? "Select your bank" : "Loading banks…"}</option>
+            {banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}
+          </select>
+          {banksError && <p className="mt-1.5 text-xs text-destructive">{banksError}</p>}
+        </div>
+        <div>
+          <label className="field-label" htmlFor="wd-account-number">Account number</label>
+          <Input id="wd-account-number" className="h-10" inputMode="numeric" maxLength={10} value={form.accountNumber} onChange={(e) => { resetVerification(); setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }); }} placeholder="10 digit account number" required />
+        </div>
+
+        <Button type="button" variant="secondary" className="h-10 w-full" disabled={!canVerify || verifying} onClick={() => void verify()}>
+          {verifying ? "Verifying account…" : "Verify account"}
+        </Button>
+        {verifyError && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">{verifyError}</p>}
+        {verified && (
+          <div className="rounded-xl border border-success/40 bg-success/5 p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold text-success"><CircleCheck className="size-4" /> Account Verified</p>
+            <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+              <p>Account Name: <span className="font-semibold text-foreground">{verified.accountName}</span></p>
+              <p>Bank: <span className="font-semibold text-foreground">{verified.bankName}</span></p>
+              <p>Account Number: <span className="font-semibold text-foreground">••••••{verified.accountNumber.slice(-4)}</span></p>
+            </div>
+            <label className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ownerConfirmed} onChange={(e) => setOwnerConfirmed(e.target.checked)} />
+              <span>I confirm that this bank account belongs to me.</span>
+            </label>
+          </div>
+        )}
         <div>
           <div className="flex items-center justify-between"><label className="field-label" htmlFor="wd-amount">Amount</label><button type="button" className="text-xs font-semibold text-primary" onClick={() => { const value = String(Math.floor(eligible * display.rate)); setFullAmount(value); setForm({ ...form, amount: value }); }}>Withdraw all</button></div>
           <Input id="wd-amount" className="h-10" inputMode="numeric" value={form.amount} onChange={(e) => { setFullAmount(null); setForm({ ...form, amount: e.target.value.replace(/\D/g, "") }); }} placeholder={`Minimum ${money(minWithdrawal)}`} required />

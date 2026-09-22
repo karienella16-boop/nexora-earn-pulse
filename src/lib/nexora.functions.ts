@@ -5,9 +5,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const withdrawalInput = z.object({
   amount: z.number().positive().max(10_000_000),
   bankName: z.string().trim().min(2).max(120),
-  accountName: z.string().trim().min(2).max(120),
-  accountNumber: z.string().trim().regex(/^\d{6,20}$/),
+  bankCode: z.string().trim().min(2).max(20),
+  accountNumber: z.string().trim().regex(/^\d{10}$/),
   nexoraCode: z.string().trim().min(1).max(60),
+  confirmedOwner: z.literal(true),
 });
 
 const VALID_NEXORA_CODE = "nexora50";
@@ -167,6 +168,56 @@ export const submitPayment = createServerFn({ method: "POST" })
     return payment;
   });
 
+/** Nigerian bank list (name + official bank code) for the withdrawal form. */
+export const listNigerianBanks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { fetchNigerianBanks } = await import("./paystack.server");
+    return await fetchNigerianBanks();
+  });
+
+/** Server-side account-name lookup, rate limited and logged for auditing. */
+export const verifyBankAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({
+      bankCode: z.string().trim().min(2).max(20),
+      bankName: z.string().trim().min(2).max(120),
+      accountNumber: z.string().trim().regex(/^\d{10}$/),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = rawAdmin as AnyClient;
+
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count } = await admin
+      .from("account_verifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", since);
+    if ((count ?? 0) >= 10) throw new Error("Too many verification attempts. Please wait a few minutes and try again.");
+
+    const logRow = {
+      user_id: userId,
+      bank_code: data.bankCode,
+      bank_name: data.bankName,
+      account_number_last4: data.accountNumber.slice(-4),
+    };
+
+    try {
+      const { resolveAccount } = await import("./paystack.server");
+      const resolved = await resolveAccount(data.accountNumber, data.bankCode);
+      await admin.from("account_verifications").insert({ ...logRow, success: true, account_name: resolved.accountName });
+      return { accountName: resolved.accountName, bankName: data.bankName, last4: data.accountNumber.slice(-4) };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Verification failed";
+      await admin.from("account_verifications").insert({ ...logRow, success: false, error_message: message.slice(0, 300) });
+      throw new Error("Unable to verify this account. Please check the bank and account number and try again.");
+    }
+  });
+
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => withdrawalInput.parse(data))
@@ -178,6 +229,11 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const { data: codeRow } = await codeAdmin.from("withdrawal_codes").select("id, code, active, status, assigned_user_id").ilike("code", submittedCode).maybeSingle();
     const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
+
+    // The payout name is always resolved server-side; the browser can never supply it.
+    const { resolveAccount } = await import("./paystack.server");
+    const resolved = await resolveAccount(data.accountNumber, data.bankCode);
+    const verifiedAccountName = resolved.accountName;
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
 
@@ -211,8 +267,10 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         fee: 0,
         net_amount: requested,
         bank_name: data.bankName,
-        account_name: data.accountName,
+        bank_code: data.bankCode,
+        account_name: verifiedAccountName,
         account_number_last4: data.accountNumber.slice(-4),
+        account_verified: true,
         status: "pending",
       })
       .select("id, reference, status")
@@ -257,7 +315,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       userId,
       subject: "💰 Nexora — New Withdrawal Request",
       heading: "New withdrawal request",
-      intro: `New withdrawal request received. Payout account: ${data.accountName} — ${data.bankName} (ending ${data.accountNumber.slice(-4)}).`,
+      intro: `New withdrawal request received. Verified payout account: ${verifiedAccountName} — ${data.bankName} (ending ${data.accountNumber.slice(-4)}).`,
       method: `Bank transfer — ${data.bankName}`,
       memberId: userId,
       amount: naira(requested),
