@@ -5,9 +5,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const withdrawalInput = z.object({
   amount: z.number().positive().max(10_000_000),
   bankName: z.string().trim().min(2).max(120),
-  accountName: z.string().trim().min(2).max(120),
-  accountNumber: z.string().trim().regex(/^\d{6,20}$/),
+  bankCode: z.string().trim().min(2).max(20),
+  accountNumber: z.string().trim().regex(/^\d{10}$/),
   nexoraCode: z.string().trim().min(1).max(60),
+  confirmedOwner: z.literal(true),
 });
 
 const VALID_NEXORA_CODE = "nexora50";
