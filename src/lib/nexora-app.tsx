@@ -1180,9 +1180,11 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
       if (amount < minWithdrawal) { toast.error(`Minimum withdrawal amount is ${money(minWithdrawal)}.`); setBusy(false); return; }
       if (amount > fresh) { toast.error("Amount is higher than your available balance."); setBusy(false); return; }
 
-      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
-      toast.success("Withdrawal request submitted");
-      setForm({ accountNumber: "", bankName: "", accountName: "", amount: "", nexoraCode: "" });
+      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), bankCode: form.bankCode.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim(), confirmedOwner: true } });
+      toast.success("Withdrawal request submitted successfully. Your request is now under review.");
+      setForm({ accountNumber: "", bankCode: "", bankName: "", amount: "", nexoraCode: "" });
+      resetVerification();
+      setConfirmOpen(false);
       setFullAmount(null);
       await load();
     } catch (error) {
