@@ -168,6 +168,56 @@ export const submitPayment = createServerFn({ method: "POST" })
     return payment;
   });
 
+/** Nigerian bank list (name + official bank code) for the withdrawal form. */
+export const listNigerianBanks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { fetchNigerianBanks } = await import("./paystack.server");
+    return await fetchNigerianBanks();
+  });
+
+/** Server-side account-name lookup, rate limited and logged for auditing. */
+export const verifyBankAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({
+      bankCode: z.string().trim().min(2).max(20),
+      bankName: z.string().trim().min(2).max(120),
+      accountNumber: z.string().trim().regex(/^\d{10}$/),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = rawAdmin as AnyClient;
+
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count } = await admin
+      .from("account_verifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", since);
+    if ((count ?? 0) >= 10) throw new Error("Too many verification attempts. Please wait a few minutes and try again.");
+
+    const logRow = {
+      user_id: userId,
+      bank_code: data.bankCode,
+      bank_name: data.bankName,
+      account_number_last4: data.accountNumber.slice(-4),
+    };
+
+    try {
+      const { resolveAccount } = await import("./paystack.server");
+      const resolved = await resolveAccount(data.accountNumber, data.bankCode);
+      await admin.from("account_verifications").insert({ ...logRow, success: true, account_name: resolved.accountName });
+      return { accountName: resolved.accountName, bankName: data.bankName, last4: data.accountNumber.slice(-4) };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Verification failed";
+      await admin.from("account_verifications").insert({ ...logRow, success: false, error_message: message.slice(0, 300) });
+      throw new Error("Unable to verify this account. Please check the bank and account number and try again.");
+    }
+  });
+
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => withdrawalInput.parse(data))
