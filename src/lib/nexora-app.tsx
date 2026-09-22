@@ -1131,10 +1131,38 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   };
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+
+  // Load the Nigerian bank list (official bank codes) once.
+  useEffect(() => {
+    void (async () => {
+      try { setBanks(await listNigerianBanks() as BankOption[]); setBanksError(""); }
+      catch { setBanksError("Bank list is unavailable right now. Please try again shortly."); }
+    })();
+  }, []);
+
+  // Any change to the bank or account number invalidates a previous verification.
+  const resetVerification = () => { setVerified(null); setVerifyError(""); setOwnerConfirmed(false); };
+
+  const verify = async () => {
+    if (verifying) return;
+    setVerifying(true);
+    setVerifyError("");
+    setVerified(null);
+    setOwnerConfirmed(false);
+    try {
+      const result = await verifyBankAccount({ data: { bankCode: form.bankCode, bankName: form.bankName, accountNumber: form.accountNumber } }) as { accountName: string };
+      setVerified({ accountName: result.accountName, bankName: form.bankName, bankCode: form.bankCode, accountNumber: form.accountNumber });
+    } catch (error) {
+      setVerifyError(error instanceof Error ? error.message : "Unable to verify this account. Please check the bank and account number and try again.");
+    }
+    setVerifying(false);
+  };
+
+  const submit = async () => {
+    if (busy) return;
     const entered = Number(form.amount);
     if (!Number.isFinite(entered) || entered <= 0) { toast.error("Enter a valid withdrawal amount"); return; }
+    if (!verified || !ownerConfirmed) { toast.error("Verify your bank account and confirm it belongs to you"); return; }
 
     setBusy(true);
     try {
