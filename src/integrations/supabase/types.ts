@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_verifications: {
+        Row: {
+          account_name: string | null
+          account_number_last4: string
+          bank_code: string
+          bank_name: string | null
+          created_at: string
+          error_message: string | null
+          id: string
+          success: boolean
+          user_id: string
+        }
+        Insert: {
+          account_name?: string | null
+          account_number_last4: string
+          bank_code: string
+          bank_name?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          success?: boolean
+          user_id: string
+        }
+        Update: {
+          account_name?: string | null
+          account_number_last4?: string
+          bank_code?: string
+          bank_name?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          success?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       admin_notification_prefs: {
         Row: {
           admin_user_id: string
@@ -896,8 +932,10 @@ export type Database = {
         Row: {
           account_name: string
           account_number_last4: string
+          account_verified: boolean
           admin_note: string | null
           amount: number
+          bank_code: string | null
           bank_name: string
           created_at: string
           currency: string
@@ -915,8 +953,10 @@ export type Database = {
         Insert: {
           account_name: string
           account_number_last4: string
+          account_verified?: boolean
           admin_note?: string | null
           amount: number
+          bank_code?: string | null
           bank_name: string
           created_at?: string
           currency?: string
@@ -934,8 +974,10 @@ export type Database = {
         Update: {
           account_name?: string
           account_number_last4?: string
+          account_verified?: boolean
           admin_note?: string | null
           amount?: number
+          bank_code?: string | null
           bank_name?: string
           created_at?: string
           currency?: string
