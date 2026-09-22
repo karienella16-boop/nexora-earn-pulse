@@ -179,6 +179,11 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const { data: codeRow } = await codeAdmin.from("withdrawal_codes").select("id, code, active, status, assigned_user_id").ilike("code", submittedCode).maybeSingle();
     const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
+
+    // The payout name is always resolved server-side; the browser can never supply it.
+    const { resolveAccount } = await import("./paystack.server");
+    const resolved = await resolveAccount(data.accountNumber, data.bankCode);
+    const verifiedAccountName = resolved.accountName;
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
 
@@ -212,8 +217,10 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         fee: 0,
         net_amount: requested,
         bank_name: data.bankName,
-        account_name: data.accountName,
+        bank_code: data.bankCode,
+        account_name: verifiedAccountName,
         account_number_last4: data.accountNumber.slice(-4),
+        account_verified: true,
         status: "pending",
       })
       .select("id, reference, status")
@@ -258,7 +265,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       userId,
       subject: "💰 Nexora — New Withdrawal Request",
       heading: "New withdrawal request",
-      intro: `New withdrawal request received. Payout account: ${data.accountName} — ${data.bankName} (ending ${data.accountNumber.slice(-4)}).`,
+      intro: `New withdrawal request received. Verified payout account: ${verifiedAccountName} — ${data.bankName} (ending ${data.accountNumber.slice(-4)}).`,
       method: `Bank transfer — ${data.bankName}`,
       memberId: userId,
       amount: naira(requested),
