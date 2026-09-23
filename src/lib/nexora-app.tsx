@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { acknowledgePaymentApproval, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
+import { acknowledgePaymentApproval, getWithdrawalEligibility, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
@@ -1060,6 +1060,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const [verifyError, setVerifyError] = useState("");
   const [ownerConfirmed, setOwnerConfirmed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [eligibility, setEligibility] = useState<{ codePaymentApproved: boolean; orderPaymentApproved: boolean; orderPaymentPending: boolean; withdrawalEnabled: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
@@ -1095,6 +1096,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
     ]);
     setLatest(data ?? null);
     setFeePayment((feeRow ?? null) as Payment | null);
+    // Eligibility is always read from the server, never from the browser.
+    try { setEligibility(await getWithdrawalEligibility() as typeof eligibility); } catch { /* keep the previous value */ }
     setChecked(true);
   };
 
@@ -1197,11 +1200,38 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const enteredBase = Math.round(toBaseAmount(Number(form.amount) || 0) * 100) / 100;
   const validEntry = enteredBase > 0 && enteredBase >= minWithdrawal && enteredBase <= eligible;
 
+  // Verify is only possible with a bank chosen and exactly ten digits entered.
+  const canVerify = form.bankCode.length > 0 && /^\d{10}$/.test(form.accountNumber);
+  // Submit stays locked until every requirement is satisfied.
+  const verificationCurrent = !!verified && verified.bankCode === form.bankCode && verified.accountNumber === form.accountNumber;
+  const canSubmit = !busy && canVerify && verificationCurrent && ownerConfirmed && validEntry && form.nexoraCode.trim().length > 0;
+
+
+
 
   const status = latest?.status ?? "";
   const locked = checked && (status === "pending" || status === "under_review");
   const approved = checked && (status === "approved" || status === "completed" || status === "paid");
   const rejected = checked && status === "rejected";
+
+  // Withdrawals stay locked until the order/car plan payment has been approved by an administrator.
+  if (eligibility && !eligibility.withdrawalEnabled && !locked && !approved) {
+    return (
+      <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
+        <div>
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-warning/10"><ShieldCheck className="size-8 text-warning" /></span>
+          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal Not Available Yet</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+            {eligibility.codePaymentApproved
+              ? "Your code payment has been approved. To start earning and become eligible to withdraw, please go to your Dashboard and place an order."
+              : "Your Nexora code payment has not been approved yet. Once it is approved, place an order from your Dashboard to become eligible to withdraw."}
+          </p>
+          {eligibility.orderPaymentPending && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Your order payment is under review. Withdrawals open as soon as an administrator approves it.</p>}
+          <Button asChild size="lg" className="mt-6 w-full"><Link to="/dashboard">Go to Dashboard <ArrowRight /></Link></Button>
+        </div>
+      </div>
+    );
+  }
 
   if (locked && feeGate) {
     const feeStatus = feePayment?.status ?? "";
@@ -1355,8 +1385,27 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
           <Input id="wd-code" className="h-10" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
           <p className="mt-1.5 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(codePrice)}.</p>
         </div>
-        <Button type="submit" disabled={busy} className="h-10 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
+        <Button type="submit" disabled={!canSubmit} className="h-10 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
       </form>
+
+      <Dialog open={confirmOpen} onOpenChange={(open) => { if (!busy) setConfirmOpen(open); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-lg">Confirm Withdrawal</DialogTitle>
+            <DialogDescription>Please confirm that these details are correct.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1 rounded-xl border border-border/70 bg-secondary/50 p-4 text-xs text-muted-foreground">
+            <div className="flex justify-between gap-3"><span>Bank</span><span className="font-semibold text-foreground">{verified?.bankName}</span></div>
+            <div className="flex justify-between gap-3"><span>Account Name</span><span className="font-semibold text-foreground">{verified?.accountName}</span></div>
+            <div className="flex justify-between gap-3"><span>Account Number</span><span className="font-semibold text-foreground">••••••{verified?.accountNumber.slice(-4)}</span></div>
+            <div className="flex justify-between gap-3"><span>Amount</span><span className="font-semibold text-foreground">{money(enteredBase)}</span></div>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button className="flex-1" disabled={busy} onClick={() => void submit()}>{busy ? "Submitting…" : "Confirm Withdrawal"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

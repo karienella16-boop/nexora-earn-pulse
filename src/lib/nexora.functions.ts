@@ -218,11 +218,41 @@ export const verifyBankAccount = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Withdrawal eligibility is decided in the database only.
+ * Code payment approved alone is never enough — an approved car/order plan payment is required too.
+ */
+async function readWithdrawalEligibility(client: AnyClient, userId: string) {
+  const { data } = await client.from("payments").select("kind, status").eq("user_id", userId);
+  const rows = (data ?? []) as { kind: string; status: string }[];
+  const has = (kind: string, status: string) => rows.some((row) => row.kind === kind && row.status === status);
+  const codePaymentApproved = has("deposit", "approved");
+  const orderPaymentApproved = has("car_plan", "approved");
+  return {
+    codePaymentApproved,
+    codePaymentPending: has("deposit", "pending"),
+    orderPaymentApproved,
+    orderPaymentPending: has("car_plan", "pending"),
+    withdrawalEnabled: codePaymentApproved && orderPaymentApproved,
+  };
+}
+
+export const getWithdrawalEligibility = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => readWithdrawalEligibility(context.supabase as AnyClient, context.userId));
+
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => withdrawalInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    // Hard gate: withdrawals stay locked until an administrator approves an order/car plan payment.
+    const eligibility = await readWithdrawalEligibility(supabase as AnyClient, userId);
+    if (!eligibility.withdrawalEnabled) {
+      throw new Error("Withdrawal Not Available Yet. Place an order from your Dashboard and wait for it to be approved.");
+    }
+
     const submittedCode = data.nexoraCode.trim().toUpperCase();
     const { supabaseAdmin: rawCodeAdmin } = await import("@/integrations/supabase/client.server");
     const codeAdmin = rawCodeAdmin as AnyClient;
@@ -394,9 +424,32 @@ export const adminListUsers = createServerFn({ method: "POST" })
     const { data: profiles } = await query;
     const ids = (profiles ?? []).map((row: any) => row.id);
     const { data: wallets } = ids.length ? await supabaseAdmin.from("wallets").select("user_id, available_balance, withdrawable_balance").in("user_id", ids) : { data: [] };
+    const { data: payRows } = ids.length ? await supabaseAdmin.from("payments").select("user_id, kind, status").in("user_id", ids) : { data: [] };
+    const { data: wdRows } = ids.length ? await supabaseAdmin.from("withdrawals").select("user_id, status, created_at").in("user_id", ids).order("created_at", { ascending: false }) : { data: [] };
+
+    const stateOf = (userId: string, kind: string) => {
+      const mine = (payRows ?? []).filter((p: any) => p.user_id === userId && p.kind === kind);
+      if (mine.some((p: any) => p.status === "approved")) return "approved";
+      if (mine.some((p: any) => p.status === "pending")) return "pending";
+      if (mine.some((p: any) => p.status === "rejected")) return "rejected";
+      return "none";
+    };
+
     return (profiles ?? []).map((row: any) => {
       const wallet = (wallets ?? []).find((item: any) => item.user_id === row.id);
-      return { ...row, available_balance: Number(wallet?.available_balance ?? 0), withdrawable_balance: Number(wallet?.withdrawable_balance ?? 0) };
+      const codePayment = stateOf(row.id, "deposit");
+      const orderPayment = stateOf(row.id, "car_plan");
+      const enabled = codePayment === "approved" && orderPayment === "approved";
+      const latestWithdrawal = (wdRows ?? []).find((w: any) => w.user_id === row.id);
+      return {
+        ...row,
+        available_balance: Number(wallet?.available_balance ?? 0),
+        withdrawable_balance: Number(wallet?.withdrawable_balance ?? 0),
+        code_payment_status: codePayment,
+        order_payment_status: orderPayment,
+        withdrawal_status: latestWithdrawal?.status ?? (enabled ? "enabled" : "locked"),
+        withdrawal_enabled: enabled,
+      };
     });
   });
 
@@ -503,7 +556,24 @@ export const adminListWithdrawals = createServerFn({ method: "GET" })
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
     const { data } = await supabaseAdmin.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(100);
-    return data ?? [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rows = (data ?? []) as any[];
+    const ids = Array.from(new Set(rows.map((row) => String(row["user_id"]))));
+    if (!ids.length) return rows;
+
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids);
+    const names = new Map((profiles ?? []).map((p: { id: string; first_name?: string; last_name?: string }) => [p.id, `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()]));
+    const emails = new Map<string, string>();
+    await Promise.all(ids.map(async (id) => {
+      const { data: user } = await supabaseAdmin.auth.admin.getUserById(id);
+      if (user?.user?.email) emails.set(id, user.user.email);
+    }));
+
+    return rows.map((row) => ({
+      ...row,
+      member_name: names.get(String(row["user_id"])) || "Nexora member",
+      member_email: emails.get(String(row["user_id"])) || "",
+    }));
   });
 
 export const adminReviewWithdrawal = createServerFn({ method: "POST" })
