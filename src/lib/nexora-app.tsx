@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { acknowledgePaymentApproval, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
+import { acknowledgePaymentApproval, getWithdrawalEligibility, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
