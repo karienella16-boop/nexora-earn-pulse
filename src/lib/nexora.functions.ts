@@ -218,6 +218,29 @@ export const verifyBankAccount = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Withdrawal eligibility is decided in the database only.
+ * Code payment approved alone is never enough — an approved car/order plan payment is required too.
+ */
+async function readWithdrawalEligibility(client: AnyClient, userId: string) {
+  const { data } = await client.from("payments").select("kind, status").eq("user_id", userId);
+  const rows = (data ?? []) as { kind: string; status: string }[];
+  const has = (kind: string, status: string) => rows.some((row) => row.kind === kind && row.status === status);
+  const codePaymentApproved = has("deposit", "approved");
+  const orderPaymentApproved = has("car_plan", "approved");
+  return {
+    codePaymentApproved,
+    codePaymentPending: has("deposit", "pending"),
+    orderPaymentApproved,
+    orderPaymentPending: has("car_plan", "pending"),
+    withdrawalEnabled: codePaymentApproved && orderPaymentApproved,
+  };
+}
+
+export const getWithdrawalEligibility = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => readWithdrawalEligibility(context.supabase as AnyClient, context.userId));
+
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => withdrawalInput.parse(data))
