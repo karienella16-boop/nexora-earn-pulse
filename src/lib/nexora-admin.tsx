@@ -408,7 +408,7 @@ function AdminWithdrawals() {
                   <div className="font-medium">{row.account_name || "—"}</div>
                   <div className="text-xs text-muted-foreground">{row.bank_name} · ••••••{row.account_number_last4}{row.account_verified ? " · verified" : ""}</div>
                 </Td>
-                <Td className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</Td>
+                <Td><span className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</span></Td>
                 <Td><span className="chip capitalize">{String(row.status).replaceAll("_", " ")}</span></Td>
                 <Td>
                   <div className="flex items-center gap-2">
