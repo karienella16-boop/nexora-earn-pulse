@@ -424,9 +424,32 @@ export const adminListUsers = createServerFn({ method: "POST" })
     const { data: profiles } = await query;
     const ids = (profiles ?? []).map((row: any) => row.id);
     const { data: wallets } = ids.length ? await supabaseAdmin.from("wallets").select("user_id, available_balance, withdrawable_balance").in("user_id", ids) : { data: [] };
+    const { data: payRows } = ids.length ? await supabaseAdmin.from("payments").select("user_id, kind, status").in("user_id", ids) : { data: [] };
+    const { data: wdRows } = ids.length ? await supabaseAdmin.from("withdrawals").select("user_id, status, created_at").in("user_id", ids).order("created_at", { ascending: false }) : { data: [] };
+
+    const stateOf = (userId: string, kind: string) => {
+      const mine = (payRows ?? []).filter((p: any) => p.user_id === userId && p.kind === kind);
+      if (mine.some((p: any) => p.status === "approved")) return "approved";
+      if (mine.some((p: any) => p.status === "pending")) return "pending";
+      if (mine.some((p: any) => p.status === "rejected")) return "rejected";
+      return "none";
+    };
+
     return (profiles ?? []).map((row: any) => {
       const wallet = (wallets ?? []).find((item: any) => item.user_id === row.id);
-      return { ...row, available_balance: Number(wallet?.available_balance ?? 0), withdrawable_balance: Number(wallet?.withdrawable_balance ?? 0) };
+      const codePayment = stateOf(row.id, "deposit");
+      const orderPayment = stateOf(row.id, "car_plan");
+      const enabled = codePayment === "approved" && orderPayment === "approved";
+      const latestWithdrawal = (wdRows ?? []).find((w: any) => w.user_id === row.id);
+      return {
+        ...row,
+        available_balance: Number(wallet?.available_balance ?? 0),
+        withdrawable_balance: Number(wallet?.withdrawable_balance ?? 0),
+        code_payment_status: codePayment,
+        order_payment_status: orderPayment,
+        withdrawal_status: latestWithdrawal?.status ?? (enabled ? "enabled" : "locked"),
+        withdrawal_enabled: enabled,
+      };
     });
   });
 
