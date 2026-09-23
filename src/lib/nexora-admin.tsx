@@ -397,13 +397,18 @@ function AdminWithdrawals() {
       <div className="flex flex-wrap gap-2">{["all", "pending", "under_review", "approved", "rejected"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item.replaceAll("_", " ")}</Button>)}</div>
       <Panel>
         <table className="w-full min-w-[980px] text-sm">
-          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Reference</Th><Th>Amount</Th><Th>Destination</Th><Th>Status</Th><Th>Review</Th></tr></thead>
+          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Reference</Th><Th>Amount</Th><Th>Verified account</Th><Th>Date</Th><Th>Status</Th><Th>Review</Th></tr></thead>
           <tbody className="divide-y divide-border/70">
             {visible.map((row) => (
               <tr key={row.id}>
+                <Td><div className="font-medium">{row.member_name}</div><div className="text-xs text-muted-foreground">{row.member_email}</div></Td>
                 <Td>{row.reference}</Td>
-                <Td>{money(row.amount)}</Td>
-                <Td>{row.bank_name} ****{row.account_number_last4}</Td>
+                <Td>{money(row.amount)} <span className="text-xs text-muted-foreground">{row.currency}</span></Td>
+                <Td>
+                  <div className="font-medium">{row.account_name || "—"}</div>
+                  <div className="text-xs text-muted-foreground">{row.bank_name} · ••••••{row.account_number_last4}{row.account_verified ? " · verified" : ""}</div>
+                </Td>
+                <Td className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</Td>
                 <Td><span className="chip capitalize">{String(row.status).replaceAll("_", " ")}</span></Td>
                 <Td>
                   <div className="flex items-center gap-2">
