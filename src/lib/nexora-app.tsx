@@ -1096,6 +1096,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
     ]);
     setLatest(data ?? null);
     setFeePayment((feeRow ?? null) as Payment | null);
+    // Eligibility is always read from the server, never from the browser.
+    try { setEligibility(await getWithdrawalEligibility() as typeof eligibility); } catch { /* keep the previous value */ }
     setChecked(true);
   };
 
