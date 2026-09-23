@@ -533,7 +533,8 @@ export const adminListWithdrawals = createServerFn({ method: "GET" })
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
     const { data } = await supabaseAdmin.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(100);
-    const rows = (data ?? []) as Record<string, unknown>[];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rows = (data ?? []) as any[];
     const ids = Array.from(new Set(rows.map((row) => String(row["user_id"]))));
     if (!ids.length) return rows;
 
