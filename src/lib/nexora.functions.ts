@@ -246,6 +246,13 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
   .inputValidator((data) => withdrawalInput.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    // Hard gate: withdrawals stay locked until an administrator approves an order/car plan payment.
+    const eligibility = await readWithdrawalEligibility(supabase as AnyClient, userId);
+    if (!eligibility.withdrawalEnabled) {
+      throw new Error("Withdrawal Not Available Yet. Place an order from your Dashboard and wait for it to be approved.");
+    }
+
     const submittedCode = data.nexoraCode.trim().toUpperCase();
     const { supabaseAdmin: rawCodeAdmin } = await import("@/integrations/supabase/client.server");
     const codeAdmin = rawCodeAdmin as AnyClient;
