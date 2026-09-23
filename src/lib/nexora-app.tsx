@@ -1363,8 +1363,27 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
           <Input id="wd-code" className="h-10" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
           <p className="mt-1.5 text-xs text-muted-foreground">Don’t have one? <Link to="/nexora-code" className="text-primary">Buy your Nexora code</Link> for {money(codePrice)}.</p>
         </div>
-        <Button type="submit" disabled={busy} className="h-10 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
+        <Button type="submit" disabled={!canSubmit} className="h-10 w-full">{busy ? "Submitting…" : "Withdraw"}<ShieldCheck /></Button>
       </form>
+
+      <Dialog open={confirmOpen} onOpenChange={(open) => { if (!busy) setConfirmOpen(open); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-lg">Confirm Withdrawal</DialogTitle>
+            <DialogDescription>Please confirm that these details are correct.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1 rounded-xl border border-border/70 bg-secondary/50 p-4 text-xs text-muted-foreground">
+            <div className="flex justify-between gap-3"><span>Bank</span><span className="font-semibold text-foreground">{verified?.bankName}</span></div>
+            <div className="flex justify-between gap-3"><span>Account Name</span><span className="font-semibold text-foreground">{verified?.accountName}</span></div>
+            <div className="flex justify-between gap-3"><span>Account Number</span><span className="font-semibold text-foreground">••••••{verified?.accountNumber.slice(-4)}</span></div>
+            <div className="flex justify-between gap-3"><span>Amount</span><span className="font-semibold text-foreground">{money(enteredBase)}</span></div>
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button className="flex-1" disabled={busy} onClick={() => void submit()}>{busy ? "Submitting…" : "Confirm Withdrawal"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
