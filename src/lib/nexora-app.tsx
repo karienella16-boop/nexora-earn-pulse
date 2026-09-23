@@ -1211,6 +1211,25 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const approved = checked && (status === "approved" || status === "completed" || status === "paid");
   const rejected = checked && status === "rejected";
 
+  // Withdrawals stay locked until the order/car plan payment has been approved by an administrator.
+  if (eligibility && !eligibility.withdrawalEnabled && !locked && !approved) {
+    return (
+      <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
+        <div>
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-warning/10"><ShieldCheck className="size-8 text-warning" /></span>
+          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal Not Available Yet</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
+            {eligibility.codePaymentApproved
+              ? "Your code payment has been approved. To start earning and become eligible to withdraw, please go to your Dashboard and place an order."
+              : "Your Nexora code payment has not been approved yet. Once it is approved, place an order from your Dashboard to become eligible to withdraw."}
+          </p>
+          {eligibility.orderPaymentPending && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Your order payment is under review. Withdrawals open as soon as an administrator approves it.</p>}
+          <Button asChild size="lg" className="mt-6 w-full"><Link to="/dashboard">Go to Dashboard <ArrowRight /></Link></Button>
+        </div>
+      </div>
+    );
+  }
+
   if (locked && feeGate) {
     const feeStatus = feePayment?.status ?? "";
     return (
