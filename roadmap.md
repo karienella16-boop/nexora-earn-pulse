@@ -6,3 +6,7 @@
 - [x] Add iPhone Safari installation guidance and Home Screen metadata
 - [x] Harden real admin Web Push registration, testing, and payment deep links
 - [x] Make payment approval atomic to prevent duplicate credits
+## Withdrawal eligibility gate (new)
+- [ ] Server-side check: withdrawals only when an approved Nexora code payment AND an approved car/order plan payment both exist.
+- [ ] Locked withdrawal screen: "Withdrawal Not Available Yet" + Go to Dashboard button.
+- [ ] Admin user view: code payment / order payment / withdrawal status labels.
