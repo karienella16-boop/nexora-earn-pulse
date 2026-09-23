@@ -533,7 +533,23 @@ export const adminListWithdrawals = createServerFn({ method: "GET" })
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
     const { data } = await supabaseAdmin.from("withdrawals").select("*").order("created_at", { ascending: false }).limit(100);
-    return data ?? [];
+    const rows = (data ?? []) as Record<string, unknown>[];
+    const ids = Array.from(new Set(rows.map((row) => String(row["user_id"]))));
+    if (!ids.length) return rows;
+
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids);
+    const names = new Map((profiles ?? []).map((p: { id: string; first_name?: string; last_name?: string }) => [p.id, `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()]));
+    const emails = new Map<string, string>();
+    await Promise.all(ids.map(async (id) => {
+      const { data: user } = await supabaseAdmin.auth.admin.getUserById(id);
+      if (user?.user?.email) emails.set(id, user.user.email);
+    }));
+
+    return rows.map((row) => ({
+      ...row,
+      member_name: names.get(String(row["user_id"])) || "Nexora member",
+      member_email: emails.get(String(row["user_id"])) || "",
+    }));
   });
 
 export const adminReviewWithdrawal = createServerFn({ method: "POST" })
