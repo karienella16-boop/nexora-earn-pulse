@@ -1060,6 +1060,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const [verifyError, setVerifyError] = useState("");
   const [ownerConfirmed, setOwnerConfirmed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [eligibility, setEligibility] = useState<{ codePaymentApproved: boolean; orderPaymentApproved: boolean; orderPaymentPending: boolean; withdrawalEnabled: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
