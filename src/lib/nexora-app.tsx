@@ -1197,6 +1197,14 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const enteredBase = Math.round(toBaseAmount(Number(form.amount) || 0) * 100) / 100;
   const validEntry = enteredBase > 0 && enteredBase >= minWithdrawal && enteredBase <= eligible;
 
+  // Verify is only possible with a bank chosen and exactly ten digits entered.
+  const canVerify = form.bankCode.length > 0 && /^\d{10}$/.test(form.accountNumber);
+  // Submit stays locked until every requirement is satisfied.
+  const verificationCurrent = !!verified && verified.bankCode === form.bankCode && verified.accountNumber === form.accountNumber;
+  const canSubmit = !busy && canVerify && verificationCurrent && ownerConfirmed && validEntry && form.nexoraCode.trim().length > 0;
+
+
+
 
   const status = latest?.status ?? "";
   const locked = checked && (status === "pending" || status === "under_review");
