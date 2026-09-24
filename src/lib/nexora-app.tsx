@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { acknowledgePaymentApproval, getWithdrawalEligibility, listNigerianBanks, requestWithdrawal, submitPayment, verifyBankAccount } from "@/lib/nexora.functions";
+import { acknowledgePaymentApproval, getWithdrawalEligibility, requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
@@ -503,7 +503,7 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "portal" && <MemberPortal payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
@@ -1048,36 +1048,28 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
   );
 }
 
-function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: { wallet: Wallet; codePrice: number; minWithdrawal: number; methods: PaymentMethod[]; feeAmount: number }) {
-  // available_balance from the database is the single source of truth for withdrawable funds.
-  const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
+const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Bank", "Moniepoint MFB", "OPay", "PalmPay", "Parallex Bank", "Polaris Bank", "Providus Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
 
-  const [form, setForm] = useState({ accountNumber: "", bankCode: "", bankName: "", amount: "", nexoraCode: "" });
-  const [banks, setBanks] = useState<BankOption[]>([]);
-  const [banksError, setBanksError] = useState("");
-  const [verifying, setVerifying] = useState(false);
-  const [verified, setVerified] = useState<{ accountName: string; bankName: string; bankCode: string; accountNumber: string } | null>(null);
-  const [verifyError, setVerifyError] = useState("");
-  const [ownerConfirmed, setOwnerConfirmed] = useState(false);
+type Eligibility = { codePaymentApproved: boolean; orderPaymentApproved: boolean; orderPaymentPending: boolean; withdrawalEnabled: boolean };
+
+function WithdrawPage({ wallet, codePrice, minWithdrawal, payments }: { wallet: Wallet; codePrice: number; minWithdrawal: number; payments: Payment[] }) {
+  const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
+  const [form, setForm] = useState({ accountNumber: "", accountName: "", bankName: "", amount: "", nexoraCode: "" });
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [eligibility, setEligibility] = useState<{ codePaymentApproved: boolean; orderPaymentApproved: boolean; orderPaymentPending: boolean; withdrawalEnabled: boolean } | null>(null);
+  // Initial eligibility comes from the payment records the app already loaded from the database
+  // before this page rendered, so the correct screen appears instantly. The server re-checks below
+  // and enforces it again on every withdrawal request.
+  const [eligibility, setEligibility] = useState<Eligibility>(() => {
+    const has = (kind: string, status: string) => payments.some((p) => p.kind === kind && p.status === status);
+    const code = has("deposit", "approved");
+    const order = has("car_plan", "approved");
+    return { codePaymentApproved: code, orderPaymentApproved: order, orderPaymentPending: has("car_plan", "pending"), withdrawalEnabled: code && order };
+  });
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
   const [checked, setChecked] = useState(false);
   const [fullAmount, setFullAmount] = useState<string | null>(null);
-  const [feePayment, setFeePayment] = useState<Payment | null>(null);
-  const [feeGate, setFeeGate] = useState(false);
-  const [feeReceipt, setFeeReceipt] = useState<File | null>(null);
-  const [feeBusy, setFeeBusy] = useState(false);
-  const pay = usePayMode();
-  const feeMethod = methods[0] ?? null;
-  const feeAccount = {
-    number: feeMethod?.account_number || NEXORA_CODE_ACCOUNT.number,
-    bank: feeMethod?.bank_name || NEXORA_CODE_ACCOUNT.bank,
-    name: feeMethod?.account_name || NEXORA_CODE_ACCOUNT.name,
-  };
 
-  /** Always read the current balance straight from the database. */
   const fetchAvailable = async (userId: string) => {
     const { data } = await supabase.from("wallets").select("available_balance").eq("user_id", userId).maybeSingle();
     const value = Number(data?.available_balance);
@@ -1089,15 +1081,12 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const load = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setChecked(true); return; }
-    const [{ data }, { data: feeRow }] = await Promise.all([
+    const [{ data }] = await Promise.all([
       supabase.from("withdrawals").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("payments").select("*").eq("user_id", user.id).eq("kind", "withdrawal_fee").order("created_at", { ascending: false }).limit(1).maybeSingle(),
       fetchAvailable(user.id),
     ]);
     setLatest(data ?? null);
-    setFeePayment((feeRow ?? null) as Payment | null);
-    // Eligibility is always read from the server, never from the browser.
-    try { setEligibility(await getWithdrawalEligibility() as typeof eligibility); } catch { /* keep the previous value */ }
+    try { setEligibility(await getWithdrawalEligibility() as Eligibility); } catch { /* keep the database-loaded value */ }
     setChecked(true);
   };
 
@@ -1107,86 +1096,29 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
     return () => clearInterval(timer);
   }, []);
 
-  useHideBack(checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review"));
-
-  // After three seconds on the pending screen, show the withdrawal approval fee step.
-  const pendingReview = checked && ((latest?.status ?? "") === "pending" || (latest?.status ?? "") === "under_review");
-  useEffect(() => {
-    if (!pendingReview) { setFeeGate(false); return; }
-    const timer = window.setTimeout(() => setFeeGate(true), 3000);
-    return () => window.clearTimeout(timer);
-  }, [pendingReview, latest?.id]);
-
-  const submitFee = async () => {
-    if (!feeMethod) { toast.error("No payment account is available right now"); return; }
-    if (!feeReceipt) { toast.error("Upload your payment receipt"); return; }
-    setFeeBusy(true);
-    try {
-      const path = await uploadReceipt(feeReceipt);
-      await submitPayment({ data: { kind: "withdrawal_fee", paymentMethodId: feeMethod.id, amount: feeAmount, reference: autoReference("WFEE"), receiptPath: path } });
-      setFeeReceipt(null);
-      await load();
-      toast.success("Receipt uploaded. Your withdrawal approval fee is under review.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
-    }
-    setFeeBusy(false);
-  };
+  const status = latest?.status ?? "";
+  const locked = checked && (status === "pending" || status === "under_review");
+  const approved = checked && (status === "approved" || status === "completed" || status === "paid");
+  const rejected = checked && status === "rejected";
+  useHideBack(locked);
 
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
-
-  // Load the Nigerian bank list (official bank codes) once.
-  useEffect(() => {
-    void (async () => {
-      try { setBanks(await listNigerianBanks() as BankOption[]); setBanksError(""); }
-      catch { setBanksError("Bank list is unavailable right now. Please try again shortly."); }
-    })();
-  }, []);
-
-  // Any change to the bank or account number invalidates a previous verification.
-  const resetVerification = () => { setVerified(null); setVerifyError(""); setOwnerConfirmed(false); };
-
-  const verify = async () => {
-    if (verifying) return;
-    setVerifying(true);
-    setVerifyError("");
-    setVerified(null);
-    setOwnerConfirmed(false);
-    try {
-      const result = await verifyBankAccount({ data: { bankCode: form.bankCode, bankName: form.bankName, accountNumber: form.accountNumber } }) as { accountName: string };
-      setVerified({ accountName: result.accountName, bankName: form.bankName, bankCode: form.bankCode, accountNumber: form.accountNumber });
-    } catch (error) {
-      setVerifyError(error instanceof Error ? error.message : "Unable to verify this account. Please check the bank and account number and try again.");
-    }
-    setVerifying(false);
-  };
 
   const submit = async () => {
     if (busy) return;
     const entered = Number(form.amount);
     if (!Number.isFinite(entered) || entered <= 0) { toast.error("Enter a valid withdrawal amount"); return; }
-    if (!verified || !ownerConfirmed) { toast.error("Verify your bank account and confirm it belongs to you"); return; }
-
     setBusy(true);
     try {
-      // Re-read the authoritative balance right before submitting so the check never uses stale data.
       const { data: { user } } = await supabase.auth.getUser();
       const fresh = user ? await fetchAvailable(user.id) : null;
-      if (fresh === null) { toast.error("Unable to verify your available balance. Please try again."); setBusy(false); return; }
-
-      // The member types the amount in their own currency; balances are stored in the base currency.
-      // "Withdraw all" submits the exact stored balance so display rounding can never block it.
-      const amount = fullAmount !== null && form.amount === fullAmount
-        ? fresh
-        : Math.round(toBaseAmount(entered) * 100) / 100;
-
+      if (fresh === null) { toast.error("Unable to check your available balance. Please try again."); setBusy(false); return; }
+      const amount = fullAmount !== null && form.amount === fullAmount ? fresh : Math.round(toBaseAmount(entered) * 100) / 100;
       if (amount < minWithdrawal) { toast.error(`Minimum withdrawal amount is ${money(minWithdrawal)}.`); setBusy(false); return; }
       if (amount > fresh) { toast.error("Amount is higher than your available balance."); setBusy(false); return; }
-
-      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), bankCode: form.bankCode.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim(), confirmedOwner: true } });
+      await requestWithdrawal({ data: { amount, bankName: form.bankName.trim(), accountName: form.accountName.trim(), accountNumber: form.accountNumber.trim(), nexoraCode: form.nexoraCode.trim() } });
       toast.success("Withdrawal request submitted successfully. Your request is now under review.");
-      setForm({ accountNumber: "", bankCode: "", bankName: "", amount: "", nexoraCode: "" });
-      resetVerification();
+      setForm({ accountNumber: "", accountName: "", bankName: "", amount: "", nexoraCode: "" });
       setConfirmOpen(false);
       setFullAmount(null);
       await load();
@@ -1199,81 +1131,31 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
   const eligible = available ?? 0;
   const enteredBase = Math.round(toBaseAmount(Number(form.amount) || 0) * 100) / 100;
   const validEntry = enteredBase > 0 && enteredBase >= minWithdrawal && enteredBase <= eligible;
+  const canSubmit = !busy && form.bankName.length > 0 && /^\d{10}$/.test(form.accountNumber) && form.accountName.trim().length >= 2 && validEntry && form.nexoraCode.trim().length > 0;
 
-  // Verify is only possible with a bank chosen and exactly ten digits entered.
-  const canVerify = form.bankCode.length > 0 && /^\d{10}$/.test(form.accountNumber);
-  // Submit stays locked until every requirement is satisfied.
-  const verificationCurrent = !!verified && verified.bankCode === form.bankCode && verified.accountNumber === form.accountNumber;
-  const canSubmit = !busy && canVerify && verificationCurrent && ownerConfirmed && validEntry && form.nexoraCode.trim().length > 0;
-
-
-
-
-  const status = latest?.status ?? "";
-  const locked = checked && (status === "pending" || status === "under_review");
-  const approved = checked && (status === "approved" || status === "completed" || status === "paid");
-  const rejected = checked && status === "rejected";
-
-  // Withdrawals stay locked until the order/car plan payment has been approved by an administrator.
-  if (eligibility && !eligibility.withdrawalEnabled && !locked && !approved) {
+  // 1. No approved Nexora code: block the whole page.
+  if (!eligibility.codePaymentApproved && !locked && !approved) {
     return (
       <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
         <div>
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-warning/10"><ShieldCheck className="size-8 text-warning" /></span>
-          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal Not Available Yet</h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            {eligibility.codePaymentApproved
-              ? "Your code payment has been approved. To start earning and become eligible to withdraw, please go to your Dashboard and place an order."
-              : "Your Nexora code payment has not been approved yet. Once it is approved, place an order from your Dashboard to become eligible to withdraw."}
-          </p>
-          {eligibility.orderPaymentPending && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Your order payment is under review. Withdrawals open as soon as an administrator approves it.</p>}
-          <Button asChild size="lg" className="mt-6 w-full"><Link to="/dashboard">Go to Dashboard <ArrowRight /></Link></Button>
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10"><LockKeyhole className="size-8 text-primary" /></span>
+          <h1 className="mt-5 font-heading text-xl font-bold leading-8">Buy your Nexora code before you can be able to access the withdrawal page</h1>
+          <Button asChild size="lg" className="mt-6 w-full"><Link to="/nexora-code">Buy Nexora Code <ArrowRight /></Link></Button>
         </div>
       </div>
     );
   }
 
-  if (locked && feeGate) {
-    const feeStatus = feePayment?.status ?? "";
+  // 2. Code approved, order not approved yet.
+  if (!eligibility.withdrawalEnabled && !locked && !approved) {
     return (
-      <div className="mx-auto max-w-xl space-y-5">
-        <PageHeader eyebrow="FINAL STEP" title="Pay for your withdrawal approval" text={`A one-time approval fee of ${money(feeAmount)} is required before your withdrawal of ${money(latest?.amount)} can be released.`} />
-        {feeStatus === "pending" ? (
-          <div className="surface p-6 text-center">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
-            <h2 className="mt-5 font-heading text-xl font-bold">Approval fee under review</h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">We received your receipt for {money(feePayment?.amount)}. Your withdrawal is released as soon as an administrator confirms this payment.</p>
-            <Button variant="outline" className="mt-6" onClick={() => void load()}>Refresh status</Button>
-          </div>
-        ) : (
-          <>
-            <div className="surface p-6">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Amount to pay</p>
-              <p className="mt-1 font-heading text-3xl font-bold">{money(feeAmount)}</p>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">Step 1 — transfer the exact amount to the account below. Step 2 — upload your payment receipt. This fee is paid directly and is never taken from your withdrawal balance.</p>
-              {pay.crypto ? (
-                <div className="mt-6"><CryptoDetails address={pay.address} /></div>
-              ) : (
-                <div className="mt-6 rounded-xl border border-border/70 bg-muted/40 p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account details to pay to</p>
-                  <div className="mt-4 divide-y divide-border/70">
-                    <div className="pb-3"><DetailRow label="Account number" value={feeAccount.number} /></div>
-                    <div className="py-3"><DetailRow label="Bank name" value={feeAccount.bank} /></div>
-                    <div className="pt-3"><DetailRow label="Account name" value={feeAccount.name} /></div>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="surface space-y-5 p-6">
-              {feeStatus === "rejected" && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{feePayment?.rejection_reason || "An administrator could not confirm this payment."} Upload a new receipt below.</p>}
-              <h2 className="font-heading text-lg font-semibold">Upload payment receipt</h2>
-              <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={feeReceipt} onChange={setFeeReceipt} /></div>
-              <Button onClick={submitFee} disabled={feeBusy} size="lg" className="h-10 w-full">{feeBusy ? "Submitting…" : "Submit receipt"} <ArrowRight /></Button>
-              <p className="text-xs leading-5 text-muted-foreground">Uploading a receipt does not approve your withdrawal automatically. An administrator reviews every payment.</p>
-            </div>
-          </>
-        )}
-        <Button variant="ghost" size="sm" className="w-full" onClick={() => setFeeGate(false)}>Back to withdrawal status</Button>
+      <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
+        <div>
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10"><ShieldCheck className="size-8 text-primary" /></span>
+          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal is not available yet.</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">Please go to your Dashboard and place an order so you can start earning and withdraw your balance.</p>
+          <Button asChild size="lg" className="mt-6 w-full"><Link to="/dashboard">Go to Dashboard <ArrowRight /></Link></Button>
+        </div>
       </div>
     );
   }
@@ -1287,7 +1169,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
           </span>
           <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal under review</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your request of <span className="font-semibold text-foreground">{money(latest?.amount)}</span> to {latest?.bank_name} · {latest?.account_number_last4} is being verified.
+            Your request of <span className="font-semibold text-foreground">{money(latest?.amount)}</span> to {latest?.bank_name} · {latest?.account_number_last4} is being reviewed.
           </p>
           <p className="mt-3 text-xs text-muted-foreground">This page updates automatically once a decision is made. You can’t start another withdrawal until then.</p>
           {latest?.admin_note && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Note: {latest.admin_note}</p>}
@@ -1330,45 +1212,19 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
         <h2 className="font-heading text-base font-semibold">Withdrawal details</h2>
         <div>
           <label className="field-label" htmlFor="wd-bank">Select bank</label>
-          <select
-            id="wd-bank"
-            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            value={form.bankCode}
-            onChange={(e) => {
-              const bank = banks.find((item) => item.code === e.target.value);
-              resetVerification();
-              setForm({ ...form, bankCode: bank?.code ?? "", bankName: bank?.name ?? "" });
-            }}
-            required
-          >
-            <option value="">{banks.length ? "Select your bank" : "Loading banks…"}</option>
-            {banks.map((bank) => <option key={`${bank.code}-${bank.name}`} value={bank.code}>{bank.name}</option>)}
+          <select id="wd-bank" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} required>
+            <option value="">Select your bank</option>
+            {NIGERIAN_BANKS.map((bank) => <option key={bank} value={bank}>{bank}</option>)}
           </select>
-          {banksError && <p className="mt-1.5 text-xs text-destructive">{banksError}</p>}
         </div>
         <div>
           <label className="field-label" htmlFor="wd-account-number">Account number</label>
-          <Input id="wd-account-number" className="h-10" inputMode="numeric" maxLength={10} value={form.accountNumber} onChange={(e) => { resetVerification(); setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }); }} placeholder="10 digit account number" required />
+          <Input id="wd-account-number" className="h-10" inputMode="numeric" maxLength={10} value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="10 digit account number" required />
         </div>
-
-        <Button type="button" variant="secondary" className="h-10 w-full" disabled={!canVerify || verifying} onClick={() => void verify()}>
-          {verifying ? "Verifying account…" : "Verify account"}
-        </Button>
-        {verifyError && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">{verifyError}</p>}
-        {verified && (
-          <div className="rounded-xl border border-success/40 bg-success/5 p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold text-success"><CircleCheck className="size-4" /> Account Verified</p>
-            <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-              <p>Account Name: <span className="font-semibold text-foreground">{verified.accountName}</span></p>
-              <p>Bank: <span className="font-semibold text-foreground">{verified.bankName}</span></p>
-              <p>Account Number: <span className="font-semibold text-foreground">••••••{verified.accountNumber.slice(-4)}</span></p>
-            </div>
-            <label className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" className="mt-0.5 size-4 accent-[var(--color-primary)]" checked={ownerConfirmed} onChange={(e) => setOwnerConfirmed(e.target.checked)} />
-              <span>I confirm that this bank account belongs to me.</span>
-            </label>
-          </div>
-        )}
+        <div>
+          <label className="field-label" htmlFor="wd-account-name">Account name</label>
+          <Input id="wd-account-name" className="h-10" value={form.accountName} onChange={set("accountName")} placeholder="Name on the bank account" required />
+        </div>
         <div>
           <div className="flex items-center justify-between"><label className="field-label" htmlFor="wd-amount">Amount</label><button type="button" className="text-xs font-semibold text-primary" onClick={() => { const value = String(Math.floor(eligible * display.rate)); setFullAmount(value); setForm({ ...form, amount: value }); }}>Withdraw all</button></div>
           <Input id="wd-amount" className="h-10" inputMode="numeric" value={form.amount} onChange={(e) => { setFullAmount(null); setForm({ ...form, amount: e.target.value.replace(/\D/g, "") }); }} placeholder={`Minimum ${money(minWithdrawal)}`} required />
@@ -1379,7 +1235,6 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
             <div className="flex justify-between"><span>Minimum withdrawal</span><span>{money(minWithdrawal)}</span></div>
           </div>
         </div>
-
         <div>
           <label className="field-label" htmlFor="wd-code">Nexora code</label>
           <Input id="wd-code" className="h-10" value={form.nexoraCode} onChange={set("nexoraCode")} placeholder="Enter your Nexora code" required />
@@ -1395,9 +1250,9 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, methods, feeAmount }: 
             <DialogDescription>Please confirm that these details are correct.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1 rounded-xl border border-border/70 bg-secondary/50 p-4 text-xs text-muted-foreground">
-            <div className="flex justify-between gap-3"><span>Bank</span><span className="font-semibold text-foreground">{verified?.bankName}</span></div>
-            <div className="flex justify-between gap-3"><span>Account Name</span><span className="font-semibold text-foreground">{verified?.accountName}</span></div>
-            <div className="flex justify-between gap-3"><span>Account Number</span><span className="font-semibold text-foreground">••••••{verified?.accountNumber.slice(-4)}</span></div>
+            <div className="flex justify-between gap-3"><span>Bank</span><span className="font-semibold text-foreground">{form.bankName}</span></div>
+            <div className="flex justify-between gap-3"><span>Account Name</span><span className="font-semibold text-foreground">{form.accountName}</span></div>
+            <div className="flex justify-between gap-3"><span>Account Number</span><span className="font-semibold text-foreground">••••••{form.accountNumber.slice(-4)}</span></div>
             <div className="flex justify-between gap-3"><span>Amount</span><span className="font-semibold text-foreground">{money(enteredBase)}</span></div>
           </div>
           <div className="mt-2 flex gap-2">

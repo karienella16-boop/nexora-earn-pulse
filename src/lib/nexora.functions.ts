@@ -5,10 +5,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const withdrawalInput = z.object({
   amount: z.number().positive().max(10_000_000),
   bankName: z.string().trim().min(2).max(120),
-  bankCode: z.string().trim().min(2).max(20),
+  accountName: z.string().trim().min(2).max(120),
   accountNumber: z.string().trim().regex(/^\d{10}$/),
   nexoraCode: z.string().trim().min(1).max(60),
-  confirmedOwner: z.literal(true),
 });
 
 const VALID_NEXORA_CODE = "nexora50";
@@ -249,6 +248,9 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
 
     // Hard gate: withdrawals stay locked until an administrator approves an order/car plan payment.
     const eligibility = await readWithdrawalEligibility(supabase as AnyClient, userId);
+    if (!eligibility.codePaymentApproved) {
+      throw new Error("Buy your Nexora code before you can be able to access the withdrawal page");
+    }
     if (!eligibility.withdrawalEnabled) {
       throw new Error("Withdrawal Not Available Yet. Place an order from your Dashboard and wait for it to be approved.");
     }
@@ -260,10 +262,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
 
-    // The payout name is always resolved server-side; the browser can never supply it.
-    const { resolveAccount } = await import("./paystack.server");
-    const resolved = await resolveAccount(data.accountNumber, data.bankCode);
-    const verifiedAccountName = resolved.accountName;
+    const verifiedAccountName = data.accountName;
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
 
@@ -297,10 +296,9 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         fee: 0,
         net_amount: requested,
         bank_name: data.bankName,
-        bank_code: data.bankCode,
         account_name: verifiedAccountName,
         account_number_last4: data.accountNumber.slice(-4),
-        account_verified: true,
+        account_verified: false,
         status: "pending",
       })
       .select("id, reference, status")
