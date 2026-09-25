@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  adminAdjustBalance,
   adminDeleteCode,
   adminGetSettings,
   adminListAudit,
@@ -265,6 +266,15 @@ function AdminUsers() {
         <div className="surface space-y-4 p-6">
           <div className="flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{detail.profile?.first_name || "Member"}</h2><Button variant="ghost" onClick={() => setDetail(null)}>Close</Button></div>
           <p className="text-sm text-muted-foreground">Available {money(detail.wallet?.available_balance)} · Withdrawable {money(detail.wallet?.withdrawable_balance)} · Status {detail.profile?.account_status}</p>
+          <AdjustBalanceCard
+            userId={detail.profile?.id}
+            memberName={detail.profile?.first_name || "Member"}
+            currentBalance={Number(detail.wallet?.available_balance ?? 0)}
+            onDone={async () => {
+              setDetail(await adminUserDetail({ data: { userId: detail.profile?.id } }));
+              await load(search);
+            }}
+          />
           <div className="divide-y divide-border/70">
             {(detail.transactions ?? []).map((item: any) => (
               <div key={item.id} className="flex justify-between py-3 text-sm"><span>{item.description}</span><span className="font-medium">{money(item.amount)}</span></div>
