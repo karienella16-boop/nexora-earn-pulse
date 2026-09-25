@@ -1348,6 +1348,80 @@ function SecurityCard({ icon: Icon, title, text, action }: { icon: typeof LockKe
 
 const NEXORA_CODE_ACCOUNT = { number: "8981352927", bank: "PALMPAY", name: "KIKELOMO OLUWASANMI" };
 
+function WithdrawalFeeStep({ withdrawal, methods, feeAmount, onRefresh }: { withdrawal: Withdrawal; methods: PaymentMethod[]; feeAmount: number; onRefresh: () => void }) {
+  const method = methods[0] ?? null;
+  const account = { number: method?.account_number || NEXORA_CODE_ACCOUNT.number, bank: method?.bank_name || NEXORA_CODE_ACCOUNT.bank, name: method?.account_name || NEXORA_CODE_ACCOUNT.name };
+  const [showFee, setShowFee] = useState(false);
+  const [fee, setFee] = useState<Payment | null>(null);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadFee = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data } = await supabase.from("payments").select("*").eq("user_id", user.id).eq("kind", "withdrawal_fee").gte("created_at", withdrawal.created_at).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    setFee((data ?? null) as Payment | null);
+  };
+  useEffect(() => {
+    void loadFee();
+    const delay = window.setTimeout(() => setShowFee(true), 3000);
+    const timer = window.setInterval(() => void loadFee(), 8000);
+    return () => { window.clearTimeout(delay); window.clearInterval(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [withdrawal.id]);
+
+  const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
+  const submit = async () => {
+    if (!method) { toast.error("No payment account is available right now"); return; }
+    if (!receipt) { toast.error("Upload your payment receipt"); return; }
+    setBusy(true);
+    try {
+      const path = await uploadReceipt(receipt);
+      await submitPayment({ data: { kind: "withdrawal_fee", paymentMethodId: method.id, amount: feeAmount, reference: autoReference("WAF"), receiptPath: path } });
+      toast.success("Receipt uploaded. Waiting for approval.");
+      setReceipt(null);
+      await loadFee();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not upload receipt"); }
+    setBusy(false);
+  };
+
+  const wrap = (children: React.ReactNode) => <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center"><div className="w-full">{children}</div></div>;
+
+  if (!showFee) return wrap(<>
+    <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 shadow-glow"><span className="size-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></span>
+    <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal under review</h1>
+    <p className="mt-2 text-sm leading-6 text-muted-foreground">Your request of <span className="font-semibold text-foreground">{money(withdrawal.amount)}</span> to {withdrawal.bank_name} · {withdrawal.account_number_last4} is being reviewed.</p>
+  </>);
+
+  if (fee?.status === "approved") return wrap(<>
+    <span className="mx-auto grid size-20 place-items-center rounded-full bg-success/10"><CircleCheck className="size-10 text-success" /></span>
+    <h1 className="mt-5 font-heading text-xl font-bold">Payment approved</h1>
+    <p className="mt-2 text-sm text-muted-foreground">Your withdrawal approval payment was confirmed. Finalising your withdrawal…</p>
+    <Button size="sm" className="mt-5" onClick={onRefresh}>Continue</Button>
+  </>);
+
+  if (fee?.status === "pending") return wrap(<>
+    <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 shadow-glow"><span className="size-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></span>
+    <h1 className="mt-5 font-heading text-xl font-bold">Receipt received</h1>
+    <p className="mt-2 text-sm leading-6 text-muted-foreground">We are checking your {money(fee.amount)} approval payment. This page updates automatically once it is approved.</p>
+  </>);
+
+  return wrap(<div className="surface space-y-4 p-6 text-left">
+    <div className="text-center">
+      <h1 className="font-heading text-xl font-bold">Pay for your withdrawal approval</h1>
+      <p className="mt-2 text-3xl font-bold text-primary">{money(feeAmount)}</p>
+      {fee?.status === "rejected" && <p className="mt-2 text-xs text-destructive">Your last receipt was rejected{fee.rejection_reason ? `: ${fee.rejection_reason}` : ""}. Please upload a new one.</p>}
+    </div>
+    <div className="space-y-2 rounded-xl border border-border/70 bg-secondary/50 p-4 text-sm">
+      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Bank</span><span className="font-semibold">{account.bank}</span></div>
+      <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Account number</span><button type="button" className="font-semibold text-primary" onClick={() => void copy(account.number)}>{account.number}</button></div>
+      <div className="flex justify-between gap-3"><span className="text-muted-foreground">Account name</span><span className="font-semibold">{account.name}</span></div>
+    </div>
+    <div><p className="field-label">Payment receipt</p><ReceiptPicker receipt={receipt} onChange={setReceipt} /></div>
+    <Button onClick={() => void submit()} disabled={busy} className="h-10 w-full">{busy ? "Uploading…" : "Upload receipt"} <ArrowRight /></Button>
+  </div>);
+}
+
 function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMethod[]; price: number; payments: Payment[] }) {
   const pay = usePayMode();
   const method = methods[0] ?? null;
