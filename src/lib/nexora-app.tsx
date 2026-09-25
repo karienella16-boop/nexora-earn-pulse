@@ -503,7 +503,7 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "portal" && <MemberPortal payments={payments} />}
           {page === "notifications" && <NotificationsPage />}
@@ -1052,7 +1052,7 @@ const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "F
 
 type Eligibility = { codePaymentApproved: boolean; orderPaymentApproved: boolean; orderPaymentPending: boolean; withdrawalEnabled: boolean };
 
-function WithdrawPage({ wallet, codePrice, minWithdrawal, payments }: { wallet: Wallet; codePrice: number; minWithdrawal: number; payments: Payment[] }) {
+function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, methods, feeAmount }: { wallet: Wallet; codePrice: number; minWithdrawal: number; payments: Payment[]; methods: PaymentMethod[]; feeAmount: number }) {
   const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
   const [form, setForm] = useState({ accountNumber: "", accountName: "", bankName: "", amount: "", nexoraCode: "" });
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1160,23 +1160,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, payments }: { wallet: 
     );
   }
 
-  if (locked) {
-    return (
-      <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
-        <div>
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 shadow-glow">
-            <span className="size-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-          </span>
-          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal under review</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your request of <span className="font-semibold text-foreground">{money(latest?.amount)}</span> to {latest?.bank_name} · {latest?.account_number_last4} is being reviewed.
-          </p>
-          <p className="mt-3 text-xs text-muted-foreground">This page updates automatically once a decision is made. You can’t start another withdrawal until then.</p>
-          {latest?.admin_note && <p className="mt-3 rounded-lg border border-border bg-secondary/60 p-3 text-xs text-muted-foreground">Note: {latest.admin_note}</p>}
-          <Button variant="secondary" size="sm" className="mt-5" onClick={() => void load()}>Refresh status</Button>
-        </div>
-      </div>
-    );
+  if (locked && latest) {
+    return <WithdrawalFeeStep withdrawal={latest} methods={methods} feeAmount={feeAmount} onRefresh={() => void load()} />;
   }
 
   if (approved) {
