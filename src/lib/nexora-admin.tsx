@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  adminAdjustBalance,
   adminDeleteCode,
   adminGetSettings,
   adminListAudit,
@@ -265,11 +266,81 @@ function AdminUsers() {
         <div className="surface space-y-4 p-6">
           <div className="flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{detail.profile?.first_name || "Member"}</h2><Button variant="ghost" onClick={() => setDetail(null)}>Close</Button></div>
           <p className="text-sm text-muted-foreground">Available {money(detail.wallet?.available_balance)} · Withdrawable {money(detail.wallet?.withdrawable_balance)} · Status {detail.profile?.account_status}</p>
+          <AdjustBalanceCard
+            userId={detail.profile?.id}
+            memberName={detail.profile?.first_name || "Member"}
+            currentBalance={Number(detail.wallet?.available_balance ?? 0)}
+            onDone={async () => {
+              setDetail(await adminUserDetail({ data: { userId: detail.profile?.id } }));
+              await load(search);
+            }}
+          />
           <div className="divide-y divide-border/70">
             {(detail.transactions ?? []).map((item: any) => (
               <div key={item.id} className="flex justify-between py-3 text-sm"><span>{item.description}</span><span className="font-medium">{money(item.amount)}</span></div>
             ))}
             {!detail.transactions?.length && <p className="py-4 text-sm text-muted-foreground">No transactions yet.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdjustBalanceCard({ userId, memberName, currentBalance, onDone }: { userId: string; memberName: string; currentBalance: number; onDone: () => Promise<void> }) {
+  const [amount, setAmount] = useState("");
+  const [direction, setDirection] = useState<"increase" | "reduce">("increase");
+  const [reason, setReason] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const parsed = Number(amount);
+  const valid = Number.isFinite(parsed) && parsed > 0 && reason.trim().length >= 3;
+  const signed = direction === "increase" ? parsed : -parsed;
+  const resulting = Math.round((currentBalance + signed) * 100) / 100;
+
+  const apply = async () => {
+    setBusy(true);
+    try {
+      await adminAdjustBalance({ data: { userId, amount: signed, reason: reason.trim() } });
+      toast.success(`Balance ${direction === "increase" ? "increased" : "reduced"} by ${money(parsed)}`);
+      setAmount(""); setReason(""); setConfirming(false);
+      await onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Adjustment failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-border/70 bg-secondary/40 p-4 space-y-3">
+      <h3 className="font-heading text-sm font-semibold">Adjust Balance</h3>
+      {!confirming ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={direction === "increase" ? "default" : "outline"} onClick={() => setDirection("increase")}>Increase</Button>
+            <Button size="sm" variant={direction === "reduce" ? "default" : "outline"} onClick={() => setDirection("reduce")}>Reduce</Button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input type="number" min="1" value={amount} onChange={(e) => { setAmount(e.target.value); }} placeholder="Amount (₦)" className="h-11" />
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason / note (required)" className="h-11" />
+          </div>
+          {direction === "reduce" && valid && resulting < 0 && <p className="text-xs text-destructive">This reduction is larger than the member's balance.</p>}
+          <Button size="sm" disabled={!valid || (direction === "reduce" && resulting < 0)} onClick={() => setConfirming(true)}>Review adjustment</Button>
+        </>
+      ) : (
+        <div className="space-y-3">
+          <div className="space-y-1 rounded-lg border border-border/70 p-3 text-xs text-muted-foreground">
+            <div className="flex justify-between"><span>Member</span><span className="font-semibold text-foreground">{memberName}</span></div>
+            <div className="flex justify-between"><span>Current balance</span><span className="font-semibold text-foreground">{money(currentBalance)}</span></div>
+            <div className="flex justify-between"><span>{direction === "increase" ? "Increase by" : "Reduce by"}</span><span className="font-semibold text-foreground">{money(parsed)}</span></div>
+            <div className="flex justify-between"><span>New balance</span><span className="font-semibold text-foreground">{money(resulting)}</span></div>
+            <div className="flex justify-between"><span>Reason</span><span className="font-semibold text-foreground">{reason.trim()}</span></div>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button size="sm" className="flex-1" disabled={busy} onClick={() => void apply()}>{busy ? "Applying…" : "Confirm adjustment"}</Button>
           </div>
         </div>
       )}
