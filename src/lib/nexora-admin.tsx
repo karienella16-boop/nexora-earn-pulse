@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleCheck, CircleDollarSign, CircleX, FileClock, KeyRound, LayoutDashboard, LogOut, Settings, ShieldCheck, Ticket, UserCheck, UserMinus, UserX, Users, WalletCards, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleCheck, CircleDollarSign, CircleX, FileClock, KeyRound, LayoutDashboard, LogOut, Minus, Plus, Settings, ShieldCheck, Ticket, UserCheck, UserMinus, UserX, Users, WalletCards, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -223,6 +223,11 @@ function AdminUsers() {
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<any[]>([]);
   const [detail, setDetail] = useState<any | null>(null);
+  const [adjustDirection, setAdjustDirection] = useState<"increase" | "reduce">("increase");
+  const openAdjust = async (userId: string, direction: "increase" | "reduce") => {
+    setAdjustDirection(direction);
+    try { setDetail(await adminUserDetail({ data: { userId } })); } catch { toast.error("Unable to load member"); }
+  };
   const load = useCallback(async (term: string) => {
     try { setRows(await adminListUsers({ data: { search: term } }) as any[]); } catch { toast.error("Unable to load members"); }
   }, []);
@@ -247,7 +252,13 @@ function AdminUsers() {
                 <Td>{row.phone || "—"}</Td>
                 <Td>{row.country || "—"}{row.dial_code ? ` (${row.dial_code})` : ""}</Td>
                 <Td><span className="chip">{row.currency || "NGN"}</span></Td>
-                <Td>{money(row.available_balance)}</Td>
+                <Td>
+                  <div className="flex items-center gap-1.5">
+                    <span>{money(row.available_balance)}</span>
+                    <Button size="sm" variant="outline" className="size-6 p-0" title="Increase balance" onClick={() => void openAdjust(row.id, "increase")}><Plus className="size-3" /></Button>
+                    <Button size="sm" variant="outline" className="size-6 p-0" title="Decrease balance" onClick={() => void openAdjust(row.id, "reduce")}><Minus className="size-3" /></Button>
+                  </div>
+                </Td>
                 <Td><span className="chip capitalize">{row.account_status}</span></Td>
                 <Td>
                   <div className="flex gap-2">
@@ -267,9 +278,11 @@ function AdminUsers() {
           <div className="flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{detail.profile?.first_name || "Member"}</h2><Button variant="ghost" onClick={() => setDetail(null)}>Close</Button></div>
           <p className="text-sm text-muted-foreground">Available {money(detail.wallet?.available_balance)} · Withdrawable {money(detail.wallet?.withdrawable_balance)} · Status {detail.profile?.account_status}</p>
           <AdjustBalanceCard
+            key={`${detail.profile?.id}-${adjustDirection}`}
             userId={detail.profile?.id}
             memberName={detail.profile?.first_name || "Member"}
             currentBalance={Number(detail.wallet?.available_balance ?? 0)}
+            initialDirection={adjustDirection}
             onDone={async () => {
               setDetail(await adminUserDetail({ data: { userId: detail.profile?.id } }));
               await load(search);
@@ -287,9 +300,9 @@ function AdminUsers() {
   );
 }
 
-function AdjustBalanceCard({ userId, memberName, currentBalance, onDone }: { userId: string; memberName: string; currentBalance: number; onDone: () => Promise<void> }) {
+function AdjustBalanceCard({ userId, memberName, currentBalance, initialDirection = "increase", onDone }: { userId: string; memberName: string; currentBalance: number; initialDirection?: "increase" | "reduce"; onDone: () => Promise<void> }) {
   const [amount, setAmount] = useState("");
-  const [direction, setDirection] = useState<"increase" | "reduce">("increase");
+  const [direction, setDirection] = useState<"increase" | "reduce">(initialDirection);
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
