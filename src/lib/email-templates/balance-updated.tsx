@@ -39,7 +39,7 @@ const Email = ({ name, amount, newBalance, reason, increase }: Props) => (
 export const template = {
   component: Email,
   subject: (data: Record<string, any>) =>
-    data.increase ? 'Your Nexora balance has been updated 🎉' : 'Nexora — Balance Updated',
+    data['increase'] ? 'Your Nexora balance has been updated 🎉' : 'Nexora — Balance Updated',
   displayName: 'Balance updated',
   previewData: { name: 'John Doe', amount: '₦20,000', newBalance: '₦23,000', increase: true },
 } satisfies TemplateEntry
