@@ -7,29 +7,30 @@ interface Props {
   amount?: string
   newBalance?: string
   reason?: string
+  increase?: boolean
 }
 
-const Email = ({ name, amount, newBalance, reason }: Props) => (
+const Email = ({ name, amount, newBalance, reason, increase }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>Your Nexora Earn balance was updated</Preview>
+    <Preview>Your Nexora balance has been updated</Preview>
     <Body style={main}>
       <Container style={container}>
         <Section style={badge}>
-          <Text style={badgeText}>NEXORA EARN</Text>
+          <Text style={badgeText}>NEXORA</Text>
         </Section>
-        <Heading style={h1}>Balance updated</Heading>
+        <Heading style={h1}>{increase ? 'Balance updated 🎉' : 'Balance updated'}</Heading>
         <Text style={text}>Hello {name?.trim() || 'there'},</Text>
-        <Text style={text}>Your Nexora Earn account balance has been updated.</Text>
+        <Text style={text}>Your Nexora account balance has been successfully updated.</Text>
         <Section style={card}>
-          {amount ? <Text style={row}><b>Amount added:</b> {amount}</Text> : null}
+          {amount ? <Text style={row}><b>{increase ? 'Amount added:' : 'Amount:'}</b> {amount}</Text> : null}
           {newBalance ? <Text style={row}><b>New balance:</b> {newBalance}</Text> : null}
-          {reason ? <Text style={row}><b>Note:</b> {reason}</Text> : null}
+          {!increase && reason ? <Text style={row}><b>Note:</b> {reason}</Text> : null}
         </Section>
-        <Text style={text}>If you did not expect this balance adjustment, please contact Nexora Earn support.</Text>
-        <Text style={text}>Nexora Earn Team</Text>
+        <Text style={text}>Thank you for your continued participation.</Text>
+        <Text style={text}>Regards,<br />Nexora Team</Text>
         <Hr style={hr} />
-        <Text style={muted}>You are receiving this because this activity happened on your Nexora Earn account.</Text>
+        <Text style={muted}>You are receiving this because this activity happened on your Nexora account.</Text>
       </Container>
     </Body>
   </Html>
@@ -37,9 +38,10 @@ const Email = ({ name, amount, newBalance, reason }: Props) => (
 
 export const template = {
   component: Email,
-  subject: 'Nexora Earn — Balance Updated',
+  subject: (data: Record<string, any>) =>
+    data.increase ? 'Your Nexora balance has been updated 🎉' : 'Nexora — Balance Updated',
   displayName: 'Balance updated',
-  previewData: { name: 'John', amount: '₦20,000', newBalance: '₦23,000', reason: 'Approved account credit' },
+  previewData: { name: 'John Doe', amount: '₦20,000', newBalance: '₦23,000', increase: true },
 } satisfies TemplateEntry
 
 const main = { backgroundColor: '#ffffff', fontFamily: 'Helvetica, Arial, sans-serif' }
