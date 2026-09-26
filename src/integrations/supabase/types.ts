@@ -186,6 +186,7 @@ export type Database = {
           previous_balance: number
           reason: string
           reference: string
+          seen_at: string | null
           transaction_id: string | null
           user_id: string
         }
@@ -198,6 +199,7 @@ export type Database = {
           previous_balance: number
           reason?: string
           reference: string
+          seen_at?: string | null
           transaction_id?: string | null
           user_id: string
         }
@@ -210,6 +212,7 @@ export type Database = {
           previous_balance?: number
           reason?: string
           reference?: string
+          seen_at?: string | null
           transaction_id?: string | null
           user_id?: string
         }

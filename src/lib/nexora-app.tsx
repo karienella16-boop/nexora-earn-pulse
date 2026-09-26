@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { acknowledgePaymentApproval, getWithdrawalEligibility, requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
+import { acknowledgeBalanceIncrease, acknowledgePaymentApproval, getUnseenBalanceIncrease, getWithdrawalEligibility, requestWithdrawal, submitPayment } from "@/lib/nexora.functions";
 import walletImage from "@/assets/nexora-wallet.png";
 import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
@@ -498,6 +498,7 @@ function AppShell({ page }: { page: string }) {
             <div className="mt-10 space-y-2">{navItems.map(({ label, path, icon: Icon }) => <Link onClick={() => setMenuOpen(false)} key={path} to={path} className="side-link text-base"><Icon />{label}</Link>)}</div>
           </div>
         )}
+        <BalanceIncreasePopup />
         <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
           {page !== "dashboard" && !hideBack && <BackButton />}
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
@@ -579,6 +580,38 @@ function LiveShowcase() {
         </div>
       </div>
     </section>
+  );
+}
+
+function BalanceIncreasePopup() {
+  const [item, setItem] = useState<{ id: string; amount: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    getUnseenBalanceIncrease().then((row) => { if (alive) setItem(row); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  if (!item) return null;
+  const close = () => {
+    const id = item.id;
+    setItem(null);
+    void acknowledgeBalanceIncrease({ data: { id } }).catch(() => undefined);
+  };
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-background/60 p-6 backdrop-blur-sm nx-pop-fade" role="dialog" aria-modal="true" aria-label="Balance increased">
+      <div className="surface nx-pop-in relative w-full max-w-sm overflow-hidden rounded-2xl border-primary/40 p-7 text-center shadow-glow">
+        <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-around text-2xl" aria-hidden>
+          {["🎊", "✨", "🎉", "✨", "🎊"].map((e, i) => <span key={i} className="animate-bounce" style={{ animationDelay: `${i * 120}ms` }}>{e}</span>)}
+        </div>
+        <span className="mx-auto mt-6 block text-5xl">🎉</span>
+        <h2 className="mt-3 font-heading text-2xl font-bold">Congratulations!</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Your balance has been updated successfully.</p>
+        <p className="mt-4 text-xs text-muted-foreground">A balance increase of</p>
+        <p className="font-heading text-3xl font-bold text-primary">₦{item.amount.toLocaleString("en-NG", { maximumFractionDigits: 2 })}</p>
+        <p className="text-xs text-muted-foreground">has been added to your account.</p>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">Thank you for your continued participation.</p>
+        <Button className="mt-5 w-full" onClick={close}>Awesome</Button>
+      </div>
+    </div>
   );
 }
 

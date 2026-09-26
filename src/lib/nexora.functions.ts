@@ -941,7 +941,7 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
       new_value: { available_balance: next, amount: data.amount, reference: adjustmentReference },
     });
 
-    const { data: memberProfile } = await supabaseAdmin.from("profiles").select("first_name").eq("id", data.userId).maybeSingle();
+    const { data: memberProfile } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", data.userId).maybeSingle();
     const { notifyMemberByEmail, naira } = await import("./email-notify.server");
     await notifyMemberByEmail({
       userId: data.userId,
@@ -950,7 +950,8 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
       relatedType: "balance",
       relatedId: transaction?.id ?? crypto.randomUUID(),
       templateData: {
-        name: memberProfile?.first_name?.trim() || "",
+        name: `${memberProfile?.first_name ?? ""} ${memberProfile?.last_name ?? ""}`.trim(),
+        increase: data.amount > 0,
         amount: `${data.amount < 0 ? "-" : ""}${naira(Math.abs(data.amount))}`,
         newBalance: naira(next),
         reason: data.reason,
@@ -991,5 +992,38 @@ export const acknowledgePaymentApproval = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("status", "approved")
       .is("approval_seen_at", null);
+    return { ok: true };
+  });
+
+/** Oldest balance increase the signed-in member has not yet seen. */
+export const getUnseenBalanceIncrease = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    const { data } = await supabaseAdmin
+      .from("balance_adjustments")
+      .select("id, amount")
+      .eq("user_id", context.userId)
+      .gt("amount", 0)
+      .is("seen_at", null)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return data ? { id: data.id as string, amount: Number(data.amount) } : null;
+  });
+
+export const acknowledgeBalanceIncrease = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = rawAdmin as AnyClient;
+    await supabaseAdmin
+      .from("balance_adjustments")
+      .update({ seen_at: new Date().toISOString() })
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .is("seen_at", null);
     return { ok: true };
   });

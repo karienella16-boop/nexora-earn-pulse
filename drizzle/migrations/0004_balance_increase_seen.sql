@@ -1,0 +1,1 @@
+ALTER TABLE public.balance_adjustments ADD COLUMN IF NOT EXISTS seen_at timestamptz;
