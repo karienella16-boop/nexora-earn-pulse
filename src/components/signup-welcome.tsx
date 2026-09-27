@@ -1,44 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Volume2, VolumeX } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import car1 from "@/assets/car-1.jpg";
-import car2 from "@/assets/car-2.jpg";
-import car3 from "@/assets/car-3.jpg";
 
-const DURATION = 14000;
-
-function pickFemaleVoice(): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis?.getVoices() ?? [];
-  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const preferred = ["samantha", "victoria", "karen", "moira", "tessa", "serena", "google uk english female", "google us english", "zira", "aria", "jenny", "female"];
-  for (const p of preferred) {
-    const v = en.find((x) => x.name.toLowerCase().includes(p));
-    if (v) return v;
-  }
-  return en[0];
-}
+const DURATION = 12000;
 
 export function SignupWelcome() {
   const navigate = useNavigate();
   const [name, setName] = useState<string | null>(null);
-  const [muted, setMuted] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [spoken, setSpoken] = useState(0); // word index reached by voice
+  const [spoken, setSpoken] = useState(0); // word index revealed, book-style
   const doneRef = useRef(false);
 
-  const message = name
-    ? `Welcome to Nexora, ${name}! We're excited to have you with us. Explore our car-brand promotions, participate in available campaigns, and enjoy rewards for eligible activities. Welcome to Nexora, ${name}!`
-    : "Welcome to Nexora! We're excited to have you with us. Explore our car-brand promotions, participate in available campaigns, and enjoy rewards for eligible activities.";
   const body = "We're excited to have you with us. Explore our car-brand promotions, participate in available campaigns, and enjoy rewards for eligible activities.";
-  const bodyWords = body.split(" ");
+  const bodyWords = useMemo(() => body.split(" "), [body]);
 
   const finish = useMemo(() => async () => {
     if (doneRef.current) return;
     doneRef.current = true;
-    window.speechSynthesis?.cancel();
     setLeaving(true);
-    setTimeout(() => void navigate({ to: "/dashboard" }), 600);
+    setTimeout(() => void navigate({ to: "/dashboard" }), 500);
   }, [navigate]);
 
   useEffect(() => {
@@ -50,42 +31,19 @@ export function SignupWelcome() {
       const { data: profile } = await supabase.from("profiles").select("first_name").eq("id", data.user.id).maybeSingle();
       const n = (profile?.first_name || String(data.user.user_metadata?.["first_name"] ?? "")).trim();
       if (active) setName(n);
-      // Persist server-side so it never shows again on any device.
-      void supabase.auth.updateUser({ data: { signup_welcome_shown: true } });
+      // Persist server-side so it never shows again on any device, and flag the
+      // dashboard to speak the welcome voice once.
+      void supabase.auth.updateUser({ data: { signup_welcome_shown: true, signup_voice_pending: true } });
     })();
     return () => { active = false; };
   }, [navigate]);
 
-  // Voice
-  useEffect(() => {
-    if (name === null || muted || !("speechSynthesis" in window)) return;
-    const synth = window.speechSynthesis;
-    const speak = () => {
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(message);
-      const v = pickFemaleVoice();
-      if (v) u.voice = v;
-      u.rate = 0.95; u.pitch = 1.08;
-      const offset = message.indexOf(body);
-      u.onboundary = (e) => {
-        if (e.charIndex < offset) return;
-        setSpoken(message.slice(offset, e.charIndex).split(" ").length);
-      };
-      u.onend = () => setSpoken(bodyWords.length);
-      synth.speak(u);
-    };
-    const t = setTimeout(speak, 900);
-    if (!synth.getVoices().length) synth.onvoiceschanged = speak;
-    return () => { clearTimeout(t); synth.onvoiceschanged = null; synth.cancel(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, muted]);
-
-  // Fallback word reveal when muted / no voice
+  // Book-style word reveal
   useEffect(() => {
     if (name === null) return;
-    const id = setInterval(() => setSpoken((s) => (muted || !("speechSynthesis" in window) ? Math.min(s + 1, bodyWords.length) : s)), 260);
+    const id = setInterval(() => setSpoken((s) => Math.min(s + 1, bodyWords.length)), 240);
     return () => clearInterval(id);
-  }, [name, muted, bodyWords.length]);
+  }, [name, bodyWords.length]);
 
   useEffect(() => {
     if (name === null) return;
@@ -93,38 +51,32 @@ export function SignupWelcome() {
     return () => clearTimeout(t);
   }, [name, finish]);
 
-  const particles = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ left: (i * 37) % 100, delay: (i * 0.6) % 7, size: 2 + (i % 4), dur: 7 + (i % 5) })), []);
-  const confetti = useMemo(() => Array.from({ length: 18 }, (_, i) => ({ left: 5 + ((i * 53) % 90), delay: 1.2 + (i % 6) * 0.15, rot: (i * 47) % 360 })), []);
-
   return (
-    <div className={`nxw-root fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-background px-5 ${leaving ? "nxw-leave" : ""}`}>
-      <div className="nxw-bg pointer-events-none absolute inset-0" />
-      {[car1, car2, car3].map((src, i) => (
-        <img key={src} src={src} alt="" aria-hidden className="nxw-car pointer-events-none absolute w-[70vw] max-w-[560px] rounded-3xl object-cover opacity-0" style={{ top: `${12 + i * 28}%`, animationDelay: `${i * 3}s` }} />
-      ))}
-      {particles.map((p, i) => (
-        <span key={i} className="nxw-particle pointer-events-none absolute bottom-0 rounded-full bg-primary" style={{ left: `${p.left}%`, width: p.size, height: p.size, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s` }} />
-      ))}
-      {confetti.map((c, i) => (
-        <span key={`c${i}`} className="nxw-confetti pointer-events-none absolute top-0 h-2.5 w-1 rounded-sm" style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, transform: `rotate(${c.rot}deg)`, background: i % 3 ? "var(--color-primary)" : "var(--color-info)" }} />
-      ))}
-
-      <button type="button" onClick={() => { setMuted((m) => !m); window.speechSynthesis?.cancel(); }} aria-label={muted ? "Unmute voice" : "Mute voice"} className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full border border-border bg-card/70 text-foreground backdrop-blur">
-        {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-      </button>
-
-      <div className="relative z-10 w-full max-w-md text-center">
-        <div className="nxw-logo mx-auto grid size-20 place-items-center rounded-2xl bg-primary font-heading text-4xl font-bold text-primary-foreground">N</div>
-        <h1 className="nxw-up mt-7 font-heading text-3xl font-bold tracking-tight" style={{ animationDelay: ".6s" }}>Welcome to Nexora{name ? "," : "!"}</h1>
-        {name && <p className="nxw-name mt-1 font-heading text-4xl font-bold text-primary">{name}!</p>}
-        <p className="mt-5 text-base leading-7 text-muted-foreground">
-          {bodyWords.map((w, i) => (
-            <span key={i} className={`nxw-word ${i < spoken ? "is-on" : ""}`}>{w} </span>
-          ))}
-        </p>
-        <button type="button" onClick={() => void finish()} className="nxw-up mt-8 inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-glow" style={{ animationDelay: "1.4s" }}>
-          Continue to Dashboard <ArrowRight className="size-4" />
+    <div className="fixed inset-x-0 top-0 z-[100] px-3 pt-3 sm:px-6">
+      <div className={`nxw-banner relative mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-border/70 bg-card/95 shadow-glow backdrop-blur-xl transition-all duration-500 ${leaving ? "-translate-y-6 opacity-0" : "translate-y-0 opacity-100"}`}>
+        <div className="nxw-bg pointer-events-none absolute inset-0 opacity-60" />
+        <button type="button" onClick={() => void finish()} aria-label="Close welcome" className="absolute right-2.5 top-2.5 z-10 grid size-7 place-items-center rounded-full border border-border bg-background/70 text-muted-foreground">
+          <X className="size-3.5" />
         </button>
+        <div className="relative z-10 flex items-start gap-3 p-4 pr-10">
+          <div className="nxw-logo grid size-10 shrink-0 place-items-center rounded-xl bg-primary font-heading text-lg font-bold text-primary-foreground">N</div>
+          <div className="min-w-0">
+            <h1 className="nxw-up font-heading text-base font-bold tracking-tight" style={{ animationDelay: ".3s" }}>
+              Welcome to Nexora{name ? ", " : "!"}{name && <span className="text-primary">{name}!</span>}
+            </h1>
+            <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">
+              {bodyWords.map((w, i) => (
+                <span key={i} className={`nxw-word ${i < spoken ? "is-on" : ""}`}>{w} </span>
+              ))}
+            </p>
+            <button type="button" onClick={() => void finish()} className="nxw-up mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground" style={{ animationDelay: ".8s" }}>
+              Continue to Dashboard <ArrowRight className="size-3.5" />
+            </button>
+          </div>
+        </div>
+        <div className="relative h-0.5 w-full bg-border/60">
+          <div className="h-full origin-left bg-primary" style={{ animation: `nxw-progress ${DURATION}ms linear forwards` }} />
+        </div>
       </div>
     </div>
   );
