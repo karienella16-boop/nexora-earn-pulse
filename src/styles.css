@@ -183,4 +183,6 @@
 .nxw-word.is-on { opacity: 1; color: var(--color-foreground); }
 .nxw-root { transition: opacity .6s ease; }
 .nxw-leave { opacity: 0; }
+@keyframes nxw-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.nxw-banner { animation: nxw-up .6s cubic-bezier(.22,1,.36,1) both; }
 @media (prefers-reduced-motion: reduce) { .nxw-bg, .nxw-car, .nxw-particle, .nxw-confetti { animation: none !important; display: none; } .nxw-logo, .nxw-up, .nxw-name { animation: none !important; } }
