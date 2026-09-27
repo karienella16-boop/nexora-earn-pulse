@@ -502,7 +502,7 @@ function AppShell({ page }: { page: string }) {
         <BalanceIncreasePopup />
         <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
           {page !== "dashboard" && !hideBack && <BackButton />}
-          {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />}
+          {page === "dashboard" && <><DashboardVoice firstName={profile.first_name} /><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} /></>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
           {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
