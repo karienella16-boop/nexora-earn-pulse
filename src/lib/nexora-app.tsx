@@ -616,6 +616,48 @@ function BalanceIncreasePopup() {
   );
 }
 
+function pickFemaleVoice(): SpeechSynthesisVoice | undefined {
+  const voices = window.speechSynthesis?.getVoices() ?? [];
+  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  const preferred = ["samantha", "victoria", "karen", "moira", "tessa", "serena", "google uk english female", "google us english", "zira", "aria", "jenny", "female"];
+  for (const p of preferred) {
+    const v = en.find((x) => x.name.toLowerCase().includes(p));
+    if (v) return v;
+  }
+  return en[0];
+}
+
+function DashboardVoice({ firstName }: { firstName: string | null }) {
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.auth.getUser();
+      if (cancelled || !data.user?.user_metadata?.["signup_voice_pending"]) return;
+      // Clear first so it never repeats on any device, even if speech is blocked.
+      void supabase.auth.updateUser({ data: { signup_voice_pending: false } });
+      const name = (firstName ?? "").trim();
+      const message = `Welcome to Nexora${name ? `, ${name}` : ""}! We're excited to have you with us. Explore our car-brand promotions, participate in available campaigns, and enjoy rewards for eligible activities.`;
+      const synth = window.speechSynthesis;
+      const speak = () => {
+        if (cancelled) return;
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(message);
+        const v = pickFemaleVoice();
+        if (v) u.voice = v;
+        u.rate = 0.95; u.pitch = 1.08;
+        synth.speak(u);
+      };
+      const t = setTimeout(speak, 800);
+      if (!synth.getVoices().length) synth.onvoiceschanged = speak;
+      return () => clearTimeout(t);
+    })();
+    return () => { cancelled = true; window.speechSynthesis?.cancel(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
 function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
   const [hidden, setHidden] = useState(false);
   const latestPayment = payments[0];
