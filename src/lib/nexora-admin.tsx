@@ -20,6 +20,8 @@ import {
   adminOverview,
   adminReviewPayment,
   adminReviewWithdrawal,
+  adminReversePayment,
+  adminReverseWithdrawal,
   adminSaveCode,
   adminSavePaymentMethod,
   adminSaveSettings,
@@ -372,17 +374,27 @@ function AdminPayments() {
     try { setRows(await adminListPayments({ data: { status } }) as any[]); } catch { toast.error("Unable to load payments"); }
   }, []);
   useEffect(() => { void load(filter); }, [filter, load]);
-  const review = async (id: string, decision: "approved" | "rejected") => {
+  const [confirm, setConfirm] = useState<{ row: any; decision: "approved" | "rejected" } | null>(null);
+  const doReview = async (row: any, decision: "approved" | "rejected") => {
+    const id = row.id;
     if (reviewingId) return;
     setReviewingId(id);
     try {
-      await adminReviewPayment({ data: { paymentId: id, decision, reason: reason[id] } });
+      if (decision === "rejected" && row.status === "approved") {
+        await adminReversePayment({ data: { paymentId: id, reason: reason[id] } });
+      } else {
+        await adminReviewPayment({ data: { paymentId: id, decision, reason: reason[id] } });
+      }
       toast.success(`Payment ${decision}`);
       setViewer(null);
       await load(filter);
     }
     catch (error) { toast.error(error instanceof Error ? error.message : "Review failed"); }
     finally { setReviewingId(""); }
+  };
+  const review = (id: string, decision: "approved" | "rejected") => {
+    const row = rows.find((r) => r.id === id) ?? viewer?.row;
+    if (row) setConfirm({ row, decision });
   };
   const openReceipt = useCallback(async (row: any) => {
     try { const { url } = await getReceiptUrl({ data: { path: row.receipt_path } }); setViewer({ row, url }); }
@@ -416,10 +428,10 @@ function AdminPayments() {
                 <Td>
                   <div className="flex items-center gap-2">
                     <Button size="sm" variant="outline" disabled={!row.receipt_path} onClick={() => void openReceipt(row)}>View receipt</Button>
-                    {row.status === "pending" && (
+                    {row.status !== "rejected" && (
                       <>
                         <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason" className="h-9 w-44" />
-                        <Button size="sm" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}>{reviewingId === row.id ? "Saving…" : "Approve"}</Button>
+                        {row.status === "pending" && <Button size="sm" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}>{reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
                         <Button size="sm" variant="outline" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
                       </>
                     )}
@@ -443,15 +455,27 @@ function AdminPayments() {
             </div>
             <img src={viewer.url} alt="Payment receipt uploaded by the member" className="mt-4 w-full rounded-2xl border border-border/70 bg-card object-contain" />
             <a href={viewer.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline">Open the file in a new tab</a>
-            {viewer.row.status === "pending" && (
+            {viewer.row.status !== "rejected" && (
               <div className="mt-4 space-y-3">
                 <Input value={reason[viewer.row.id] ?? ""} onChange={(event) => setReason({ ...reason, [viewer.row.id]: event.target.value })} placeholder="Rejection reason (shown to the member)" className="h-11" />
                 <div className="flex gap-2">
-                  <Button className="flex-1" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "approved")}>{reviewingId === viewer.row.id ? "Saving…" : "Approve payment"}</Button>
+                  {viewer.row.status === "pending" && <Button className="flex-1" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "approved")}>{reviewingId === viewer.row.id ? "Saving…" : "Approve payment"}</Button>}
                   <Button className="flex-1" variant="outline" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "rejected")}>Reject payment</Button>
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {confirm && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setConfirm(null)}>
+          <div className="surface w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-heading text-lg font-semibold">{confirm.decision === "approved" ? "Approve this payment?" : "Reject this payment?"}</h2>
+            <p className="text-sm text-muted-foreground">{confirm.decision === "rejected" && confirm.row.status === "approved" ? "This payment is currently approved. Rejecting it will reverse the approval and update the user’s payment status." : `${money(confirm.row.amount)} · ${confirm.row.reference}`}</p>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setConfirm(null)}>Cancel</Button>
+              <Button className="flex-1" onClick={() => { const c = confirm; setConfirm(null); void doReview(c.row, c.decision); }}>{confirm.decision === "rejected" ? "Confirm Reject" : "Confirm Approve"}</Button>
+            </div>
           </div>
         </div>
       )}
@@ -467,6 +491,8 @@ function AdminWithdrawals() {
   const load = useCallback(async () => { try { setRows(await adminListWithdrawals() as any[]); } catch { toast.error("Unable to load withdrawals"); } }, []);
   useEffect(() => { void load(); }, [load]);
   const [busyId, setBusyId] = useState("");
+  const [confirm, setConfirm] = useState<{ row: any; status: "approved" | "rejected" | "under_review" } | null>(null);
+  const [paidExternally, setPaidExternally] = useState(false);
   const review = async (id: string, status: "approved" | "rejected" | "under_review") => {
     if (busyId) return;
     setBusyId(id);
@@ -474,11 +500,29 @@ function AdminWithdrawals() {
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }
     finally { setBusyId(""); }
   };
+  const reverse = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      const result = await adminReverseWithdrawal({ data: { withdrawalId: id, reason: note[id], paidExternally } });
+      toast.success(result?.refunded ? "Withdrawal rejected and amount returned to member" : "Withdrawal marked rejected — use Adjust Balance if needed");
+      await load();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Reversal failed"); }
+    finally { setBusyId(""); }
+  };
+  const isSuccessful = (s: string) => s === "approved" || s === "completed";
+  const runConfirm = async () => {
+    if (!confirm) return;
+    const { row, status } = confirm;
+    setConfirm(null);
+    if (status === "rejected" && isSuccessful(row.status)) await reverse(row.id);
+    else await review(row.id, status);
+  };
 
   const visible = filter === "all" ? rows : rows.filter((row) => row.status === filter);
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-2">{["all", "pending", "under_review", "approved", "rejected"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item.replaceAll("_", " ")}</Button>)}</div>
+      <div className="flex flex-wrap gap-2">{["all", "pending", "under_review", "approved", "rejected"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item === "approved" ? "successful" : item.replaceAll("_", " ")}</Button>)}</div>
       <Panel>
         <table className="w-full min-w-[980px] text-sm">
           <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Member</Th><Th>Reference</Th><Th>Amount</Th><Th>Verified account</Th><Th>Date</Th><Th>Status</Th><Th>Review</Th></tr></thead>
@@ -493,15 +537,16 @@ function AdminWithdrawals() {
                   <div className="text-xs text-muted-foreground">{row.bank_name} · ••••••{row.account_number_last4}{row.account_verified ? " · verified" : ""}</div>
                 </Td>
                 <Td><span className="text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString()}</span></Td>
-                <Td><span className="chip capitalize">{String(row.status).replaceAll("_", " ")}</span></Td>
+                <Td><span className="chip capitalize">{isSuccessful(row.status) ? "Successful" : String(row.status).replaceAll("_", " ")}</span></Td>
                 <Td>
-                  <div className="flex items-center gap-2">
-                    <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
-                    <Button size="sm" disabled={busyId === row.id} onClick={() => void review(row.id, "approved")}>{busyId === row.id ? "Saving…" : "Approve"}</Button>
-                    <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => void review(row.id, "under_review")}>Under review</Button>
-                    <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
-
-                  </div>
+                  {row.status !== "rejected" && (
+                    <div className="flex items-center gap-2">
+                      <Input value={note[row.id] ?? ""} onChange={(event) => setNote({ ...note, [row.id]: event.target.value })} placeholder="Note or reason" className="h-9 w-44" />
+                      {!isSuccessful(row.status) && <Button size="sm" disabled={busyId === row.id} onClick={() => setConfirm({ row, status: "approved" })}>{busyId === row.id ? "Saving…" : "Approve"}</Button>}
+                      {row.status === "pending" && <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => setConfirm({ row, status: "under_review" })}>Under review</Button>}
+                      <Button size="sm" variant="outline" disabled={busyId === row.id} onClick={() => { setPaidExternally(false); setConfirm({ row, status: "rejected" }); }}>Reject</Button>
+                    </div>
+                  )}
                 </Td>
               </tr>
             ))}
@@ -509,6 +554,31 @@ function AdminWithdrawals() {
         </table>
         {!visible.length && <Empty text="No withdrawal requests in this view." />}
       </Panel>
+      {confirm && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setConfirm(null)}>
+          <div className="surface w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()}>
+            {confirm.status === "rejected" && isSuccessful(confirm.row.status) ? (
+              <>
+                <h2 className="font-heading text-lg font-semibold">Reject this withdrawal?</h2>
+                <p className="text-sm text-muted-foreground">This withdrawal is currently marked as successful. Rejecting it will reverse the withdrawal status and update the user’s balance accordingly.</p>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={paidExternally} onChange={(e) => setPaidExternally(e.target.checked)} />
+                  <span>The money was already paid to the member’s bank account. Do not return it to their website balance (handle with Adjust Balance instead).</span>
+                </label>
+              </>
+            ) : (
+              <>
+                <h2 className="font-heading text-lg font-semibold">{confirm.status === "approved" ? "Approve this withdrawal?" : confirm.status === "rejected" ? "Reject this withdrawal?" : "Mark as under review?"}</h2>
+                <p className="text-sm text-muted-foreground">{money(confirm.row.amount)} · {confirm.row.reference} · {confirm.row.member_name}</p>
+              </>
+            )}
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setConfirm(null)}>Cancel</Button>
+              <Button className="flex-1" onClick={() => void runConfirm()}>{confirm.status === "rejected" ? "Confirm Reject" : "Confirm"}</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
