@@ -616,16 +616,6 @@ function BalanceIncreasePopup() {
   );
 }
 
-function pickFemaleVoice(): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis?.getVoices() ?? [];
-  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const preferred = ["samantha", "victoria", "karen", "moira", "tessa", "serena", "google uk english female", "google us english", "zira", "aria", "jenny", "female"];
-  for (const p of preferred) {
-    const v = en.find((x) => x.name.toLowerCase().includes(p));
-    if (v) return v;
-  }
-  return en[0];
-}
 
 
 function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
