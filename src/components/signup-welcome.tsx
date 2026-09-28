@@ -31,9 +31,8 @@ export function SignupWelcome() {
       const { data: profile } = await supabase.from("profiles").select("first_name").eq("id", data.user.id).maybeSingle();
       const n = (profile?.first_name || String(data.user.user_metadata?.["first_name"] ?? "")).trim();
       if (active) setName(n);
-      // Persist server-side so it never shows again on any device, and flag the
-      // dashboard to speak the welcome voice once.
-      void supabase.auth.updateUser({ data: { signup_welcome_shown: true, signup_voice_pending: true } });
+      // Persist server-side so it never shows again on any device.
+      void supabase.auth.updateUser({ data: { signup_welcome_shown: true } });
     })();
     return () => { active = false; };
   }, [navigate]);
