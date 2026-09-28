@@ -547,6 +547,28 @@ export const adminReviewPayment = createServerFn({ method: "POST" })
     return result;
   });
 
+export const adminReversePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ paymentId: z.string().uuid(), reason: z.string().trim().max(300).optional() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (rawAdmin as AnyClient).rpc("reverse_payment_approval", { _payment_id: data.paymentId, _reason: data.reason ?? "", _admin_id: context.userId });
+    if (error) throw new Error(error.message || "Unable to reverse this payment");
+    return { ok: true };
+  });
+
+export const adminReverseWithdrawal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ withdrawalId: z.string().uuid(), reason: z.string().trim().max(300).optional(), paidExternally: z.boolean() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (rawAdmin as AnyClient).rpc("reverse_withdrawal_approval", { _withdrawal_id: data.withdrawalId, _reason: data.reason ?? "", _paid_externally: data.paidExternally, _admin_id: context.userId });
+    if (error) throw new Error(error.message || "Unable to reverse this withdrawal");
+    return result as { ok: boolean; refunded: boolean };
+  });
+
 export const adminListWithdrawals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
