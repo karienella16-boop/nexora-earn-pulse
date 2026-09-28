@@ -1018,6 +1018,19 @@ export type Database = {
         Args: { _amount: number; _user_id: string }
         Returns: undefined
       }
+      reverse_payment_approval: {
+        Args: { _admin_id: string; _payment_id: string; _reason: string }
+        Returns: Json
+      }
+      reverse_withdrawal_approval: {
+        Args: {
+          _admin_id: string
+          _paid_externally: boolean
+          _reason: string
+          _withdrawal_id: string
+        }
+        Returns: Json
+      }
       review_payment_atomically: {
         Args: {
           _admin_id: string
