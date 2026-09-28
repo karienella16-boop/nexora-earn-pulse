@@ -20,6 +20,8 @@ import {
   adminOverview,
   adminReviewPayment,
   adminReviewWithdrawal,
+  adminReversePayment,
+  adminReverseWithdrawal,
   adminSaveCode,
   adminSavePaymentMethod,
   adminSaveSettings,
@@ -426,10 +428,10 @@ function AdminPayments() {
                 <Td>
                   <div className="flex items-center gap-2">
                     <Button size="sm" variant="outline" disabled={!row.receipt_path} onClick={() => void openReceipt(row)}>View receipt</Button>
-                    {row.status === "pending" && (
+                    {row.status !== "rejected" && (
                       <>
                         <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason" className="h-9 w-44" />
-                        <Button size="sm" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}>{reviewingId === row.id ? "Saving…" : "Approve"}</Button>
+                        {row.status === "pending" && <Button size="sm" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}>{reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
                         <Button size="sm" variant="outline" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
                       </>
                     )}
@@ -453,15 +455,27 @@ function AdminPayments() {
             </div>
             <img src={viewer.url} alt="Payment receipt uploaded by the member" className="mt-4 w-full rounded-2xl border border-border/70 bg-card object-contain" />
             <a href={viewer.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-primary underline">Open the file in a new tab</a>
-            {viewer.row.status === "pending" && (
+            {viewer.row.status !== "rejected" && (
               <div className="mt-4 space-y-3">
                 <Input value={reason[viewer.row.id] ?? ""} onChange={(event) => setReason({ ...reason, [viewer.row.id]: event.target.value })} placeholder="Rejection reason (shown to the member)" className="h-11" />
                 <div className="flex gap-2">
-                  <Button className="flex-1" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "approved")}>{reviewingId === viewer.row.id ? "Saving…" : "Approve payment"}</Button>
+                  {viewer.row.status === "pending" && <Button className="flex-1" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "approved")}>{reviewingId === viewer.row.id ? "Saving…" : "Approve payment"}</Button>}
                   <Button className="flex-1" variant="outline" disabled={reviewingId === viewer.row.id} onClick={() => void review(viewer.row.id, "rejected")}>Reject payment</Button>
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {confirm && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setConfirm(null)}>
+          <div className="surface w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-heading text-lg font-semibold">{confirm.decision === "approved" ? "Approve this payment?" : "Reject this payment?"}</h2>
+            <p className="text-sm text-muted-foreground">{confirm.decision === "rejected" && confirm.row.status === "approved" ? "This payment is currently approved. Rejecting it will reverse the approval and update the user’s payment status." : `${money(confirm.row.amount)} · ${confirm.row.reference}`}</p>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setConfirm(null)}>Cancel</Button>
+              <Button className="flex-1" onClick={() => { const c = confirm; setConfirm(null); void doReview(c.row, c.decision); }}>{confirm.decision === "rejected" ? "Confirm Reject" : "Confirm Approve"}</Button>
+            </div>
           </div>
         </div>
       )}
