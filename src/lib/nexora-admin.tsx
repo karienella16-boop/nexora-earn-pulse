@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, BadgeCheck, Ban, Bell, CircleCheck, CircleDollarSign, CircleX, FileClock, KeyRound, LayoutDashboard, LogOut, Minus, Plus, Settings, ShieldCheck, Ticket, UserCheck, UserMinus, UserX, Users, WalletCards, Zap } from "lucide-react";
@@ -922,8 +922,23 @@ function AdminLiveChat() {
   const [sending, setSending] = useState(false);
   const loadThreads = useCallback(async () => { try { setThreads(await adminListChats() as any[]); } catch { /* ignore */ } }, []);
   const loadChat = useCallback(async (id: string) => { if (!id) return; try { setChat(await adminGetChat({ data: { userId: id } }) as any); } catch { toast.error("Unable to open chat"); } }, []);
-  useEffect(() => { void loadThreads(); const t = setInterval(() => void loadThreads(), 8000); return () => clearInterval(t); }, [loadThreads]);
-  useEffect(() => { void loadChat(active); if (!active) return; const t = setInterval(() => void loadChat(active), 8000); return () => clearInterval(t); }, [active, loadChat]);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => { void loadThreads(); const t = setInterval(() => void loadThreads(), 30000); return () => clearInterval(t); }, [loadThreads]);
+  useEffect(() => { void loadChat(active); }, [active, loadChat]);
+  // Realtime: new member messages and read receipts appear instantly.
+  useEffect(() => {
+    const channel = supabase
+      .channel("admin-live-chat")
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages" }, (payload) => {
+        const row = payload.new as any;
+        if (payload.eventType === "INSERT" && row?.sender === "user" && row.user_id !== activeRef.current) toast("New live chat message", { description: String(row.body).slice(0, 90) });
+        void loadThreads();
+        if (row?.user_id && row.user_id === activeRef.current) void loadChat(activeRef.current);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [loadThreads, loadChat]);
   const send = async () => {
     if (!reply.trim() || sending) return;
     setSending(true);
@@ -953,7 +968,7 @@ function AdminLiveChat() {
             <div className="flex-1 space-y-2 overflow-y-auto p-4">
               {chat.messages.map((m) => (
                 <div key={m.id} className={`flex ${m.sender === "admin" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "admin" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{m.body}<p className="mt-1 text-[10px] opacity-60">{new Date(m.created_at).toLocaleString()}</p></div>
+                  <div className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "admin" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{m.is_auto && <p className="mb-0.5 text-[10px] font-semibold uppercase opacity-70">Auto intro · Ella</p>}{m.body}<p className="mt-1 text-[10px] opacity-60">{new Date(m.created_at).toLocaleString()}{m.sender === "admin" ? (m.read_at ? " · Seen" : " · Sent") : ""}</p></div>
                 </div>
               ))}
             </div>
