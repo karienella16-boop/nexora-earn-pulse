@@ -4,6 +4,7 @@ import { template as withdrawalStatusTemplate } from './withdrawal-status'
 import { template as accountCreatedTemplate } from './account-created'
 import { template as balanceUpdatedTemplate } from './balance-updated'
 import { template as adminActivityTemplate } from './admin-activity'
+import { template as chatReplyTemplate } from './chat-reply'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -23,4 +24,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'account-created': accountCreatedTemplate,
   'balance-updated': balanceUpdatedTemplate,
   'admin-activity': adminActivityTemplate,
+  'chat-reply': chatReplyTemplate,
 }

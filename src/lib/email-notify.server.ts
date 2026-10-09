@@ -9,7 +9,7 @@ const SITE_URL = 'https://earnwithnexora.app'
 
 interface NotifyArgs {
   userId: string
-  templateName: 'payment-status' | 'withdrawal-status' | 'account-created' | 'balance-updated'
+  templateName: 'payment-status' | 'withdrawal-status' | 'account-created' | 'balance-updated' | 'chat-reply'
   notificationType: string
   relatedType: 'payment' | 'withdrawal' | 'account' | 'balance'
   relatedId: string
@@ -101,6 +101,7 @@ interface AdminAlertArgs {
     | 'admin_email_new_payment'
     | 'admin_email_new_withdrawal'
     | 'admin_email_other_activity'
+    | 'admin_email_live_chat'
   notificationType: string
   relatedType: 'payment' | 'withdrawal' | 'account' | 'balance'
   relatedId: string
