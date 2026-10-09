@@ -38,6 +38,7 @@ import {
   savePushSubscription,
   sendTestPush,
 } from "@/lib/push.functions";
+import { adminGetChat, adminListCarPlans, adminListChats, adminReplyChat, adminUpdateCarPlan } from "@/lib/chat.functions";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
 const adminNav = [
@@ -161,8 +162,8 @@ export function AdminPage({ section }: { section: string }) {
           {section === "payments" && <AdminPayments />}
           {section === "withdrawals" && <AdminWithdrawals />}
           {(section === "withdrawal-codes" || section === "nexora-code") && <AdminCodes />}
-          {section === "support" && <AdminSupport />}
-          {section === "settings" && <AdminSettings />}
+          {section === "support" && <><AdminLiveChat /><AdminSupport /></>}
+          {section === "settings" && <><AdminCarPlans /><AdminSettings /></>}
           {section === "audit-logs" && <AdminAudit />}
           {section === "notifications" && <AdminNotifications />}
         </div>
@@ -908,5 +909,97 @@ function AdminNotifications() {
         {!emailLogs.length && <Empty text="No email notifications have been sent yet." />}
       </Panel>
     </div>
+  );
+}
+
+
+function AdminLiveChat() {
+  const location = useLocation();
+  const [threads, setThreads] = useState<any[]>([]);
+  const [active, setActive] = useState(String((location.search as any)?.chat ?? ""));
+  const [chat, setChat] = useState<{ messages: any[]; email: string } | null>(null);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const loadThreads = useCallback(async () => { try { setThreads(await adminListChats() as any[]); } catch { /* ignore */ } }, []);
+  const loadChat = useCallback(async (id: string) => { if (!id) return; try { setChat(await adminGetChat({ data: { userId: id } }) as any); } catch { toast.error("Unable to open chat"); } }, []);
+  useEffect(() => { void loadThreads(); const t = setInterval(() => void loadThreads(), 8000); return () => clearInterval(t); }, [loadThreads]);
+  useEffect(() => { void loadChat(active); if (!active) return; const t = setInterval(() => void loadChat(active), 8000); return () => clearInterval(t); }, [active, loadChat]);
+  const send = async () => {
+    if (!reply.trim() || sending) return;
+    setSending(true);
+    try { await adminReplyChat({ data: { userId: active, body: reply.trim() } }); setReply(""); toast.success("Reply sent — member notified by email"); await loadChat(active); await loadThreads(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Unable to send"); }
+    finally { setSending(false); }
+  };
+  const current = threads.find((t) => t.user_id === active);
+  return (
+    <div className="mb-5 grid gap-4 md:grid-cols-[280px_1fr]">
+      <Panel>
+        <p className="border-b border-border/70 p-4 font-heading font-semibold">Live chat</p>
+        <div className="max-h-[480px] divide-y divide-border/70 overflow-y-auto">
+          {threads.map((t) => (
+            <button key={t.user_id} type="button" onClick={() => setActive(t.user_id)} className={`block w-full p-4 text-left ${active === t.user_id ? "bg-secondary" : ""}`}>
+              <div className="flex items-center justify-between gap-2"><span className="font-medium">{t.name}</span>{t.unread > 0 && <span className="chip">{t.unread} new</span>}</div>
+              <p className="truncate text-xs text-muted-foreground">{t.last}</p>
+            </button>
+          ))}
+          {!threads.length && <Empty text="No chats yet." />}
+        </div>
+      </Panel>
+      <Panel>
+        {!active || !chat ? <Empty text="Select a conversation to reply." /> : (
+          <div className="flex h-[520px] flex-col">
+            <div className="border-b border-border/70 p-4"><p className="font-medium">{current?.name ?? "Member"}</p><p className="text-xs text-muted-foreground">{chat.email}</p></div>
+            <div className="flex-1 space-y-2 overflow-y-auto p-4">
+              {chat.messages.map((m) => (
+                <div key={m.id} className={`flex ${m.sender === "admin" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "admin" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{m.body}<p className="mt-1 text-[10px] opacity-60">{new Date(m.created_at).toLocaleString()}</p></div>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-end gap-2 border-t border-border/70 p-3">
+              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Type your reply…" rows={2} maxLength={2000} />
+              <Button disabled={sending || !reply.trim()} onClick={() => void send()}>{sending ? "Sending…" : "Reply"}</Button>
+            </div>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function AdminCarPlans() {
+  const [plans, setPlans] = useState<any[]>([]);
+  const [edits, setEdits] = useState<Record<string, { price: string; reward: string }>>({});
+  const [saving, setSaving] = useState("");
+  const load = useCallback(async () => { try { setPlans(await adminListCarPlans() as any[]); } catch { toast.error("Unable to load car plans"); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  const save = async (p: any) => {
+    const e = edits[p.id] ?? { price: String(p.price), reward: String(p.reward_amount) };
+    const price = Number(e.price), reward = Number(e.reward);
+    if (!(price > 0) || !(reward >= 0)) { toast.error("Enter valid amounts"); return; }
+    if (!window.confirm(`Update ${p.name}? Price ${money(price)}, promotional reward ${money(reward)}`)) return;
+    setSaving(p.id);
+    try { await adminUpdateCarPlan({ data: { id: p.id, price, rewardAmount: reward } }); toast.success("Car plan updated"); await load(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Update failed"); }
+    finally { setSaving(""); }
+  };
+  return (
+    <Panel>
+      <p className="border-b border-border/70 p-4 font-heading font-semibold">Order car plans — price & promotional reward</p>
+      <div className="divide-y divide-border/70">
+        {plans.map((p) => {
+          const e = edits[p.id] ?? { price: String(p.price), reward: String(p.reward_amount) };
+          return (
+            <div key={p.id} className="flex flex-wrap items-end gap-3 p-4">
+              <p className="min-w-40 flex-1 font-medium">{p.name}</p>
+              <label className="text-xs text-muted-foreground">Car price (₦)<Input type="number" value={e.price} onChange={(ev) => setEdits({ ...edits, [p.id]: { ...e, price: ev.target.value } })} className="h-9 w-36" /></label>
+              <label className="text-xs text-muted-foreground">Promotional reward (₦)<Input type="number" value={e.reward} onChange={(ev) => setEdits({ ...edits, [p.id]: { ...e, reward: ev.target.value } })} className="h-9 w-36" /></label>
+              <Button size="sm" disabled={saving === p.id} onClick={() => void save(p)}>{saving === p.id ? "Saving…" : "Save"}</Button>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
   );
 }

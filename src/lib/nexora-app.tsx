@@ -1,3 +1,4 @@
+import { LiveChat } from "@/components/live-chat";
 import { SignupWelcome } from "@/components/signup-welcome";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
@@ -1788,7 +1789,7 @@ export function NexoraApp({ page }: { page: string }) {
   if (page === "login") return <AuthPage mode="login" />;
   if (page === "register") return <AuthPage mode="register" />;
   if (page === "welcome") return <SignupWelcome />;
-  return <AppShell page={page} />;
+  return <><AppShell page={page} /><LiveChat /></>;
 }
 
 type Withdrawal = Database["public"]["Tables"]["withdrawals"]["Row"];

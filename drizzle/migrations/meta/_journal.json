@@ -43,6 +43,13 @@
       "when": 1790606028575,
       "tag": "0005_reverse_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791557562044,
+      "tag": "0006_live_chat",
+      "breakpoints": true
     }
   ]
 }
