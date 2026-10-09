@@ -1,3 +1,4 @@
+import { LiveChat } from "@/components/live-chat";
 import { SignupWelcome } from "@/components/signup-welcome";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
