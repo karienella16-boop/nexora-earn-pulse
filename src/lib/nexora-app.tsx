@@ -1788,7 +1788,7 @@ export function NexoraApp({ page }: { page: string }) {
   if (page === "login") return <AuthPage mode="login" />;
   if (page === "register") return <AuthPage mode="register" />;
   if (page === "welcome") return <SignupWelcome />;
-  return <AppShell page={page} />;
+  return <><AppShell page={page} /><LiveChat /></>;
 }
 
 type Withdrawal = Database["public"]["Tables"]["withdrawals"]["Row"];
