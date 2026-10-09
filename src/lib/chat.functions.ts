@@ -15,18 +15,30 @@ async function admin(): Promise<AnyClient> {
   return supabaseAdmin as AnyClient;
 }
 
+export type ChatMsg = { id: string; sender: "user" | "admin"; body: string; created_at: string; read_at: string | null; is_auto: boolean };
+
+const INTRO = "Hello! 👋 My name is Ella, and I’m a customer support representative at Nexora Earn. May I know the purpose of your message so I can assist you? I’m here to help you with any questions or concerns you may have. 😊";
+
 /* ---------- Member live chat ---------- */
+
+export const markChatRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    await db.from("chat_messages").update({ read_at: new Date().toISOString() }).eq("user_id", context.userId).eq("sender", "admin").is("read_at", null);
+    return { ok: true };
+  });
 
 export const getMyChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data } = await context.supabase
       .from("chat_messages")
-      .select("id, sender, body, created_at")
+      .select("id, sender, body, created_at, read_at, is_auto")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: true })
       .limit(200);
-    return (data ?? []) as { id: string; sender: "user" | "admin"; body: string; created_at: string }[];
+    return (data ?? []) as ChatMsg[];
   });
 
 export const sendChatMessage = createServerFn({ method: "POST" })
@@ -41,6 +53,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 
     const { data: row, error } = await db.from("chat_messages").insert({ user_id: context.userId, sender: "user", body: data.body }).select("id").single();
     if (error) throw new Error("Unable to send your message");
+
+    // Ella's introduction: sent once per conversation (unique index guarantees no duplicates).
+    const { count: introCount } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("is_auto", true);
+    if (!introCount) {
+      await db.from("chat_messages").insert({ user_id: context.userId, sender: "admin", body: INTRO, is_auto: true, created_at: new Date(Date.now() + 1000).toISOString() });
+    }
 
     const { notifyAdminByEmail } = await import("./email-notify.server");
     await notifyAdminByEmail({
@@ -88,9 +106,9 @@ export const adminGetChat = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const db = await admin();
     await db.from("chat_messages").update({ read_at: new Date().toISOString() }).eq("user_id", data.userId).eq("sender", "user").is("read_at", null);
-    const { data: rows } = await db.from("chat_messages").select("id, sender, body, created_at").eq("user_id", data.userId).order("created_at", { ascending: true }).limit(300);
+    const { data: rows } = await db.from("chat_messages").select("id, sender, body, created_at, read_at, is_auto").eq("user_id", data.userId).order("created_at", { ascending: true }).limit(300);
     const { data: u } = await db.auth.admin.getUserById(data.userId);
-    return { messages: (rows ?? []) as { id: string; sender: "user" | "admin"; body: string; created_at: string }[], email: u?.user?.email ?? "" };
+    return { messages: (rows ?? []) as ChatMsg[], email: u?.user?.email ?? "" };
   });
 
 export const adminReplyChat = createServerFn({ method: "POST" })

@@ -50,6 +50,13 @@
       "when": 1791557562044,
       "tag": "0006_live_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791557882010,
+      "tag": "0007_live_chat_realtime",
+      "breakpoints": true
     }
   ]
 }

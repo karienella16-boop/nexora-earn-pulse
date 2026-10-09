@@ -274,6 +274,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          is_auto: boolean
           read_at: string | null
           sender: string
           user_id: string
@@ -283,6 +284,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          is_auto?: boolean
           read_at?: string | null
           sender: string
           user_id: string
@@ -292,6 +294,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          is_auto?: boolean
           read_at?: string | null
           sender?: string
           user_id?: string
