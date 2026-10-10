@@ -507,13 +507,21 @@ export const adminListPayments = createServerFn({ method: "POST" })
     const userIds = (payments ?? []).map((row: any) => row.user_id);
     const [{ data: receipts }, { data: profiles }] = await Promise.all([
       ids.length ? supabaseAdmin.from("receipts").select("payment_id, file_path").in("payment_id", ids) : Promise.resolve({ data: [] as { payment_id: string; file_path: string }[] }),
-      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, phone").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[] }),
+      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, account_status").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[] }),
     ]);
+    const emails = new Map<string, string>();
+    await Promise.all([...new Set(userIds as string[])].map(async (id) => {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
+      if (u?.user?.email) emails.set(id, u.user.email);
+    }));
     return (payments ?? []).map((row: any) => ({
       ...row,
       plan_name: (row as { car_plans?: { name: string } | null }).car_plans?.name ?? null,
       receipt_path: (receipts ?? []).find((item: any) => item.payment_id === row.id)?.file_path ?? null,
-      member: (profiles ?? []).find((item: any) => item.id === row.user_id) ?? null,
+      member: (() => {
+        const p: any = (profiles ?? []).find((item: any) => item.id === row.user_id);
+        return p ? { ...p, full_name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(), email: emails.get(row.user_id) ?? "" } : { full_name: "", email: emails.get(row.user_id) ?? "", phone: null };
+      })(),
     }));
   });
 

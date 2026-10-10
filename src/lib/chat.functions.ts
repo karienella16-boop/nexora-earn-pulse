@@ -46,6 +46,8 @@ export const sendChatMessage = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ body: z.string().trim().min(1).max(2000) }).parse(data))
   .handler(async ({ data, context }) => {
     const db = await admin();
+    const { data: me } = await db.from("profiles").select("account_status").eq("id", context.userId).maybeSingle();
+    if (me && me.account_status !== "active") throw new Error("Your account is not active. Please contact support.");
     // Basic flood protection: max 10 messages per minute.
     const since = new Date(Date.now() - 60_000).toISOString();
     const { count } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("sender", "user").gte("created_at", since);
