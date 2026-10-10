@@ -210,13 +210,18 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [country, setCountry] = useState("Nigeria");
   const [dialCode, setDialCode] = useState("+234");
   const [checking, setChecking] = useState(true);
+  const [blocked, setBlocked] = useState<"suspended" | "banned" | null>(null);
   useEffect(() => {
     let active = true;
     const started = Date.now();
     void (async () => {
-      const { data } = await supabase.auth.getSession();
+      // getSession can hang (storage lock); never trap the user on the splash.
+      const session = await Promise.race([
+        supabase.auth.getSession().then((r) => r.data.session).catch(() => null),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2500)),
+      ]);
       if (!active) return;
-      if (data.session) { await navigate({ to: "/dashboard", replace: true }); return; }
+      if (session) { await navigate({ to: "/dashboard", replace: true }); return; }
       const wait = Math.max(0, 2000 - (Date.now() - started));
       window.setTimeout(() => { if (active) setChecking(false); }, wait);
     })();
@@ -234,7 +239,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   );
 
 
-  const [blocked, setBlocked] = useState<"suspended" | "banned" | null>(null);
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -339,7 +343,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   <span>I agree to the <Link className="text-primary hover:underline" to="/terms">Terms & Conditions</Link> and <Link className="text-primary hover:underline" to="/privacy">Privacy Policy</Link>.</span>
                 </label>
               )}
-              <Button disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
+              <Button type="submit" disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
             </form>
             <p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p>
           </div>
