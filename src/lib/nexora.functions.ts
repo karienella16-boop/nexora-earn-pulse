@@ -456,14 +456,26 @@ export const adminSetUserStatus = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ userId: z.string().uuid(), status: z.enum(["active", "suspended", "banned"]), reason: z.string().trim().max(300).optional() }).parse(data))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    if (data.userId === context.userId) throw new Error("You cannot change your own admin account status");
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
     const { data: previous } = await supabaseAdmin.from("profiles").select("account_status").eq("id", data.userId).maybeSingle();
     const { error } = await supabaseAdmin.from("profiles").update({ account_status: data.status }).eq("id", data.userId);
     if (error) throw new Error("Unable to update this member");
+    // Block sign-in and token refresh at the auth level; lifting it restores normal login.
+    await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: data.status === "active" ? "none" : "876000h" });
     await logAction({ admin_id: context.userId, action: `user_${data.status}`, target: data.userId, reason: data.reason ?? null, previous_value: previous, new_value: { account_status: data.status } });
     await supabaseAdmin.from("notifications").insert({ user_id: data.userId, title: "Account status updated", message: `Your account status is now ${data.status}.`, type: data.status === "active" ? "info" : "warning" });
     return { ok: true };
+  });
+
+/** Public: tells the sign-in screen whether an email belongs to a suspended or banned account. */
+export const getBlockedAccountStatus = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ email: z.string().trim().email().max(255) }).parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: status } = await (rawAdmin as AnyClient).rpc("account_status_for_email", { _email: data.email });
+    return { status: (status === "suspended" || status === "banned" ? status : null) as "suspended" | "banned" | null };
   });
 
 export const adminUserDetail = createServerFn({ method: "POST" })
