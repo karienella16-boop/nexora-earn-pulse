@@ -456,14 +456,26 @@ export const adminSetUserStatus = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ userId: z.string().uuid(), status: z.enum(["active", "suspended", "banned"]), reason: z.string().trim().max(300).optional() }).parse(data))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    if (data.userId === context.userId) throw new Error("You cannot change your own admin account status");
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
     const { data: previous } = await supabaseAdmin.from("profiles").select("account_status").eq("id", data.userId).maybeSingle();
     const { error } = await supabaseAdmin.from("profiles").update({ account_status: data.status }).eq("id", data.userId);
     if (error) throw new Error("Unable to update this member");
+    // Block sign-in and token refresh at the auth level; lifting it restores normal login.
+    await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: data.status === "active" ? "none" : "876000h" });
     await logAction({ admin_id: context.userId, action: `user_${data.status}`, target: data.userId, reason: data.reason ?? null, previous_value: previous, new_value: { account_status: data.status } });
     await supabaseAdmin.from("notifications").insert({ user_id: data.userId, title: "Account status updated", message: `Your account status is now ${data.status}.`, type: data.status === "active" ? "info" : "warning" });
     return { ok: true };
+  });
+
+/** Public: tells the sign-in screen whether an email belongs to a suspended or banned account. */
+export const getBlockedAccountStatus = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ email: z.string().trim().email().max(255) }).parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: status } = await (rawAdmin as AnyClient).rpc("account_status_for_email", { _email: data.email });
+    return { status: (status === "suspended" || status === "banned" ? status : null) as "suspended" | "banned" | null };
   });
 
 export const adminUserDetail = createServerFn({ method: "POST" })
@@ -495,13 +507,21 @@ export const adminListPayments = createServerFn({ method: "POST" })
     const userIds = (payments ?? []).map((row: any) => row.user_id);
     const [{ data: receipts }, { data: profiles }] = await Promise.all([
       ids.length ? supabaseAdmin.from("receipts").select("payment_id, file_path").in("payment_id", ids) : Promise.resolve({ data: [] as { payment_id: string; file_path: string }[] }),
-      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, phone").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[] }),
+      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, account_status").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[] }),
     ]);
+    const emails = new Map<string, string>();
+    await Promise.all([...new Set(userIds as string[])].map(async (id) => {
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
+      if (u?.user?.email) emails.set(id, u.user.email);
+    }));
     return (payments ?? []).map((row: any) => ({
       ...row,
       plan_name: (row as { car_plans?: { name: string } | null }).car_plans?.name ?? null,
       receipt_path: (receipts ?? []).find((item: any) => item.payment_id === row.id)?.file_path ?? null,
-      member: (profiles ?? []).find((item: any) => item.id === row.user_id) ?? null,
+      member: (() => {
+        const p: any = (profiles ?? []).find((item: any) => item.id === row.user_id);
+        return p ? { ...p, full_name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(), email: emails.get(row.user_id) ?? "" } : { full_name: "", email: emails.get(row.user_id) ?? "", phone: null };
+      })(),
     }));
   });
 

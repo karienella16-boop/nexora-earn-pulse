@@ -1,4 +1,6 @@
 import { LiveChat } from "@/components/live-chat";
+import { AccountBlocked } from "@/components/account-blocked";
+import { getBlockedAccountStatus } from "@/lib/nexora.functions";
 import { SignupWelcome } from "@/components/signup-welcome";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
@@ -232,6 +234,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   );
 
 
+  const [blocked, setBlocked] = useState<"suspended" | "banned" | null>(null);
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -256,6 +259,16 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
             },
           },
         });
+    if (isLogin) {
+      // Server-side status check on every login attempt.
+      const blockedStatus = await getBlockedAccountStatus({ data: { email } }).then((r) => r.status).catch(() => null);
+      if (blockedStatus) {
+        await supabase.auth.signOut();
+        setBusy(false);
+        setBlocked(blockedStatus);
+        return;
+      }
+    }
     setBusy(false);
     if (result.error) { toast.error(result.error.message); return; }
     if (!isLogin) {
@@ -267,6 +280,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
     }
     await navigate({ to: "/dashboard" });
   };
+  if (blocked) return <AccountBlocked status={blocked} onBack={() => setBlocked(null)} />;
   return (
     <div className="min-h-screen bg-background px-5 py-8 sm:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl flex-col justify-between">
@@ -448,7 +462,28 @@ function AppShell({ page }: { page: string }) {
 
   const signOut = async () => { await supabase.auth.signOut(); await navigate({ to: "/" }); };
 
+  // Re-check account status regularly so a suspension/ban takes effect immediately.
+  const [blockedStatus, setBlockedStatus] = useState<"suspended" | "banned" | null>(null);
+  useEffect(() => {
+    const status = profile?.account_status;
+    if (status === "suspended" || status === "banned") setBlockedStatus(status);
+  }, [profile?.account_status]);
+  useEffect(() => {
+    if (!profile?.id) return;
+    const check = async () => {
+      const { data } = await supabase.from("profiles").select("account_status").eq("id", profile.id).maybeSingle();
+      const status = data?.account_status;
+      if (status === "suspended" || status === "banned") { setBlockedStatus(status); await supabase.auth.signOut(); }
+    };
+    const t = setInterval(() => void check(), 15000);
+    const onFocus = () => void check();
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(t); window.removeEventListener("focus", onFocus); };
+  }, [profile?.id]);
+
   if (loading) return <div className="grid min-h-screen place-items-center bg-background"><div className="text-center"><span className="mx-auto grid size-12 animate-pulse place-items-center rounded-2xl bg-primary text-primary-foreground"><Zap className="size-6" /></span><p className="mt-4 text-sm text-muted-foreground">Loading your wallet…</p></div></div>;
+  if (blockedStatus) return <AccountBlocked status={blockedStatus} supportEmail={String(settings["support_email"] ?? "").replace(/^"|"$/g, "") || undefined} />;
+  if (profile && (profile.account_status === "suspended" || profile.account_status === "banned")) return <AccountBlocked status={profile.account_status} />;
   if (!profile || !wallet) return (
     <div className="grid min-h-screen place-items-center bg-background px-5">
       <div className="surface max-w-md p-8 text-center">

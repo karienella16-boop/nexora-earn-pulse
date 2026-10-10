@@ -376,6 +376,7 @@ function AdminPayments() {
   }, []);
   useEffect(() => { void load(filter); }, [filter, load]);
   const [confirm, setConfirm] = useState<{ row: any; decision: "approved" | "rejected" } | null>(null);
+  const [verified, setVerified] = useState(false);
   const doReview = async (row: any, decision: "approved" | "rejected") => {
     const id = row.id;
     if (reviewingId) return;
@@ -395,7 +396,7 @@ function AdminPayments() {
   };
   const review = (id: string, decision: "approved" | "rejected") => {
     const row = rows.find((r) => r.id === id) ?? viewer?.row;
-    if (row) setConfirm({ row, decision });
+    if (row) { setVerified(false); setConfirm({ row, decision }); }
   };
   const openReceipt = useCallback(async (row: any) => {
     try { const { url } = await getReceiptUrl({ data: { path: row.receipt_path } }); setViewer({ row, url }); }
@@ -414,36 +415,40 @@ function AdminPayments() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
-      <Panel>
-        <table className="w-full min-w-[980px] text-sm">
-          <thead className="border-b border-border/70 text-xs uppercase tracking-wider text-muted-foreground"><tr><Th>Reference</Th><Th>Member</Th><Th>Type</Th><Th>Amount</Th><Th>Reward</Th><Th>Status</Th><Th>Review</Th></tr></thead>
-          <tbody className="divide-y divide-border/70">
+      <div className="grid gap-3">
             {rows.map((row) => (
-              <tr key={row.id}>
-                <Td>{row.reference}</Td>
-                <Td>{row.member?.first_name || "—"}</Td>
-                <Td>{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Add funds" : "Car plan"))}</Td>
-                <Td>{money(row.amount)}</Td>
-                <Td>{money(row.reward_amount)}</Td>
-                <Td><span className="chip capitalize">{row.status}</span></Td>
-                <Td>
-                  <div className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" disabled={!row.receipt_path} onClick={() => void openReceipt(row)}>View receipt</Button>
-                    {row.status !== "rejected" && (
-                      <>
-                        <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason" className="h-9 w-44" />
-                        {row.status === "pending" && <Button size="sm" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}>{reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
-                        <Button size="sm" variant="outline" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}>Reject</Button>
-                      </>
-                    )}
+              <div key={row.id} className="surface flex flex-col gap-4 p-4 sm:flex-row">
+                <ReceiptThumb path={row.receipt_path} onOpen={() => void openReceipt(row)} />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-heading text-base font-semibold">{row.member?.full_name || row.member?.first_name || "Unnamed member"}</p>
+                      <p className="text-xs text-muted-foreground">{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Nexora Code / Add funds" : "Car plan"))}</p>
+                    </div>
+                    <span className="chip capitalize">{row.status}</span>
                   </div>
-                </Td>
-              </tr>
+                  <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+                    <div className="flex gap-2"><dt className="text-muted-foreground">Phone:</dt><dd className="break-all font-medium">{row.member?.phone || "—"}</dd></div>
+                    <div className="flex gap-2"><dt className="text-muted-foreground">Email:</dt><dd className="break-all font-medium">{row.member?.email || "—"}</dd></div>
+                    <div className="flex gap-2"><dt className="text-muted-foreground">Amount:</dt><dd className="font-semibold text-primary">{money(row.amount)}</dd></div>
+                    <div className="flex gap-2"><dt className="text-muted-foreground">Reference:</dt><dd className="break-all font-medium">{row.reference}</dd></div>
+                    <div className="flex gap-2"><dt className="text-muted-foreground">Submitted:</dt><dd>{new Date(row.created_at).toLocaleString()}</dd></div>
+                    {Number(row.reward_amount) > 0 && <div className="flex gap-2"><dt className="text-muted-foreground">Reward:</dt><dd>{money(row.reward_amount)}</dd></div>}
+                  </dl>
+                  {row.status !== "rejected" && (
+                    <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                      <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason (shown to member)" className="h-10 sm:max-w-xs" />
+                      <div className="flex gap-2">
+                        {row.status === "pending" && <Button className="flex-1 sm:flex-none" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}><CircleCheck /> {reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
+                        <Button variant="destructive" className="flex-1 sm:flex-none" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}><CircleX /> Reject</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
-        {!rows.length && <Empty text="No payments in this view." />}
-      </Panel>
+      </div>
+      {!rows.length && <Panel><Empty text="No payments in this view." /></Panel>}
       {viewer && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setViewer(null)}>
           <div className="surface max-h-[90vh] w-full max-w-xl overflow-y-auto p-5" onClick={(event) => event.stopPropagation()}>
@@ -472,10 +477,17 @@ function AdminPayments() {
         <div className="fixed inset-0 z-[60] grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setConfirm(null)}>
           <div className="surface w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-heading text-lg font-semibold">{confirm.decision === "approved" ? "Approve this payment?" : "Reject this payment?"}</h2>
-            <p className="text-sm text-muted-foreground">{confirm.decision === "rejected" && confirm.row.status === "approved" ? "This payment is currently approved. Rejecting it will reverse the approval and update the user’s payment status." : `${money(confirm.row.amount)} · ${confirm.row.reference}`}</p>
+            {confirm.decision === "rejected" && confirm.row.status === "approved" && <p className="text-sm text-muted-foreground">This payment is currently approved. Rejecting it will reverse the approval and update the user’s payment status.</p>}
+            <div className="rounded-xl border border-border/70 bg-secondary/50 p-3 text-sm">
+              <p className="font-semibold">{confirm.row.member?.full_name || "Unnamed member"}</p>
+              <p><span className="text-muted-foreground">Phone:</span> {confirm.row.member?.phone || "—"}</p>
+              <p className="break-all"><span className="text-muted-foreground">Email:</span> {confirm.row.member?.email || "—"}</p>
+              <p><span className="text-muted-foreground">Amount:</span> {money(confirm.row.amount)} · {confirm.row.reference}</p>
+            </div>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={verified} onChange={(e) => setVerified(e.target.checked)} /><span>I have verified this member’s phone number and email address.</span></label>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setConfirm(null)}>Cancel</Button>
-              <Button className="flex-1" onClick={() => { const c = confirm; setConfirm(null); void doReview(c.row, c.decision); }}>{confirm.decision === "rejected" ? "Confirm Reject" : "Confirm Approve"}</Button>
+              <Button className="flex-1" disabled={!verified} onClick={() => { const c = confirm; setConfirm(null); void doReview(c.row, c.decision); }}>{confirm.decision === "rejected" ? "Confirm Reject" : "Confirm Approve"}</Button>
             </div>
           </div>
         </div>
@@ -1016,5 +1028,22 @@ function AdminCarPlans() {
         })}
       </div>
     </Panel>
+  );
+}
+
+
+function ReceiptThumb({ path, onOpen }: { path: string | null; onOpen: () => void }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    void getReceiptUrl({ data: { path } }).then((r: any) => { if (alive) setUrl(r.url); }).catch(() => {});
+    return () => { alive = false; };
+  }, [path]);
+  if (!path) return <div className="grid h-28 w-full shrink-0 place-items-center rounded-xl border border-dashed border-border text-xs text-muted-foreground sm:w-28">No receipt</div>;
+  return (
+    <button type="button" onClick={onOpen} className="h-40 w-full shrink-0 overflow-hidden rounded-xl border border-border/70 bg-card sm:h-28 sm:w-28" aria-label="Open receipt">
+      {url ? <img src={url} alt="Payment receipt" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Loading…</span>}
+    </button>
   );
 }
