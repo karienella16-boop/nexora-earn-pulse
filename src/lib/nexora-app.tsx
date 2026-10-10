@@ -210,6 +210,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [country, setCountry] = useState("Nigeria");
   const [dialCode, setDialCode] = useState("+234");
   const [checking, setChecking] = useState(true);
+  const [blocked, setBlocked] = useState<"suspended" | "banned" | null>(null);
   useEffect(() => {
     let active = true;
     const started = Date.now();
@@ -238,7 +239,6 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
   );
 
 
-  const [blocked, setBlocked] = useState<"suspended" | "banned" | null>(null);
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
