@@ -214,9 +214,13 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
     let active = true;
     const started = Date.now();
     void (async () => {
-      const { data } = await supabase.auth.getSession();
+      // getSession can hang (storage lock); never trap the user on the splash.
+      const session = await Promise.race([
+        supabase.auth.getSession().then((r) => r.data.session).catch(() => null),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2500)),
+      ]);
       if (!active) return;
-      if (data.session) { await navigate({ to: "/dashboard", replace: true }); return; }
+      if (session) { await navigate({ to: "/dashboard", replace: true }); return; }
       const wait = Math.max(0, 2000 - (Date.now() - started));
       window.setTimeout(() => { if (active) setChecking(false); }, wait);
     })();
