@@ -343,7 +343,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   <span>I agree to the <Link className="text-primary hover:underline" to="/terms">Terms & Conditions</Link> and <Link className="text-primary hover:underline" to="/privacy">Privacy Policy</Link>.</span>
                 </label>
               )}
-              <Button disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
+              <Button type="submit" disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
             </form>
             <p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p>
           </div>
