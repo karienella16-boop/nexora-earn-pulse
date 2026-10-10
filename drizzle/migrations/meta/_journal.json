@@ -57,6 +57,13 @@
       "when": 1791557882010,
       "tag": "0007_live_chat_realtime",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791632339694,
+      "tag": "0008_account_status_enforcement",
+      "breakpoints": true
     }
   ]
 }

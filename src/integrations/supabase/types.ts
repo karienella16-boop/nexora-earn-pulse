@@ -1035,6 +1035,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_status_for_email: { Args: { _email: string }; Returns: string }
       currency_for_dial_code: { Args: { _dial: string }; Returns: string }
       debit_wallet_for_withdrawal: {
         Args: { _amount: number; _user_id: string }
@@ -1047,6 +1048,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_account_active: { Args: { _user_id: string }; Returns: boolean }
       refund_wallet_withdrawal: {
         Args: { _amount: number; _user_id: string }
         Returns: undefined
