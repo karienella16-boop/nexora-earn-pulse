@@ -448,9 +448,7 @@ function AdminPayments() {
               </div>
             ))}
       </div>
-      <Panel>
-        {!rows.length && <Empty text="No payments in this view." />}
-      </Panel>
+      {!rows.length && <Panel><Empty text="No payments in this view." /></Panel>}
       {viewer && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setViewer(null)}>
           <div className="surface max-h-[90vh] w-full max-w-xl overflow-y-auto p-5" onClick={(event) => event.stopPropagation()}>
