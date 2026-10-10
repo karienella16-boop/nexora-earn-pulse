@@ -14,7 +14,7 @@ const COPY = {
   },
 } as const;
 
-export function AccountBlocked({ status, supportEmail = "support@nexoraearnings.com", onBack }: { status: "suspended" | "banned"; supportEmail?: string; onBack?: () => void }) {
+export function AccountBlocked({ status, supportEmail, onBack }: { status: "suspended" | "banned"; supportEmail?: string | undefined; onBack?: () => void }) {
   const { title, body, Icon } = COPY[status];
   return (
     <div className="grid min-h-screen place-items-center bg-background px-5">
@@ -23,7 +23,7 @@ export function AccountBlocked({ status, supportEmail = "support@nexoraearnings.
         <h1 className="mt-5 font-heading text-2xl font-bold">{title}</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">{body}</p>
         <Button asChild className="mt-6 h-12 w-full">
-          <a href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Nexora account ${status}`)}`}><LifeBuoy /> Contact Support</a>
+          <a href={`mailto:${supportEmail || "support@nexoraearnings.com"}?subject=${encodeURIComponent(`Nexora account ${status}`)}`}><LifeBuoy /> Contact Support</a>
         </Button>
         {onBack && <Button variant="ghost" className="mt-2 w-full" onClick={onBack}>Back to sign in</Button>}
       </div>
