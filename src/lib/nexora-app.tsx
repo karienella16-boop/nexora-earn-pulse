@@ -660,7 +660,33 @@ function BalanceIncreasePopup() {
 
 function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
   const [hidden, setHidden] = useState(false);
+  const [latestWithdrawal, setLatestWithdrawal] = useState<Withdrawal | null>(null);
   const latestPayment = payments[0];
+
+  useEffect(() => {
+    let active = true;
+    const loadLatestWithdrawal = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from("withdrawals")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (active) setLatestWithdrawal(data ?? null);
+    };
+    void loadLatestWithdrawal();
+    const timer = window.setInterval(() => void loadLatestWithdrawal(), 8000);
+    const refreshOnFocus = () => void loadLatestWithdrawal();
+    window.addEventListener("focus", refreshOnFocus);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshOnFocus);
+    };
+  }, []);
 
   // Celebration shows once per approval; the database records that it was seen.
   const unseenApproval = payments.find((item) => item.status === "approved" && !item.approval_seen_at) ?? null;
@@ -751,6 +777,29 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
             <p className="mt-1 text-sm text-muted-foreground">{money(latestPayment.amount)}{latestPayment.rejection_reason ? ` · Reason: ${latestPayment.rejection_reason}` : ""}</p>
           </div>
           <StatusChip status={latestPayment.status} />
+        </section>
+      )}
+
+      {latestWithdrawal && (
+        <section className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" aria-live="polite">
+          <div>
+            <p className="eyebrow">LATEST WITHDRAWAL</p>
+            <h3 className="mt-2 font-heading text-lg font-semibold">
+              {latestWithdrawal.status === "approved" || latestWithdrawal.status === "completed" || latestWithdrawal.status === "paid"
+                ? "Withdrawal successful"
+                : latestWithdrawal.status === "rejected"
+                  ? "Withdrawal rejected"
+                  : "Withdrawal pending"}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {money(latestWithdrawal.amount)} · {latestWithdrawal.reference}
+            </p>
+          </div>
+          <span className={`chip capitalize ${latestWithdrawal.status === "approved" || latestWithdrawal.status === "completed" || latestWithdrawal.status === "paid" ? "text-success" : latestWithdrawal.status === "rejected" ? "text-destructive" : "text-warning"}`}>
+            {latestWithdrawal.status === "approved" || latestWithdrawal.status === "completed" || latestWithdrawal.status === "paid"
+              ? "Successful"
+              : latestWithdrawal.status.replaceAll("_", " ")}
+          </span>
         </section>
       )}
 
