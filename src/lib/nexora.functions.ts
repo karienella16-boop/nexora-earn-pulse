@@ -485,12 +485,14 @@ export const adminUserDetail = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
-    const [profile, wallet, transactions] = await Promise.all([
+    const [profile, wallet, transactions, latestWithdrawal] = await Promise.all([
       supabaseAdmin.from("profiles").select("*").eq("id", data.userId).maybeSingle(),
       supabaseAdmin.from("wallets").select("*").eq("user_id", data.userId).maybeSingle(),
       supabaseAdmin.from("transactions").select("id, reference, type, description, amount, status, created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(25),
+      supabaseAdmin.from("withdrawals").select("id, reference, amount, status, method, created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    return { profile: profile.data, wallet: wallet.data, transactions: transactions.data ?? [] };
+    const eligibility = await readWithdrawalEligibility(supabaseAdmin, data.userId);
+    return { profile: profile.data, wallet: wallet.data, transactions: transactions.data ?? [], eligibility, latestWithdrawal: latestWithdrawal.data };
   });
 
 export const adminListPayments = createServerFn({ method: "POST" })
