@@ -19,6 +19,8 @@ import car1 from "@/assets/car-1.jpg";
 import car2 from "@/assets/car-2.jpg";
 import car3 from "@/assets/car-3.jpg";
 import car4 from "@/assets/car-4.jpg";
+import car5 from "@/assets/car-5.jpg";
+import car6 from "@/assets/car-6.jpg";
 import type { Database } from "@/integrations/supabase/types";
 import { COUNTRY_LIST, countryByName, currencyInfo, formatMoney } from "@/lib/currency";
 import { getExchangeRates } from "@/lib/nexora.functions";
@@ -33,7 +35,7 @@ type Payment = Database["public"]["Tables"]["payments"]["Row"];
 
 export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
-const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4 };
+const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4, "car-5": car5, "car-6": car6 };
 
 // Display currency comes from the member's saved profile currency (set from their signup phone country code).
 // Stored values are always NGN; they are converted with live rates for display only.
@@ -126,7 +128,7 @@ function Field({ label, name, placeholder, type = "text", required = true }: { l
 }
 
 const LIVE_NAMES = ["Tunde", "Chiamaka", "Ifeanyi", "Aisha", "Gift", "Emeka", "Blessing", "Musa", "Ngozi", "Segun", "Halima", "Kelvin", "Adaeze", "Yusuf", "Bola", "Chinedu", "Fatima", "Uche", "Damilola", "Peace", "Samuel", "Zainab", "Oluwaseun", "Nkechi"];
-const LIVE_CARS = ["Toyota Camry", "Honda Accord", "Toyota Corolla", "Lexus RX", "Toyota RAV4", "Mercedes-Benz GLE", "Kia Sportage", "Hyundai Elantra", "Toyota Highlander", "Nexora Cruise 60", "Nexora Cruise 80"];
+const LIVE_CARS = ["Cadillac Escalade", "Lincoln Navigator", "Cadillac CT5", "Chevrolet Tahoe", "Tesla Model S", "Lincoln Nautilus", "Cadillac XT6", "GMC Yukon", "Ford Expedition", "Nexora Cruise 60", "Nexora Cruise 80"];
 const LIVE_AMOUNTS = [20000, 25000, 35000, 45000, 50000, 65000, 80000, 95000, 110000, 125000, 150000, 200000];
 
 const LIVE_SURNAMES = ["A.", "B.", "C.", "D.", "E.", "F.", "G.", "H.", "K.", "M.", "O.", "S."];
@@ -588,7 +590,7 @@ function StatusChip({ status }: { status: string }) {
 
 /** Auto-rotating live showcase displayed on the member dashboard. */
 function LiveShowcase() {
-  const slides = [car1, car2, car3, car4];
+  const slides = [car1, car2, car3, car4, car5, car6];
   const [index, setIndex] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setIndex((value) => (value + 1) % slides.length), 4000);

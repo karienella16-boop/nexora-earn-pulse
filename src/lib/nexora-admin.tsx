@@ -280,6 +280,12 @@ function AdminUsers() {
         <div className="surface space-y-4 p-6">
           <div className="flex items-center justify-between"><h2 className="font-heading text-xl font-semibold">{detail.profile?.first_name || "Member"}</h2><Button variant="ghost" onClick={() => setDetail(null)}>Close</Button></div>
           <p className="text-sm text-muted-foreground">Available {money(detail.wallet?.available_balance)} · Withdrawable {money(detail.wallet?.withdrawable_balance)} · Status {detail.profile?.account_status}</p>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className={`chip ${detail.eligibility?.codePaymentApproved ? "text-success" : detail.eligibility?.codePaymentPending ? "text-warning" : "text-muted-foreground"}`}>Code payment: {detail.eligibility?.codePaymentApproved ? "Approved" : detail.eligibility?.codePaymentPending ? "Pending" : "Not paid"}</span>
+            <span className={`chip ${detail.eligibility?.orderPaymentApproved ? "text-success" : detail.eligibility?.orderPaymentPending ? "text-warning" : "text-muted-foreground"}`}>Order payment: {detail.eligibility?.orderPaymentApproved ? "Approved" : detail.eligibility?.orderPaymentPending ? "Pending" : "Not ordered"}</span>
+            <span className={`chip ${detail.eligibility?.withdrawalEnabled ? "text-success" : "text-warning"}`}>Withdrawals: {detail.eligibility?.withdrawalEnabled ? "Enabled" : "Locked"}</span>
+            <span className="chip capitalize">Last withdrawal: {detail.latestWithdrawal?.status?.replaceAll("_", " ") ?? "None"}</span>
+          </div>
           <AdjustBalanceCard
             key={`${detail.profile?.id}-${adjustDirection}`}
             userId={detail.profile?.id}
