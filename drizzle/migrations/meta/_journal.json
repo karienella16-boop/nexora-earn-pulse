@@ -78,6 +78,13 @@
       "when": 1793712782514,
       "tag": "0010_chat_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793712794618,
+      "tag": "0011_chat_files_storage_policies",
+      "breakpoints": true
     }
   ]
 }
