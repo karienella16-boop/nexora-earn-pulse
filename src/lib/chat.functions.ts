@@ -187,7 +187,7 @@ export const adminReplyChat = createServerFn({ method: "POST" })
     const body = data.body || data.file?.name || "Attachment";
     const { data: row, error } = await db.from("chat_messages").insert({ user_id: data.userId, sender: "admin", body, admin_id: context.userId, audio_path: audioPath, voice: audioPath ? data.voice : null, image_path: data.file?.path ?? null, file_name: data.file?.name ?? null, file_size: data.file?.size ?? null }).select("id").single();
     if (error) throw new Error("Unable to send reply");
-    await db.from("notifications").insert({ user_id: data.userId, title: "Support replied", message: data.body.slice(0, 200), type: "info" });
+    await db.from("notifications").insert({ user_id: data.userId, title: "Support replied", message: body.slice(0, 200), type: "info" });
     const { data: profile } = await db.from("profiles").select("first_name").eq("id", data.userId).maybeSingle();
     const { notifyMemberByEmail } = await import("./email-notify.server");
     await notifyMemberByEmail({
@@ -196,7 +196,7 @@ export const adminReplyChat = createServerFn({ method: "POST" })
       notificationType: "live_chat_reply",
       relatedType: "account",
       relatedId: row.id,
-      templateData: { name: profile?.first_name ?? "", message: data.body },
+      templateData: { name: profile?.first_name ?? "", message: body },
     });
     return { ok: true };
   });
