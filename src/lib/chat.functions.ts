@@ -172,7 +172,7 @@ export const adminGetChat = createServerFn({ method: "POST" })
 
 export const adminReplyChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ userId: z.string().uuid(), body: z.string().trim().min(1).max(2000), audioPath: z.string().max(300).optional(), voice: voiceEnum.optional() }).parse(data))
+  .inputValidator((data) => z.object({ userId: z.string().uuid(), body: z.string().trim().max(2000).default(""), audioPath: z.string().max(300).optional(), voice: voiceEnum.optional(), file: attachmentSchema.optional() }).parse(data))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
@@ -182,7 +182,10 @@ export const adminReplyChat = createServerFn({ method: "POST" })
       if (!data.audioPath.startsWith(`${data.userId}/${context.userId}-`) || !data.voice) throw new Error("Invalid voice message");
       audioPath = data.audioPath;
     }
-    const { data: row, error } = await db.from("chat_messages").insert({ user_id: data.userId, sender: "admin", body: data.body, admin_id: context.userId, audio_path: audioPath, voice: audioPath ? data.voice : null }).select("id").single();
+    // Only files this admin uploaded into this member's conversation folder may be attached.
+    if (data.file && !data.file.path.startsWith(`${data.userId}/admin-`)) throw new Error("Invalid attachment");
+    const body = data.body || data.file?.name || "Attachment";
+    const { data: row, error } = await db.from("chat_messages").insert({ user_id: data.userId, sender: "admin", body, admin_id: context.userId, audio_path: audioPath, voice: audioPath ? data.voice : null, image_path: data.file?.path ?? null, file_name: data.file?.name ?? null, file_size: data.file?.size ?? null }).select("id").single();
     if (error) throw new Error("Unable to send reply");
     await db.from("notifications").insert({ user_id: data.userId, title: "Support replied", message: data.body.slice(0, 200), type: "info" });
     const { data: profile } = await db.from("profiles").select("first_name").eq("id", data.userId).maybeSingle();
@@ -204,12 +207,13 @@ export const adminDeleteChatMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
-    const { data: row } = await db.from("chat_messages").select("id, user_id, audio_path, sender, is_auto").eq("id", data.id).maybeSingle();
+    const { data: row } = await db.from("chat_messages").select("id, user_id, audio_path, image_path, sender, is_auto").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("Message not found");
     if (row.sender !== "admin" || row.is_auto) throw new Error("Only messages you sent can be deleted");
     const { error } = await db.from("chat_messages").delete().eq("id", data.id);
     if (error) throw new Error("Unable to delete message");
     if (row.audio_path) await db.storage.from("chat-voice").remove([row.audio_path]);
+    if (row.image_path) await db.storage.from("chat-files").remove([row.image_path]);
     await db.from("audit_logs").insert({ admin_id: context.userId, action: "chat_message_deleted", target: row.user_id, previous_value: { message_id: row.id }, new_value: null });
     return { ok: true };
   });
