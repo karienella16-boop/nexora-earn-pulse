@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyChat, markChatRead, sendChatMessage, type ChatMsg } from "@/lib/chat.functions";
+import { chatHeartbeat, getMyChat, markChatRead, sendChatMessage, type ChatMsg } from "@/lib/chat.functions";
 
 export function LiveChat() {
   const [open, setOpen] = useState(false);
@@ -28,16 +28,17 @@ export function LiveChat() {
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
-      .channel(`chat-${userId}`)
+      .channel(`chat-${userId}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: `user_id=eq.${userId}` }, (payload) => {
         const row = payload.new as ChatMsg;
         if (payload.eventType === "INSERT" && row.sender === "admin" && !openRef.current) {
-          toast(row.is_auto ? "Ella from Nexora Support" : "New message from Nexora Support", { description: row.body.slice(0, 90) });
+          toast(row.is_auto ? "Ella from Nexora Support" : (row as any).audio_path ? "🎤 New voice message from Nexora Support" : "New message from Nexora Support", { description: row.body.slice(0, 90) });
         }
         void load();
       })
       .subscribe();
-    const poll = setInterval(() => void load(), 30000);
+    void chatHeartbeat().catch(() => {});
+    const poll = setInterval(() => { void load(); }, 30000);
     return () => { clearInterval(poll); void supabase.removeChannel(channel); };
   }, [userId, load]);
 
@@ -88,10 +89,15 @@ export function LiveChat() {
               <div key={m.id} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "user" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
                   {m.sender === "admin" && <p className="mb-0.5 text-[10px] font-semibold uppercase opacity-70">{m.is_auto ? "Ella · Nexora Support" : "Nexora Support"}</p>}
-                  {m.body}
+                  {m.audio_url ? (
+                    <div className="space-y-1">
+                      <p className="text-[10px] font-semibold uppercase opacity-70">🎤 Voice message</p>
+                      <audio controls preload="none" src={m.audio_url} className="h-9 max-w-full" />
+                    </div>
+                  ) : m.body}
                   <p className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70">
                     {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    {m.sender === "user" && (m.read_at ? <><CheckCheck className="h-3 w-3" /> Seen</> : <><Check className="h-3 w-3" /> Sent</>)}
+                    {m.sender === "user" && (m.read_at ? <><CheckCheck className="h-3 w-3" /> Seen</> : m.delivered_at ? <><CheckCheck className="h-3 w-3 opacity-60" /> Delivered</> : <><Check className="h-3 w-3" /> Sent</>)}
                   </p>
                 </div>
               </div>

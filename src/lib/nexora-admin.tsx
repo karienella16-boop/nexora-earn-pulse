@@ -38,7 +38,8 @@ import {
   savePushSubscription,
   sendTestPush,
 } from "@/lib/push.functions";
-import { adminGetChat, adminListCarPlans, adminListChats, adminReplyChat, adminUpdateCarPlan } from "@/lib/chat.functions";
+import { adminListCarPlans, adminUpdateCarPlan } from "@/lib/chat.functions";
+import { AdminLiveChat } from "@/components/admin-live-chat";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
 const adminNav = [
@@ -930,76 +931,6 @@ function AdminNotifications() {
   );
 }
 
-
-function AdminLiveChat() {
-  const location = useLocation();
-  const [threads, setThreads] = useState<any[]>([]);
-  const [active, setActive] = useState(String((location.search as any)?.chat ?? ""));
-  const [chat, setChat] = useState<{ messages: any[]; email: string } | null>(null);
-  const [reply, setReply] = useState("");
-  const [sending, setSending] = useState(false);
-  const loadThreads = useCallback(async () => { try { setThreads(await adminListChats() as any[]); } catch { /* ignore */ } }, []);
-  const loadChat = useCallback(async (id: string) => { if (!id) return; try { setChat(await adminGetChat({ data: { userId: id } }) as any); } catch { toast.error("Unable to open chat"); } }, []);
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  useEffect(() => { void loadThreads(); const t = setInterval(() => void loadThreads(), 30000); return () => clearInterval(t); }, [loadThreads]);
-  useEffect(() => { void loadChat(active); }, [active, loadChat]);
-  // Realtime: new member messages and read receipts appear instantly.
-  useEffect(() => {
-    const channel = supabase
-      .channel("admin-live-chat")
-      .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages" }, (payload) => {
-        const row = payload.new as any;
-        if (payload.eventType === "INSERT" && row?.sender === "user" && row.user_id !== activeRef.current) toast("New live chat message", { description: String(row.body).slice(0, 90) });
-        void loadThreads();
-        if (row?.user_id && row.user_id === activeRef.current) void loadChat(activeRef.current);
-      })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [loadThreads, loadChat]);
-  const send = async () => {
-    if (!reply.trim() || sending) return;
-    setSending(true);
-    try { await adminReplyChat({ data: { userId: active, body: reply.trim() } }); setReply(""); toast.success("Reply sent — member notified by email"); await loadChat(active); await loadThreads(); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Unable to send"); }
-    finally { setSending(false); }
-  };
-  const current = threads.find((t) => t.user_id === active);
-  return (
-    <div className="mb-5 grid gap-4 md:grid-cols-[280px_1fr]">
-      <Panel>
-        <p className="border-b border-border/70 p-4 font-heading font-semibold">Live chat</p>
-        <div className="max-h-[480px] divide-y divide-border/70 overflow-y-auto">
-          {threads.map((t) => (
-            <button key={t.user_id} type="button" onClick={() => setActive(t.user_id)} className={`block w-full p-4 text-left ${active === t.user_id ? "bg-secondary" : ""}`}>
-              <div className="flex items-center justify-between gap-2"><span className="font-medium">{t.name}</span>{t.unread > 0 && <span className="chip">{t.unread} new</span>}</div>
-              <p className="truncate text-xs text-muted-foreground">{t.last}</p>
-            </button>
-          ))}
-          {!threads.length && <Empty text="No chats yet." />}
-        </div>
-      </Panel>
-      <Panel>
-        {!active || !chat ? <Empty text="Select a conversation to reply." /> : (
-          <div className="flex h-[520px] flex-col">
-            <div className="border-b border-border/70 p-4"><p className="font-medium">{current?.name ?? "Member"}</p><p className="text-xs text-muted-foreground">{chat.email}</p></div>
-            <div className="flex-1 space-y-2 overflow-y-auto p-4">
-              {chat.messages.map((m) => (
-                <div key={m.id} className={`flex ${m.sender === "admin" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "admin" ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{m.is_auto && <p className="mb-0.5 text-[10px] font-semibold uppercase opacity-70">Auto intro · Ella</p>}{m.body}<p className="mt-1 text-[10px] opacity-60">{new Date(m.created_at).toLocaleString()}{m.sender === "admin" ? (m.read_at ? " · Seen" : " · Sent") : ""}</p></div>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-end gap-2 border-t border-border/70 p-3">
-              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Type your reply…" rows={2} maxLength={2000} />
-              <Button disabled={sending || !reply.trim()} onClick={() => void send()}>{sending ? "Sending…" : "Reply"}</Button>
-            </div>
-          </div>
-        )}
-      </Panel>
-    </div>
-  );
-}
 
 function AdminCarPlans() {
   const [plans, setPlans] = useState<any[]>([]);
