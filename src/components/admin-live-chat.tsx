@@ -32,7 +32,7 @@ export function AdminLiveChat() {
   const [sending, setSending] = useState(false);
   const [email, setEmail] = useState("");
   const [searching, setSearching] = useState(false);
-  const [voice, setVoice] = useState<VoiceKey>("female");
+  const [voice, setVoice] = useState<VoiceKey>("ng_female_pro");
   const [clip, setClip] = useState<{ path: string; url: string; text: string; voice: VoiceKey } | null>(null);
   const [converting, setConverting] = useState(false);
   const [, tick] = useState(0);

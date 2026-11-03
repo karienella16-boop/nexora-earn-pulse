@@ -30,15 +30,20 @@ async function withAudio(db: AnyClient, rows: any[]): Promise<ChatMsg[]> {
 }
 
 export const VOICES = {
-  male: { label: "Male voice", name: "Puck" },
-  female: { label: "Female voice", name: "Kore" },
-  deep_male: { label: "Deep male voice", name: "Charon" },
-  soft_female: { label: "Soft female voice", name: "Achernar" },
-  pro_male: { label: "Professional male voice", name: "Orus" },
-  pro_female: { label: "Professional female voice", name: "Erinome" },
+  ng_male_calm: { label: "Nigerian male · Calm", name: "Charon", who: "a Nigerian man", style: "calm, steady and reassuring" },
+  ng_male_friendly: { label: "Nigerian male · Friendly", name: "Puck", who: "a Nigerian man", style: "warm, friendly and welcoming" },
+  ng_male_pro: { label: "Nigerian male · Professional", name: "Orus", who: "a Nigerian man", style: "confident, clear and professional, like a bank customer-care officer" },
+  ng_female_calm: { label: "Nigerian female · Calm", name: "Achernar", who: "a Nigerian woman", style: "calm, soft and reassuring" },
+  ng_female_friendly: { label: "Nigerian female · Friendly", name: "Kore", who: "a Nigerian woman", style: "warm, friendly and welcoming" },
+  ng_female_pro: { label: "Nigerian female · Professional", name: "Erinome", who: "a Nigerian woman", style: "confident, clear and professional, like a bank customer-care officer" },
 } as const;
 export type VoiceKey = keyof typeof VOICES;
-const voiceEnum = z.enum(["male", "female", "deep_male", "soft_female", "pro_male", "pro_female"]);
+const voiceEnum = z.enum(["ng_male_calm", "ng_male_friendly", "ng_male_pro", "ng_female_calm", "ng_female_friendly", "ng_female_pro"]);
+
+function voicePrompt(voice: VoiceKey, text: string) {
+  const v = VOICES[voice];
+  return `Speak as ${v.who} from Lagos speaking fluent, standard Nigerian English with a natural, genuine Nigerian accent and intonation. Tone: ${v.style}. Sound like a real person, not a machine: natural human pauses, relaxed breathing rhythm, smooth sentence flow and expressive (not flat) delivery. Do not use Pidgin, slang or an exaggerated accent. Read only the following message aloud, word for word:\n\n${text}`;
+}
 
 const INTRO = "Hello! 👋 My name is Ella, and I’m a customer support representative at Nexora Earn. May I know the purpose of your message so I can assist you? I’m here to help you with any questions or concerns you may have. 😊";
 
@@ -196,7 +201,7 @@ export const adminGenerateVoice = createServerFn({ method: "POST" })
     try {
       const res = await generateSpeech({
         model: "google/gemini-3.1-flash-tts-preview",
-        contents: [{ role: "user", parts: [{ text: data.text }] }],
+        contents: [{ role: "user", parts: [{ text: voicePrompt(data.voice, data.text) }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[data.voice].name } } } },
       });
       blob = await res.blob();
