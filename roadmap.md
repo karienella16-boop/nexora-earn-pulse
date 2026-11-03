@@ -12,3 +12,11 @@
 - [x] Admin user view: code payment / order payment / withdrawal status labels.
 ## Car imagery
 - [x] Replace all cars with American luxury vehicles (plans, pictures, dashboard showcase, live feed).
+## Live chat redesign (black & blue)
+- [x] Admin: two-panel inbox — conversation list (avatar, name, email, online dot, latest message, time, unread badge) sorted by most recent activity; search by registered email.
+- [x] Admin: chat pane with member details header, day dividers, WhatsApp-style bubbles, delivered/seen receipts, tap-to-delete on own messages.
+- [x] Attachments: private chat-files bucket (images/PDF up to 4MB), upload from both member and admin chat, thumbnails and file chips in bubbles, cleanup on message delete.
+- [x] Member: redesigned floating widget — online status, day dividers, bubbles, receipts, attachment button, audio playback, new-message alerts.
+- [x] Admin Nigerian voice tools kept behind a mic toggle: choose voice, convert, preview, send.
+- [x] Member-side browser test: signup → dashboard → chat → text + Ella intro → image attachment upload and display.
+- [ ] Admin-side browser test (needs an approved admin sign-in in the preview).

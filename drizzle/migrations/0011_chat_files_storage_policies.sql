@@ -1,0 +1,3 @@
+CREATE POLICY "Members upload own chat files" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'chat-files' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "Admins upload chat files" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'chat-files' AND public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "Chat participants read chat files" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'chat-files' AND ((storage.foldername(name))[1] = auth.uid()::text OR public.has_role(auth.uid(), 'admin')));
