@@ -275,7 +275,10 @@ export type Database = {
           body: string
           created_at: string
           delivered_at: string | null
+          file_name: string | null
+          file_size: number | null
           id: string
+          image_path: string | null
           is_auto: boolean
           read_at: string | null
           sender: string
@@ -288,7 +291,10 @@ export type Database = {
           body: string
           created_at?: string
           delivered_at?: string | null
+          file_name?: string | null
+          file_size?: number | null
           id?: string
+          image_path?: string | null
           is_auto?: boolean
           read_at?: string | null
           sender: string
@@ -301,7 +307,10 @@ export type Database = {
           body?: string
           created_at?: string
           delivered_at?: string | null
+          file_name?: string | null
+          file_size?: number | null
           id?: string
+          image_path?: string | null
           is_auto?: boolean
           read_at?: string | null
           sender?: string
@@ -1048,6 +1057,13 @@ export type Database = {
     }
     Functions: {
       account_status_for_email: { Args: { _email: string }; Returns: string }
+      admin_chat_user_emails: {
+        Args: { _ids: string[] }
+        Returns: {
+          email: string
+          id: string
+        }[]
+      }
       admin_find_user_by_email: {
         Args: { _email: string }
         Returns: {
