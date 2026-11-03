@@ -35,6 +35,7 @@ export function AdminLiveChat() {
   const [voice, setVoice] = useState<VoiceKey>("ng_female_pro");
   const [clip, setClip] = useState<{ path: string; url: string; text: string; voice: VoiceKey } | null>(null);
   const [converting, setConverting] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   const [, tick] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
@@ -44,7 +45,7 @@ export function AdminLiveChat() {
   const loadChat = useCallback(async (id: string) => { if (!id) { setChat(null); return; } try { setChat(await adminGetChat({ data: { userId: id } }) as any); } catch { toast.error("Unable to open chat"); } }, []);
 
   useEffect(() => { void loadThreads(); const t = setInterval(() => { void loadThreads(); if (activeRef.current) void loadChat(activeRef.current); tick((n) => n + 1); }, 30000); return () => clearInterval(t); }, [loadThreads, loadChat]);
-  useEffect(() => { setClip(null); void loadChat(active); }, [active, loadChat]);
+  useEffect(() => { setClip(null); setSelected(null); void loadChat(active); }, [active, loadChat]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat?.messages.length]);
 
   useEffect(() => {
@@ -97,7 +98,7 @@ export function AdminLiveChat() {
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm("Delete this message? It will be removed for both you and the user.")) return;
+    setSelected(null);
     try { await adminDeleteChatMessage({ data: { id } }); toast.success("Message deleted"); await loadChat(active); await loadThreads(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Unable to delete"); }
   };
