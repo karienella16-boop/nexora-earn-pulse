@@ -1,25 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Headset, MessageCircle, Paperclip, Send, X } from "lucide-react";
+import { Headset, MessageCircle, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { chatHeartbeat, getMyChat, markChatRead, sendChatMessage, type ChatMsg } from "@/lib/chat.functions";
-import { Attachment, Avatar, DayDivider, PendingFile, Ticks, uploadChatFile, VoiceClip, CHAT_FILE_TYPES, formatBytes, isOnline } from "@/components/chat-bits";
-
-type PendingFileT = { path: string; name: string; size: number };
+import { Attachment, Avatar, DayDivider, Ticks, VoiceClip, isOnline } from "@/components/chat-bits";
 
 export function LiveChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [text, setText] = useState("");
-  const [file, setFile] = useState<PendingFileT | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
   const [userId, setUserId] = useState("");
   const [seenAt, setSeenAt] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -62,21 +57,13 @@ export function LiveChat() {
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, open]);
 
-  const pickFile = async (f?: File | null) => {
-    if (!f || !userId) return;
-    setUploading(true);
-    try { setFile(await uploadChatFile(userId, f)); }
-    catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed"); }
-    finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
-  };
-
   const send = async () => {
     const body = text.trim();
-    if ((!body && !file) || sending) return;
+    if (!body || sending) return;
     setSending(true);
     try {
-      await sendChatMessage({ data: { body, file: file ?? undefined } });
-      setText(""); setFile(null);
+      await sendChatMessage({ data: { body } });
+      setText("");
       await load();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Unable to send"); }
     finally { setSending(false); }
@@ -154,12 +141,7 @@ export function LiveChat() {
           </div>
 
           <div className="border-t border-border bg-card px-3 py-2.5">
-            {file && <PendingFile file={file} onRemove={() => setFile(null)} />}
             <div className="flex items-end gap-2">
-              <label className="icon-button cursor-pointer" title="Attach a file">
-                <Paperclip className={`h-4 w-4 ${uploading ? "animate-pulse" : ""}`} />
-                <input ref={fileRef} type="file" accept={CHAT_FILE_TYPES.join(",")} className="sr-only" aria-label="Attach a file" onChange={(e) => void pickFile(e.target.files?.[0])} />
-              </label>
               <Textarea
                 value={text}
                 onChange={(e) => setText(e.target.value)}
@@ -169,10 +151,10 @@ export function LiveChat() {
                 maxLength={2000}
                 className="min-h-10 max-h-28 resize-none"
               />
-              <Button size="icon" aria-label="Send message" disabled={sending || uploading || (!text.trim() && !file)} onClick={() => void send()}><Send className="h-4 w-4" /></Button>
+              <Button size="icon" aria-label="Send message" disabled={sending || !text.trim()} onClick={() => void send()}><Send className="h-4 w-4" /></Button>
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {uploading ? "Uploading your file…" : `You can attach an image or PDF up to ${formatBytes(4_194_304)}.`}
+              Our support team can send you photos, documents and voice notes here.
             </p>
           </div>
         </div>

@@ -86,14 +86,17 @@ const attachmentSchema = z.object({
 
 export const sendChatMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ body: z.string().trim().max(2000).default(""), file: attachmentSchema.optional() }).parse(data))
+  .inputValidator((data) => {
+    // Members may only send text: photos, documents and voice notes come from the support team.
+    if ((data as { file?: unknown })?.file !== undefined) throw new Error("Only our support team can send photos, documents and voice messages.");
+    return z.object({ body: z.string().trim().max(2000).default("") }).parse(data);
+  })
   .handler(async ({ data, context }) => {
     const db = await admin();
     const { data: me } = await db.from("profiles").select("account_status").eq("id", context.userId).maybeSingle();
     if (me && me.account_status !== "active") throw new Error("Your account is not active. Please contact support.");
-    // Only files the member uploaded into their own folder may be attached.
-    if (data.file && !data.file.path.startsWith(`${context.userId}/`)) throw new Error("Invalid attachment");
-    const body = data.body || data.file?.name || "Attachment";
+    const body = data.body;
+    if (!body) throw new Error("Type a message first.");
     // Basic flood protection: max 10 messages per minute.
     const since = new Date(Date.now() - 60_000).toISOString();
     const { count } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("sender", "user").gte("created_at", since);
@@ -101,7 +104,6 @@ export const sendChatMessage = createServerFn({ method: "POST" })
 
     const { data: row, error } = await db.from("chat_messages").insert({
       user_id: context.userId, sender: "user", body,
-      image_path: data.file?.path ?? null, file_name: data.file?.name ?? null, file_size: data.file?.size ?? null,
     }).select("id").single();
     if (error) throw new Error("Unable to send your message");
 
