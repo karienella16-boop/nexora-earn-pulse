@@ -37,17 +37,50 @@ export const formatBytes = (n?: number | null) => {
 
 /* ---------- upload ---------- */
 
-export const CHAT_FILE_TYPES = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf"];
+export const CHAT_FILE_TYPES = ["image/*", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".heif", ".pdf"];
 export const CHAT_FILE_LIMIT = 4_194_304;
 
+/** Re-encode any photo (incl. iPhone HEIC / large camera shots) to a compact JPEG. */
+async function shrinkImage(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error("This photo format can't be read. Try a JPG or PNG."));
+      i.src = url;
+    });
+    const max = 1600;
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    for (const q of [0.85, 0.7, 0.55]) {
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+      if (blob && blob.size <= CHAT_FILE_LIMIT) {
+        const base = file.name.replace(/\.[^.]+$/, "") || "photo";
+        return new File([blob], `${base}.jpg`, { type: "image/jpeg" });
+      }
+    }
+    throw new Error("That photo is too large to send.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Upload into the private chat-files bucket. `folder` is the conversation owner's id. */
-export async function uploadChatFile(folder: string, file: File, prefix = ""): Promise<{ path: string; name: string; size: number }> {
+export async function uploadChatFile(folder: string, input: File, prefix = ""): Promise<{ path: string; name: string; size: number }> {
+  let file = input;
+  const rawExt = (file.name.split(".").pop() ?? "").toLowerCase();
+  const isImage = file.type.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "gif", "heic", "heif"].includes(rawExt);
+  if (isImage && !(rawExt === "gif" && file.size <= CHAT_FILE_LIMIT)) file = await shrinkImage(file);
+  else if (!isImage && rawExt !== "pdf") throw new Error("Only images and PDF files can be sent.");
   if (file.size > CHAT_FILE_LIMIT) throw new Error(`That file is too large (max ${formatBytes(CHAT_FILE_LIMIT)}).`);
   const ext = `.${(file.name.split(".").pop() ?? "").toLowerCase()}`;
-  if (!CHAT_FILE_TYPES.includes(ext)) throw new Error("Only images and PDF files can be sent.");
   const path = `${folder}/${prefix}${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
   const { error } = await supabase.storage.from("chat-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
-  if (error) throw new Error("Upload failed. Please try again.");
+  if (error) throw new Error(`Upload failed: ${error.message}`);
   return { path, name: file.name, size: file.size };
 }
 
