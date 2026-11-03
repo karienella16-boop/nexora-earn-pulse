@@ -15,19 +15,28 @@ async function admin(): Promise<AnyClient> {
   return supabaseAdmin as AnyClient;
 }
 
-export type ChatMsg = { id: string; sender: "user" | "admin"; body: string; created_at: string; read_at: string | null; delivered_at: string | null; is_auto: boolean; voice: string | null; audio_url: string | null };
+export type ChatMsg = { id: string; sender: "user" | "admin"; body: string; created_at: string; read_at: string | null; delivered_at: string | null; is_auto: boolean; voice: string | null; audio_url: string | null; image_url: string | null; file_name: string | null; file_size: number | null };
 
-const MSG_COLS = "id, sender, body, created_at, read_at, delivered_at, is_auto, voice, audio_path";
+const MSG_COLS = "id, sender, body, created_at, read_at, delivered_at, is_auto, voice, audio_path, image_path, file_name, file_size";
 
-async function withAudio(db: AnyClient, rows: any[]): Promise<ChatMsg[]> {
-  const paths = rows.filter((r) => r.audio_path).map((r) => r.audio_path as string);
-  const urls = new Map<string, string>();
-  if (paths.length) {
-    const { data } = await db.storage.from("chat-voice").createSignedUrls(paths, 3600);
-    for (const d of (data ?? []) as any[]) if (d.path && d.signedUrl) urls.set(d.path, d.signedUrl);
-  }
-  return rows.map(({ audio_path, ...r }) => ({ ...r, audio_url: audio_path ? urls.get(audio_path) ?? null : null })) as ChatMsg[];
+async function signAll(db: AnyClient, bucket: string, paths: string[], urls: Map<string, string>) {
+  if (!paths.length) return;
+  const { data } = await db.storage.from(bucket).createSignedUrls(paths, 3600);
+  for (const d of (data ?? []) as any[]) if (d.path && d.signedUrl) urls.set(d.path, d.signedUrl);
 }
+
+/** Attach playable / viewable URLs to voice clips and uploaded files. */
+async function withMedia(db: AnyClient, rows: any[]): Promise<ChatMsg[]> {
+  const urls = new Map<string, string>();
+  await signAll(db, "chat-voice", rows.filter((r) => r.audio_path).map((r) => r.audio_path as string), urls);
+  await signAll(db, "chat-files", rows.filter((r) => r.image_path).map((r) => r.image_path as string), urls);
+  return rows.map(({ audio_path, image_path, ...r }) => ({
+    ...r,
+    audio_url: audio_path ? urls.get(audio_path) ?? null : null,
+    image_url: image_path ? urls.get(image_path) ?? null : null,
+  })) as ChatMsg[];
+}
+const withAudio = withMedia;
 
 export const VOICES = {
   ng_male_calm: { label: "Nigerian male · Calm", name: "Charon", who: "a Nigerian man", style: "calm, steady and reassuring" },
