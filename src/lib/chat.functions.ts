@@ -77,19 +77,32 @@ export const getMyChat = createServerFn({ method: "GET" })
     return withAudio(db, data ?? []);
   });
 
+/** An uploaded file the sender already placed in the private chat-files bucket. */
+const attachmentSchema = z.object({
+  path: z.string().min(4).max(300),
+  name: z.string().trim().min(1).max(160),
+  size: z.number().int().positive().max(4_194_304),
+});
+
 export const sendChatMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ body: z.string().trim().min(1).max(2000) }).parse(data))
+  .inputValidator((data) => z.object({ body: z.string().trim().max(2000).default(""), file: attachmentSchema.optional() }).parse(data))
   .handler(async ({ data, context }) => {
     const db = await admin();
     const { data: me } = await db.from("profiles").select("account_status").eq("id", context.userId).maybeSingle();
     if (me && me.account_status !== "active") throw new Error("Your account is not active. Please contact support.");
+    // Only files the member uploaded into their own folder may be attached.
+    if (data.file && !data.file.path.startsWith(`${context.userId}/`)) throw new Error("Invalid attachment");
+    const body = data.body || data.file?.name || "Attachment";
     // Basic flood protection: max 10 messages per minute.
     const since = new Date(Date.now() - 60_000).toISOString();
     const { count } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("sender", "user").gte("created_at", since);
     if ((count ?? 0) >= 10) throw new Error("You are sending messages too fast. Please wait a moment.");
 
-    const { data: row, error } = await db.from("chat_messages").insert({ user_id: context.userId, sender: "user", body: data.body }).select("id").single();
+    const { data: row, error } = await db.from("chat_messages").insert({
+      user_id: context.userId, sender: "user", body,
+      image_path: data.file?.path ?? null, file_name: data.file?.name ?? null, file_size: data.file?.size ?? null,
+    }).select("id").single();
     if (error) throw new Error("Unable to send your message");
 
     // Ella's introduction: sent once per conversation (unique index guarantees no duplicates).
@@ -122,19 +135,24 @@ export const adminListChats = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const db = await admin();
-    const { data } = await db.from("chat_messages").select("user_id, sender, body, created_at, read_at, audio_path").order("created_at", { ascending: false }).limit(1000);
+    const { data } = await db.from("chat_messages").select("user_id, sender, body, created_at, read_at, audio_path, image_path").order("created_at", { ascending: false }).limit(1000);
     const threads = new Map<string, { user_id: string; last: string; last_at: string; unread: number }>();
     for (const m of (data ?? []) as any[]) {
-      const t = threads.get(m.user_id) ?? { user_id: m.user_id, last: m.audio_path ? `🎤 ${m.body}` : m.body, last_at: m.created_at, unread: 0 };
+      const preview = m.audio_path ? `🎤 ${m.body}` : m.image_path ? `📎 ${m.file_name ?? m.body}` : m.body;
+      const t = threads.get(m.user_id) ?? { user_id: m.user_id, last: preview, last_at: m.created_at, unread: 0 };
       if (m.sender === "user" && !m.read_at) t.unread += 1;
       threads.set(m.user_id, t);
     }
     const ids = [...threads.keys()];
     const { data: profiles } = ids.length ? await db.from("profiles").select("id, first_name, last_name, last_seen_at").in("id", ids) : { data: [] };
-    return [...threads.values()].map((t) => {
-      const p = (profiles ?? []).find((x: any) => x.id === t.user_id);
-      return { ...t, last_seen_at: (p as any)?.last_seen_at ?? null, name: p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Member" : "Member" };
-    });
+    const { data: emails } = ids.length ? await db.rpc("admin_chat_user_emails", { _ids: ids }) : { data: [] };
+    return [...threads.values()]
+      .sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime())
+      .map((t) => {
+        const p = (profiles ?? []).find((x: any) => x.id === t.user_id);
+        const email = (emails ?? []).find((x: any) => x.id === t.user_id)?.email ?? "";
+        return { ...t, email, last_seen_at: (p as any)?.last_seen_at ?? null, name: p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Member" : "Member" };
+      });
   });
 
 export const adminGetChat = createServerFn({ method: "POST" })
