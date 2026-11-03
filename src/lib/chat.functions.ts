@@ -171,6 +171,21 @@ export const adminReplyChat = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminDeleteChatMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { data: row } = await db.from("chat_messages").select("id, user_id, audio_path").eq("id", data.id).maybeSingle();
+    if (!row) throw new Error("Message not found");
+    const { error } = await db.from("chat_messages").delete().eq("id", data.id);
+    if (error) throw new Error("Unable to delete message");
+    if (row.audio_path) await db.storage.from("chat-voice").remove([row.audio_path]);
+    await db.from("audit_logs").insert({ admin_id: context.userId, action: "chat_message_deleted", target: row.user_id, previous_value: { message_id: row.id }, new_value: null });
+    return { ok: true };
+  });
+
 export const chatHeartbeat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

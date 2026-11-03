@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowLeft, Check, CheckCheck, Mic, Search, Send } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Mic, Search, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  adminFindUserByEmail, adminGenerateVoice, adminGetChat, adminListChats, adminReplyChat,
+  adminDeleteChatMessage, adminFindUserByEmail, adminGenerateVoice, adminGetChat, adminListChats, adminReplyChat,
   VOICES, type ChatMsg, type VoiceKey,
 } from "@/lib/chat.functions";
 
@@ -96,6 +96,12 @@ export function AdminLiveChat() {
     finally { setSending(false); }
   };
 
+  const remove = async (id: string) => {
+    if (!window.confirm("Delete this message? It will be removed for both you and the user.")) return;
+    try { await adminDeleteChatMessage({ data: { id } }); toast.success("Message deleted"); await loadChat(active); await loadThreads(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Unable to delete"); }
+  };
+
   const p = chat?.profile;
   const name = p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Member" : "Member";
 
@@ -140,7 +146,7 @@ export function AdminLiveChat() {
             <div className="flex-1 space-y-2 overflow-y-auto p-4">
               {!chat.messages.length && <p className="mt-6 text-center text-sm text-muted-foreground">No messages yet. Send the first message below.</p>}
               {chat.messages.map((m) => (
-                <div key={m.id} className={`flex ${m.sender === "admin" ? "justify-end" : "justify-start"}`}>
+                <div key={m.id} className={`group flex items-center gap-1 ${m.sender === "admin" ? "flex-row-reverse" : ""}`}>
                   <div className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "admin" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
                     {m.is_auto && <p className="mb-0.5 text-[10px] font-semibold uppercase opacity-70">Auto intro · Ella</p>}
                     {m.audio_url ? (
@@ -152,6 +158,7 @@ export function AdminLiveChat() {
                     ) : m.body}
                     <p className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70">{new Date(m.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}{m.sender === "admin" && <> · <Status m={m} /></>}</p>
                   </div>
+                  <button type="button" aria-label="Delete message" onClick={() => void remove(m.id)} className="rounded p-1 text-muted-foreground opacity-60 hover:text-destructive hover:opacity-100"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
               <div ref={endRef} />
