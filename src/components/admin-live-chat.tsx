@@ -231,7 +231,8 @@ export function AdminLiveChat() {
                   const mine = m.sender === "admin";
                   const deletable = mine && !m.is_auto;
                   const open = selected === m.id;
-                  const newDay = i === 0 || new Date(messages[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString();
+                  const prev = messages[i - 1];
+                  const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString();
                   const caption = m.body && m.body !== m.file_name ? m.body : "";
                   return (
                     <div key={m.id}>
