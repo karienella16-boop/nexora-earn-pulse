@@ -41,11 +41,11 @@ export const CHAT_FILE_TYPES = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf"
 export const CHAT_FILE_LIMIT = 4_194_304;
 
 /** Upload into the private chat-files bucket. `folder` is the conversation owner's id. */
-export async function uploadChatFile(folder: string, file: File): Promise<{ path: string; name: string; size: number }> {
+export async function uploadChatFile(folder: string, file: File, prefix = ""): Promise<{ path: string; name: string; size: number }> {
   if (file.size > CHAT_FILE_LIMIT) throw new Error(`That file is too large (max ${formatBytes(CHAT_FILE_LIMIT)}).`);
   const ext = `.${(file.name.split(".").pop() ?? "").toLowerCase()}`;
   if (!CHAT_FILE_TYPES.includes(ext)) throw new Error("Only images and PDF files can be sent.");
-  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+  const path = `${folder}/${prefix}${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
   const { error } = await supabase.storage.from("chat-files").upload(path, file, { contentType: file.type || "application/octet-stream" });
   if (error) throw new Error("Upload failed. Please try again.");
   return { path, name: file.name, size: file.size };
