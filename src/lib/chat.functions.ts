@@ -15,7 +15,30 @@ async function admin(): Promise<AnyClient> {
   return supabaseAdmin as AnyClient;
 }
 
-export type ChatMsg = { id: string; sender: "user" | "admin"; body: string; created_at: string; read_at: string | null; is_auto: boolean };
+export type ChatMsg = { id: string; sender: "user" | "admin"; body: string; created_at: string; read_at: string | null; delivered_at: string | null; is_auto: boolean; voice: string | null; audio_url: string | null };
+
+const MSG_COLS = "id, sender, body, created_at, read_at, delivered_at, is_auto, voice, audio_path";
+
+async function withAudio(db: AnyClient, rows: any[]): Promise<ChatMsg[]> {
+  const paths = rows.filter((r) => r.audio_path).map((r) => r.audio_path as string);
+  const urls = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await db.storage.from("chat-voice").createSignedUrls(paths, 3600);
+    for (const d of (data ?? []) as any[]) if (d.path && d.signedUrl) urls.set(d.path, d.signedUrl);
+  }
+  return rows.map(({ audio_path, ...r }) => ({ ...r, audio_url: audio_path ? urls.get(audio_path) ?? null : null })) as ChatMsg[];
+}
+
+export const VOICES = {
+  male: { label: "Male voice", name: "Puck" },
+  female: { label: "Female voice", name: "Kore" },
+  deep_male: { label: "Deep male voice", name: "Charon" },
+  soft_female: { label: "Soft female voice", name: "Achernar" },
+  pro_male: { label: "Professional male voice", name: "Orus" },
+  pro_female: { label: "Professional female voice", name: "Erinome" },
+} as const;
+export type VoiceKey = keyof typeof VOICES;
+const voiceEnum = z.enum(["male", "female", "deep_male", "soft_female", "pro_male", "pro_female"]);
 
 const INTRO = "Hello! 👋 My name is Ella, and I’m a customer support representative at Nexora Earn. May I know the purpose of your message so I can assist you? I’m here to help you with any questions or concerns you may have. 😊";
 
@@ -32,13 +55,12 @@ export const markChatRead = createServerFn({ method: "POST" })
 export const getMyChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data } = await context.supabase
-      .from("chat_messages")
-      .select("id, sender, body, created_at, read_at, is_auto")
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: true })
-      .limit(200);
-    return (data ?? []) as ChatMsg[];
+    const db = await admin();
+    const now = new Date().toISOString();
+    await db.from("profiles").update({ last_seen_at: now }).eq("id", context.userId);
+    await db.from("chat_messages").update({ delivered_at: now }).eq("user_id", context.userId).eq("sender", "admin").is("delivered_at", null);
+    const { data } = await db.from("chat_messages").select(MSG_COLS).eq("user_id", context.userId).order("created_at", { ascending: true }).limit(200);
+    return withAudio(db, data ?? []);
   });
 
 export const sendChatMessage = createServerFn({ method: "POST" })
@@ -86,18 +108,18 @@ export const adminListChats = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const db = await admin();
-    const { data } = await db.from("chat_messages").select("user_id, sender, body, created_at, read_at").order("created_at", { ascending: false }).limit(1000);
+    const { data } = await db.from("chat_messages").select("user_id, sender, body, created_at, read_at, audio_path").order("created_at", { ascending: false }).limit(1000);
     const threads = new Map<string, { user_id: string; last: string; last_at: string; unread: number }>();
     for (const m of (data ?? []) as any[]) {
-      const t = threads.get(m.user_id) ?? { user_id: m.user_id, last: m.body, last_at: m.created_at, unread: 0 };
+      const t = threads.get(m.user_id) ?? { user_id: m.user_id, last: m.audio_path ? `🎤 ${m.body}` : m.body, last_at: m.created_at, unread: 0 };
       if (m.sender === "user" && !m.read_at) t.unread += 1;
       threads.set(m.user_id, t);
     }
     const ids = [...threads.keys()];
-    const { data: profiles } = ids.length ? await db.from("profiles").select("id, first_name, last_name").in("id", ids) : { data: [] };
+    const { data: profiles } = ids.length ? await db.from("profiles").select("id, first_name, last_name, last_seen_at").in("id", ids) : { data: [] };
     return [...threads.values()].map((t) => {
       const p = (profiles ?? []).find((x: any) => x.id === t.user_id);
-      return { ...t, name: p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Member" : "Member" };
+      return { ...t, last_seen_at: (p as any)?.last_seen_at ?? null, name: p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "Member" : "Member" };
     });
   });
 
@@ -107,19 +129,28 @@ export const adminGetChat = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
-    await db.from("chat_messages").update({ read_at: new Date().toISOString() }).eq("user_id", data.userId).eq("sender", "user").is("read_at", null);
-    const { data: rows } = await db.from("chat_messages").select("id, sender, body, created_at, read_at, is_auto").eq("user_id", data.userId).order("created_at", { ascending: true }).limit(300);
+    const now = new Date().toISOString();
+    await db.from("chat_messages").update({ read_at: now, delivered_at: now }).eq("user_id", data.userId).eq("sender", "user").is("read_at", null);
+    const { data: rows } = await db.from("chat_messages").select(MSG_COLS).eq("user_id", data.userId).order("created_at", { ascending: true }).limit(300);
     const { data: u } = await db.auth.admin.getUserById(data.userId);
-    return { messages: (rows ?? []) as ChatMsg[], email: u?.user?.email ?? "" };
+    const { data: p } = await db.from("profiles").select("first_name, last_name, phone, dial_code, country, account_status, created_at, last_seen_at").eq("id", data.userId).maybeSingle();
+    const { data: w } = await db.from("wallets").select("balance").eq("user_id", data.userId).maybeSingle();
+    return { messages: await withAudio(db, rows ?? []), email: u?.user?.email ?? "", profile: p ?? null, balance: (w as any)?.balance ?? null };
   });
 
 export const adminReplyChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ userId: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).parse(data))
+  .inputValidator((data) => z.object({ userId: z.string().uuid(), body: z.string().trim().min(1).max(2000), audioPath: z.string().max(300).optional(), voice: voiceEnum.optional() }).parse(data))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
-    const { data: row, error } = await db.from("chat_messages").insert({ user_id: data.userId, sender: "admin", body: data.body, admin_id: context.userId }).select("id").single();
+    let audioPath: string | null = null;
+    if (data.audioPath) {
+      // Only voice files this admin generated for this exact member may be attached.
+      if (!data.audioPath.startsWith(`${data.userId}/${context.userId}-`) || !data.voice) throw new Error("Invalid voice message");
+      audioPath = data.audioPath;
+    }
+    const { data: row, error } = await db.from("chat_messages").insert({ user_id: data.userId, sender: "admin", body: data.body, admin_id: context.userId, audio_path: audioPath, voice: audioPath ? data.voice : null }).select("id").single();
     if (error) throw new Error("Unable to send reply");
     await db.from("notifications").insert({ user_id: data.userId, title: "Support replied", message: data.body.slice(0, 200), type: "info" });
     const { data: profile } = await db.from("profiles").select("first_name").eq("id", data.userId).maybeSingle();
@@ -133,6 +164,54 @@ export const adminReplyChat = createServerFn({ method: "POST" })
       templateData: { name: profile?.first_name ?? "", message: data.body },
     });
     return { ok: true };
+  });
+
+export const chatHeartbeat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    await db.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", context.userId);
+    return { ok: true };
+  });
+
+export const adminFindUserByEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ email: z.string().trim().email().max(255) }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { data: rows } = await db.rpc("admin_find_user_by_email", { _email: data.email });
+    const u = (rows ?? [])[0];
+    return u ? { userId: u.id as string } : { userId: null };
+  });
+
+/** Admin-only: turn text into a voice clip, stored privately for preview before sending. */
+export const adminGenerateVoice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ userId: z.string().uuid(), text: z.string().trim().min(1).max(1500), voice: voiceEnum }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { generateSpeech, GatewayError } = await import("@lovable.dev/ai-gateway");
+    let blob: Blob;
+    try {
+      const res = await generateSpeech({
+        model: "google/gemini-3.1-flash-tts-preview",
+        contents: [{ role: "user", parts: [{ text: data.text }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[data.voice].name } } } },
+      });
+      blob = await res.blob();
+    } catch (e) {
+      console.error("TTS failed", e);
+      if (e instanceof GatewayError && e.httpStatus === 402) throw new Error("Voice credits exhausted. Please top up and try again.");
+      if (e instanceof GatewayError && e.httpStatus === 429) throw new Error("Too many voice requests. Please wait a moment.");
+      throw new Error("Unable to generate voice right now");
+    }
+    const db = await admin();
+    const path = `${data.userId}/${context.userId}-${Date.now()}.wav`;
+    const { error } = await db.storage.from("chat-voice").upload(path, new Uint8Array(await blob.arrayBuffer()), { contentType: "audio/wav" });
+    if (error) throw new Error("Unable to save voice clip");
+    const { data: signed } = await db.storage.from("chat-voice").createSignedUrl(path, 3600);
+    return { path, url: signed?.signedUrl ?? "" };
   });
 
 /* ---------- Admin car plan pricing ---------- */
