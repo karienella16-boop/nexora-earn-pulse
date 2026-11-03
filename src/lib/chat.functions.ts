@@ -134,8 +134,8 @@ export const adminGetChat = createServerFn({ method: "POST" })
     const { data: rows } = await db.from("chat_messages").select(MSG_COLS).eq("user_id", data.userId).order("created_at", { ascending: true }).limit(300);
     const { data: u } = await db.auth.admin.getUserById(data.userId);
     const { data: p } = await db.from("profiles").select("first_name, last_name, phone, dial_code, country, account_status, created_at, last_seen_at").eq("id", data.userId).maybeSingle();
-    const { data: w } = await db.from("wallets").select("balance").eq("user_id", data.userId).maybeSingle();
-    return { messages: await withAudio(db, rows ?? []), email: u?.user?.email ?? "", profile: p ?? null, balance: (w as any)?.balance ?? null };
+    const { data: w } = await db.from("wallets").select("available_balance").eq("user_id", data.userId).maybeSingle();
+    return { messages: await withAudio(db, rows ?? []), email: u?.user?.email ?? "", profile: p ?? null, balance: (w as any)?.available_balance ?? null };
   });
 
 export const adminReplyChat = createServerFn({ method: "POST" })
