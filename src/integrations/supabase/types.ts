@@ -271,33 +271,42 @@ export type Database = {
       chat_messages: {
         Row: {
           admin_id: string | null
+          audio_path: string | null
           body: string
           created_at: string
+          delivered_at: string | null
           id: string
           is_auto: boolean
           read_at: string | null
           sender: string
           user_id: string
+          voice: string | null
         }
         Insert: {
           admin_id?: string | null
+          audio_path?: string | null
           body: string
           created_at?: string
+          delivered_at?: string | null
           id?: string
           is_auto?: boolean
           read_at?: string | null
           sender: string
           user_id: string
+          voice?: string | null
         }
         Update: {
           admin_id?: string | null
+          audio_path?: string | null
           body?: string
           created_at?: string
+          delivered_at?: string | null
           id?: string
           is_auto?: boolean
           read_at?: string | null
           sender?: string
           user_id?: string
+          voice?: string | null
         }
         Relationships: []
       }
@@ -600,6 +609,7 @@ export type Database = {
           first_name: string
           id: string
           last_name: string
+          last_seen_at: string | null
           phone: string | null
           updated_at: string
         }
@@ -614,6 +624,7 @@ export type Database = {
           first_name?: string
           id: string
           last_name?: string
+          last_seen_at?: string | null
           phone?: string | null
           updated_at?: string
         }
@@ -628,6 +639,7 @@ export type Database = {
           first_name?: string
           id?: string
           last_name?: string
+          last_seen_at?: string | null
           phone?: string | null
           updated_at?: string
         }
@@ -1036,6 +1048,14 @@ export type Database = {
     }
     Functions: {
       account_status_for_email: { Args: { _email: string }; Returns: string }
+      admin_find_user_by_email: {
+        Args: { _email: string }
+        Returns: {
+          created_at: string
+          email: string
+          id: string
+        }[]
+      }
       currency_for_dial_code: { Args: { _dial: string }; Returns: string }
       debit_wallet_for_withdrawal: {
         Args: { _amount: number; _user_id: string }

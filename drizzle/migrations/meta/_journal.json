@@ -64,6 +64,13 @@
       "when": 1791632339694,
       "tag": "0008_account_status_enforcement",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793710970796,
+      "tag": "0009_chat_voice_presence",
+      "breakpoints": true
     }
   ]
 }
