@@ -35,6 +35,7 @@ export function AdminLiveChat() {
   const [voice, setVoice] = useState<VoiceKey>("ng_female_pro");
   const [clip, setClip] = useState<{ path: string; url: string; text: string; voice: VoiceKey } | null>(null);
   const [converting, setConverting] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   const [, tick] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
@@ -44,7 +45,7 @@ export function AdminLiveChat() {
   const loadChat = useCallback(async (id: string) => { if (!id) { setChat(null); return; } try { setChat(await adminGetChat({ data: { userId: id } }) as any); } catch { toast.error("Unable to open chat"); } }, []);
 
   useEffect(() => { void loadThreads(); const t = setInterval(() => { void loadThreads(); if (activeRef.current) void loadChat(activeRef.current); tick((n) => n + 1); }, 30000); return () => clearInterval(t); }, [loadThreads, loadChat]);
-  useEffect(() => { setClip(null); void loadChat(active); }, [active, loadChat]);
+  useEffect(() => { setClip(null); setSelected(null); void loadChat(active); }, [active, loadChat]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat?.messages.length]);
 
   useEffect(() => {
@@ -97,7 +98,7 @@ export function AdminLiveChat() {
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm("Delete this message? It will be removed for both you and the user.")) return;
+    setSelected(null);
     try { await adminDeleteChatMessage({ data: { id } }); toast.success("Message deleted"); await loadChat(active); await loadThreads(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Unable to delete"); }
   };
@@ -143,24 +144,43 @@ export function AdminLiveChat() {
                 </p>
               </div>
             </div>
-            <div className="flex-1 space-y-2 overflow-y-auto p-4">
+            <div className="flex-1 space-y-2 overflow-y-auto p-4" onClick={() => setSelected(null)}>
               {!chat.messages.length && <p className="mt-6 text-center text-sm text-muted-foreground">No messages yet. Send the first message below.</p>}
-              {chat.messages.map((m) => (
-                <div key={m.id} className={`group flex items-center gap-1 ${m.sender === "admin" ? "flex-row-reverse" : ""}`}>
-                  <div className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${m.sender === "admin" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
-                    {m.is_auto && <p className="mb-0.5 text-[10px] font-semibold uppercase opacity-70">Auto intro · Ella</p>}
-                    {m.audio_url ? (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-semibold uppercase opacity-70">🎤 Voice · {VOICES[m.voice as VoiceKey]?.label ?? "Voice"}</p>
-                        <audio controls preload="none" src={m.audio_url} className="h-9 max-w-full" />
-                        <p className="text-xs opacity-80">{m.body}</p>
+              {chat.messages.map((m) => {
+                const mine = m.sender === "admin" && !m.is_auto;
+                const open = selected === m.id;
+                return (
+                  <div key={m.id} className={`flex ${m.sender === "admin" ? "justify-end" : "justify-start"}`}>
+                    <div className="max-w-[80%]">
+                      <div
+                        role={mine ? "button" : undefined}
+                        tabIndex={mine ? 0 : undefined}
+                        aria-label={mine ? "Show message options" : undefined}
+                        aria-expanded={mine ? open : undefined}
+                        onClick={mine ? (e) => { e.stopPropagation(); setSelected(open ? null : m.id); } : undefined}
+                        onKeyDown={mine ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setSelected(open ? null : m.id); } } : undefined}
+                        className={`whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${mine ? "cursor-pointer bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"} ${open ? "ring-2 ring-primary/70 ring-offset-2 ring-offset-card" : ""}`}
+                      >
+                        {m.is_auto && <p className="mb-0.5 text-[10px] font-semibold uppercase opacity-70">Auto intro · Ella</p>}
+                        {m.audio_url ? (
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-semibold uppercase opacity-70">🎤 Voice · {VOICES[m.voice as VoiceKey]?.label ?? "Voice"}</p>
+                            <audio controls preload="none" src={m.audio_url} className="h-9 max-w-full" onClick={(e) => e.stopPropagation()} />
+                            <p className="text-xs opacity-80">{m.body}</p>
+                          </div>
+                        ) : m.body}
+                        <p className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70">{new Date(m.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}{m.sender === "admin" && <> · <Status m={m} /></>}</p>
                       </div>
-                    ) : m.body}
-                    <p className="mt-1 flex items-center justify-end gap-1 text-[10px] opacity-70">{new Date(m.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}{m.sender === "admin" && <> · <Status m={m} /></>}</p>
+                      {open && (
+                        <div className="mt-1 flex justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setSelected(null); }}>Cancel</Button>
+                          <Button size="sm" variant="destructive" onClick={(e) => { e.stopPropagation(); void remove(m.id); }}><Trash2 className="mr-1 h-4 w-4" />Delete</Button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <button type="button" aria-label="Delete message" onClick={() => void remove(m.id)} className="rounded p-1 text-muted-foreground opacity-60 hover:text-destructive hover:opacity-100"><Trash2 className="h-4 w-4" /></button>
-                </div>
-              ))}
+                );
+              })}
               <div ref={endRef} />
             </div>
             <div className="space-y-2 border-t border-border/70 p-3">

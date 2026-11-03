@@ -177,8 +177,9 @@ export const adminDeleteChatMessage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const db = await admin();
-    const { data: row } = await db.from("chat_messages").select("id, user_id, audio_path").eq("id", data.id).maybeSingle();
+    const { data: row } = await db.from("chat_messages").select("id, user_id, audio_path, sender, is_auto").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("Message not found");
+    if (row.sender !== "admin" || row.is_auto) throw new Error("Only messages you sent can be deleted");
     const { error } = await db.from("chat_messages").delete().eq("id", data.id);
     if (error) throw new Error("Unable to delete message");
     if (row.audio_path) await db.storage.from("chat-voice").remove([row.audio_path]);
