@@ -545,7 +545,7 @@ function AppShell({ page }: { page: string }) {
         <BalanceIncreasePopup />
         <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
           {page !== "dashboard" && !hideBack && <BackButton />}
-          {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} /></>}
+          {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
           {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
@@ -1045,7 +1045,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     <div className="mx-auto max-w-lg space-y-5">
       <PageHeader eyebrow="CONFIRM YOUR ORDER" title="Confirm this Earn plan" text="Review the plan before you pay. This is a separate transaction from your Nexora Code payment." />
       <div className="surface overflow-hidden">
-        {selected.category !== "promotion" && <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-44 w-full object-cover" loading="lazy" width={1024} height={640} />
+        {selected.category !== "promotion" && <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-44 w-full object-cover" loading="lazy" width={1024} height={640} />}
         <div className="space-y-3 p-6 text-sm">
           <div className="flex justify-between"><span className="text-muted-foreground">Plan</span><span className="font-semibold">{selected.name}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Amount to pay</span><span className="font-semibold">{money(selected.price)}</span></div>
@@ -1069,7 +1069,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
       <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => { setSelected(null); setConfirmed(false); }}>← Change plan</Button>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface overflow-hidden">
-          {selected.category !== "promotion" && <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />
+          {selected.category !== "promotion" && <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />}
           <div className="space-y-3 p-6 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Plan price</span><span className="font-semibold">{money(selected.price)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Promotional reward</span><span className="font-semibold text-primary">{money(selected.reward_amount)}</span></div>
