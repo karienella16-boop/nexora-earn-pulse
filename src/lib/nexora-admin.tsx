@@ -38,7 +38,7 @@ import {
   savePushSubscription,
   sendTestPush,
 } from "@/lib/push.functions";
-import { adminListCarPlans, adminUpdateCarPlan } from "@/lib/chat.functions";
+import { adminListCarPlans, adminUpdateCarPlan, adminListPromotions, adminSavePromotion, adminDeletePromotion } from "@/lib/chat.functions";
 import { AdminLiveChat } from "@/components/admin-live-chat";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
@@ -164,7 +164,7 @@ export function AdminPage({ section }: { section: string }) {
           {section === "withdrawals" && <AdminWithdrawals />}
           {(section === "withdrawal-codes" || section === "nexora-code") && <AdminCodes />}
           {section === "support" && <><AdminLiveChat /><AdminSupport /></>}
-          {section === "settings" && <><AdminCarPlans /><AdminSettings /></>}
+          {section === "settings" && <><AdminPromotions /><AdminCarPlans /><AdminSettings /></>}
           {section === "audit-logs" && <AdminAudit />}
           {section === "notifications" && <AdminNotifications />}
         </div>
@@ -931,6 +931,69 @@ function AdminNotifications() {
   );
 }
 
+
+type PromoForm = { id?: string; name: string; price: string; reward: string; description: string; terms: string; eligibility: string; active: boolean };
+const emptyPromo: PromoForm = { name: "", price: "", reward: "", description: "", terms: "Reward is applied only after an administrator approves your payment receipt. One order per payment. Fake or altered receipts lead to suspension.", eligibility: "Registered members with an active account", active: true };
+
+function AdminPromotions() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [form, setForm] = useState<PromoForm | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { try { setRows(await adminListPromotions() as any[]); } catch { toast.error("Unable to load promotions"); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  const save = async () => {
+    if (!form) return;
+    const price = Number(form.price), reward = Number(form.reward);
+    if (form.name.trim().length < 2 || !(price > 0) || !(reward >= 0) || form.terms.trim().length < 5) { toast.error("Enter a name, valid amounts and terms"); return; }
+    setBusy(true);
+    try { await adminSavePromotion({ data: { id: form.id, name: form.name, price, rewardAmount: reward, description: form.description, terms: form.terms, eligibility: form.eligibility, active: form.active } }); toast.success(form.id ? "Promotion updated" : "Promotion created"); setForm(null); await load(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Save failed"); }
+    finally { setBusy(false); }
+  };
+  const toggle = async (r: any) => {
+    try { await adminSavePromotion({ data: { id: r.id, name: r.name, price: Number(r.price), rewardAmount: Number(r.reward_amount), description: r.description ?? "", terms: r.terms, eligibility: r.eligibility, active: !r.active } }); toast.success(r.active ? "Hidden from members" : "Visible to members"); await load(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Update failed"); }
+  };
+  const remove = async (r: any) => {
+    if (!window.confirm(`Delete "${r.name}"? If members have already ordered it, it will be deactivated instead.`)) return;
+    try { const res = await adminDeletePromotion({ data: { id: r.id } }); toast.success(res.deleted ? "Promotion deleted" : "Promotion has orders — deactivated instead"); await load(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Delete failed"); }
+  };
+  return (
+    <Panel>
+      <div className="flex items-center justify-between gap-3 border-b border-border/70 p-4">
+        <div><p className="font-heading font-semibold">Promotion Orders</p><p className="text-xs text-muted-foreground">Category: Promotion Rewards</p></div>
+        <Button size="sm" onClick={() => setForm({ ...emptyPromo })}><Plus />New promotion</Button>
+      </div>
+      {form && (
+        <div className="grid gap-3 border-b border-border/70 bg-muted/20 p-4 sm:grid-cols-2">
+          <label className="text-xs text-muted-foreground sm:col-span-2">Name<Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="₦150,000 Promotion" className="h-9" /></label>
+          <label className="text-xs text-muted-foreground">Promotion amount (₦)<Input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="h-9" /></label>
+          <label className="text-xs text-muted-foreground">Reward amount (₦)<Input type="number" value={form.reward} onChange={(e) => setForm({ ...form, reward: e.target.value })} className="h-9" /></label>
+          <label className="text-xs text-muted-foreground sm:col-span-2">Promotion details<Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} /></label>
+          <label className="text-xs text-muted-foreground sm:col-span-2">Terms & conditions<Textarea value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={3} /></label>
+          <label className="text-xs text-muted-foreground sm:col-span-2">Eligibility<Input value={form.eligibility} onChange={(e) => setForm({ ...form, eligibility: e.target.value })} className="h-9" /></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />Visible to members</label>
+          <div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => setForm(null)}>Cancel</Button><Button size="sm" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</Button></div>
+        </div>
+      )}
+      <div className="divide-y divide-border/70">
+        {rows.map((r) => (
+          <div key={r.id} className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-40 flex-1">
+              <p className="font-medium">{r.name} <span className={`ml-1 rounded-full px-2 py-0.5 text-[10px] ${r.active ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>{r.active ? "Visible" : "Hidden"}</span></p>
+              <p className="text-xs text-muted-foreground">Amount {money(r.price)} · Reward {money(r.reward_amount)}</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setForm({ id: r.id, name: r.name, price: String(r.price), reward: String(r.reward_amount), description: r.description ?? "", terms: r.terms, eligibility: r.eligibility, active: r.active })}>Edit</Button>
+            <Button size="sm" variant="outline" onClick={() => void toggle(r)}>{r.active ? "Deactivate" : "Activate"}</Button>
+            <Button size="sm" variant="destructive" onClick={() => void remove(r)}>Delete</Button>
+          </div>
+        ))}
+        {!rows.length && <p className="p-4 text-sm text-muted-foreground">No promotion orders yet.</p>}
+      </div>
+    </Panel>
+  );
+}
 
 function AdminCarPlans() {
   const [plans, setPlans] = useState<any[]>([]);

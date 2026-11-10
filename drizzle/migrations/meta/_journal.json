@@ -92,6 +92,13 @@
       "when": 1793713716867,
       "tag": "0012_chat_files_member_upload_removed",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794327144709,
+      "tag": "0013_promotion_orders",
+      "breakpoints": true
     }
   ]
 }

@@ -229,7 +229,9 @@ export type Database = {
       car_plans: {
         Row: {
           active: boolean
+          category: string
           created_at: string
+          description: string | null
           eligibility: string
           id: string
           image_key: string
@@ -242,7 +244,9 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          category?: string
           created_at?: string
+          description?: string | null
           eligibility?: string
           id?: string
           image_key?: string
@@ -255,7 +259,9 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          category?: string
           created_at?: string
+          description?: string | null
           eligibility?: string
           id?: string
           image_key?: string
