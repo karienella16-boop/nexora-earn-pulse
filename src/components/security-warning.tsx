@@ -1,32 +1,31 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { AlertTriangle, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const AUDIO_SRC = "/audio/security-warning.mp3";
+let shared: HTMLAudioElement | null = null;
+/** Call directly inside the click handler so iPhone/Android allow playback. */
+export function playSecurityWarning() {
+  if (typeof window === "undefined") return;
+  if (!shared) shared = new Audio(AUDIO_SRC);
+  shared.pause();
+  shared.currentTime = 0;
+  void shared.play().catch(() => undefined);
+}
+function stopSecurityWarning() {
+  if (shared) { shared.pause(); shared.currentTime = 0; }
+}
 
 /** Receipt-fraud warning shown before entering the Nexora Code payment page. Speaks automatically. */
 export function SecurityWarningDialog({ open, onCancel, onContinue }: { open: boolean; onCancel: () => void; onContinue: () => void }) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  const stop = () => {
-    const a = audioRef.current;
-    if (a) { a.pause(); a.currentTime = 0; }
-  };
-  const play = () => {
-    if (!audioRef.current) audioRef.current = new Audio(AUDIO_SRC);
-    const a = audioRef.current;
-    a.pause();
-    a.currentTime = 0;
-    void a.play().catch(() => undefined);
-  };
+  const stop = stopSecurityWarning;
+  const play = playSecurityWarning;
 
   useEffect(() => {
-    if (open) play();
-    else stop();
+    if (!open) stop();
     return stop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, stop]);
 
   return (
     <Dialog open={open} onOpenChange={() => undefined}>

@@ -1,4 +1,4 @@
-import { SecurityWarningDialog } from "@/components/security-warning";
+import { SecurityWarningDialog, playSecurityWarning } from "@/components/security-warning";
 import { LiveChat } from "@/components/live-chat";
 import { AccountBlocked } from "@/components/account-blocked";
 import { getBlockedAccountStatus } from "@/lib/nexora.functions";
@@ -831,7 +831,7 @@ function NexoraWarnAction() {
   const navigate = useNavigate();
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="group flex flex-col items-center gap-2">
+      <button type="button" onClick={() => { playSecurityWarning(); setOpen(true); }} className="group flex flex-col items-center gap-2">
         <span className="grid size-11 place-items-center rounded-xl border border-primary bg-primary text-primary-foreground shadow-glow transition group-hover:border-primary/60"><ShieldCheck className="size-5" /></span>
         <span className="text-center text-xs text-muted-foreground group-hover:text-foreground">Nexora</span>
       </button>
