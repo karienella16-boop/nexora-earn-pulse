@@ -275,7 +275,7 @@ export const adminListCarPlans = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const db = await admin();
-    const { data } = await db.from("car_plans").select("id, name, price, reward_amount, active, sort_order").order("sort_order");
+    const { data } = await db.from("car_plans").select("id, name, price, reward_amount, active, sort_order").eq("category", "car").order("sort_order");
     return (data ?? []) as { id: string; name: string; price: number; reward_amount: number; active: boolean }[];
   });
 
@@ -291,4 +291,65 @@ export const adminUpdateCarPlan = createServerFn({ method: "POST" })
     if (error) throw new Error("Unable to update plan");
     await db.from("audit_logs").insert({ admin_id: context.userId, action: "car_plan_updated", target: prev.name, previous_value: { price: prev.price, reward_amount: prev.reward_amount }, new_value: { price: data.price, reward_amount: data.rewardAmount } });
     return { ok: true };
+  });
+
+const promoInput = z.object({
+  name: z.string().trim().min(2).max(120),
+  price: z.number().positive().max(100_000_000),
+  rewardAmount: z.number().min(0).max(100_000_000),
+  description: z.string().trim().max(1000).default(""),
+  terms: z.string().trim().min(5).max(3000),
+  eligibility: z.string().trim().max(500).default("Registered members with an active account"),
+  active: z.boolean(),
+});
+
+export const adminListPromotions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { data } = await db.from("car_plans").select("id, name, price, reward_amount, description, terms, eligibility, active, sort_order").eq("category", "promotion").order("sort_order");
+    return (data ?? []) as { id: string; name: string; price: number; reward_amount: number; description: string | null; terms: string; eligibility: string; active: boolean; sort_order: number }[];
+  });
+
+export const adminSavePromotion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => promoInput.extend({ id: z.string().uuid().optional() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const row = { name: data.name, price: data.price, reward_amount: data.rewardAmount, description: data.description, terms: data.terms, eligibility: data.eligibility || "Registered members with an active account", active: data.active };
+    if (data.id) {
+      const { data: prev } = await db.from("car_plans").select("*").eq("id", data.id).eq("category", "promotion").maybeSingle();
+      if (!prev) throw new Error("Promotion not found");
+      const { error } = await db.from("car_plans").update(row).eq("id", data.id);
+      if (error) throw new Error("Unable to update promotion");
+      await db.from("audit_logs").insert({ admin_id: context.userId, action: "promotion_updated", target: data.name, previous_value: prev, new_value: row });
+    } else {
+      const { data: last } = await db.from("car_plans").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { error } = await db.from("car_plans").insert({ ...row, category: "promotion", image_key: "promo", sort_order: Number(last?.sort_order ?? 100) + 1 });
+      if (error) throw new Error("Unable to create promotion");
+      await db.from("audit_logs").insert({ admin_id: context.userId, action: "promotion_created", target: data.name, new_value: row });
+    }
+    return { ok: true };
+  });
+
+export const adminDeletePromotion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const db = await admin();
+    const { data: prev } = await db.from("car_plans").select("id, name").eq("id", data.id).eq("category", "promotion").maybeSingle();
+    if (!prev) throw new Error("Promotion not found");
+    const { count } = await db.from("payments").select("id", { count: "exact", head: true }).eq("car_plan_id", data.id);
+    if ((count ?? 0) > 0) {
+      await db.from("car_plans").update({ active: false }).eq("id", data.id);
+      await db.from("audit_logs").insert({ admin_id: context.userId, action: "promotion_deactivated", target: prev.name, reason: "Has payment history; deactivated instead of deleted" });
+      return { deleted: false };
+    }
+    const { error } = await db.from("car_plans").delete().eq("id", data.id);
+    if (error) throw new Error("Unable to delete promotion");
+    await db.from("audit_logs").insert({ admin_id: context.userId, action: "promotion_deleted", target: prev.name });
+    return { deleted: true };
   });
