@@ -1,3 +1,4 @@
+import { SecurityWarningDialog } from "@/components/security-warning";
 import { LiveChat } from "@/components/live-chat";
 import { AccountBlocked } from "@/components/account-blocked";
 import { getBlockedAccountStatus } from "@/lib/nexora.functions";
@@ -727,7 +728,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
           <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.pending_balance)}</p></div>
         </div>
         <div className="mt-5 grid grid-cols-5 gap-2">
-          <QuickAction to="/nexora-code" icon={ShieldCheck} label="Nexora" active />
+          <NexoraWarnAction />
           <QuickAction to="/withdraw" icon={ArrowUpRight} label="Withdraw" />
           <QuickAction to="/earn" icon={Zap} label="Earn" />
           <QuickAction to="/transactions" icon={History} label="History" />
@@ -825,6 +826,19 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   );
 }
 
+function NexoraWarnAction() {
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="group flex flex-col items-center gap-2">
+        <span className="grid size-11 place-items-center rounded-xl border border-primary bg-primary text-primary-foreground shadow-glow transition group-hover:border-primary/60"><ShieldCheck className="size-5" /></span>
+        <span className="text-center text-xs text-muted-foreground group-hover:text-foreground">Nexora</span>
+      </button>
+      <SecurityWarningDialog open={open} onCancel={() => setOpen(false)} onContinue={() => { setOpen(false); void navigate({ to: "/nexora-code" }); }} />
+    </>
+  );
+}
 function QuickAction({ to, icon: Icon, label, active = false }: { to: string; icon: typeof Plus; label: string; active?: boolean }) {
   return (
     <Link to={to} className="group flex flex-col items-center gap-2">
