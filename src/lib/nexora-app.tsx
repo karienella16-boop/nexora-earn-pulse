@@ -22,6 +22,10 @@ import car3 from "@/assets/car-3.jpg";
 import car4 from "@/assets/car-4.jpg";
 import car5 from "@/assets/car-5.jpg";
 import car6 from "@/assets/car-6.jpg";
+import promo1 from "@/assets/promo-1.jpg";
+import promo2 from "@/assets/promo-2.jpg";
+import promo3 from "@/assets/promo-3.jpg";
+import promo4 from "@/assets/promo-4.jpg";
 import type { Database } from "@/integrations/supabase/types";
 import { COUNTRY_LIST, countryByName, currencyInfo, formatMoney } from "@/lib/currency";
 import { getExchangeRates } from "@/lib/nexora.functions";
@@ -36,7 +40,16 @@ type Payment = Database["public"]["Tables"]["payments"]["Row"];
 
 export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
-const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4, "car-5": car5, "car-6": car6 };
+const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4, "car-5": car5, "car-6": car6, "promo-1": promo1, "promo-2": promo2, "promo-3": promo3, "promo-4": promo4 };
+const promoImagePool = [promo1, promo2, promo3, promo4, car1, car2, car3, car4, car5, car6];
+/** A plan's own image, or a distinct car photo for promotions without one. */
+function planImage(plan: { image_key: string }, index = 0) {
+  return carImages[plan.image_key] ?? promoImagePool[index % promoImagePool.length];
+}
+/** Cheapest first; ties keep the admin's sort order. */
+function byPrice<T extends { price: number; sort_order?: number }>(list: T[]) {
+  return [...list].sort((a, b) => Number(a.price) - Number(b.price) || Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
+}
 
 // Display currency comes from the member's saved profile currency (set from their signup phone country code).
 // Stored values are always NGN; they are converted with live rates for display only.
@@ -938,22 +951,27 @@ async function uploadReceipt(receipt: File) {
 
 function PromotionCards({ promos, onOrder }: { promos: CarPlan[]; onOrder: (p: CarPlan) => void }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {promos.map((p) => (
-        <article key={p.id} className="surface flex flex-col p-5">
-          <span className="w-fit rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-primary">PROMOTION REWARDS</span>
-          <h3 className="mt-3 font-heading text-lg font-semibold">{p.name}</h3>
-          {p.description && <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>}
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <BalanceStat label="Promotion amount" value={money(p.price)} />
-            <BalanceStat label="Reward" value={money(p.reward_amount)} />
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {byPrice(promos).map((p, i) => (
+        <article key={p.id} className="surface flex flex-col overflow-hidden">
+          <div className="relative">
+            <img src={planImage(p, i)} alt={p.name} className="aspect-[16/10] w-full object-cover" loading="lazy" width={1024} height={640} />
+            <span className="absolute left-3 top-3 rounded-full bg-background/80 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-primary backdrop-blur">PROMOTION REWARDS</span>
           </div>
-          <details className="mt-3 rounded-xl bg-muted/30 p-3 text-xs leading-5 text-muted-foreground" open>
-            <summary className="cursor-pointer font-medium text-foreground">Terms & conditions</summary>
-            <p className="mt-2">{p.terms}</p>
-            <p className="mt-1">Eligibility: {p.eligibility}</p>
-          </details>
-          <Button className="mt-auto h-11 w-full pt-0" style={{ marginTop: "1rem" }} onClick={() => onOrder(p)}>Order now <ArrowRight /></Button>
+          <div className="flex flex-1 flex-col p-5">
+            <h3 className="font-heading text-lg font-semibold">{p.name}</h3>
+            {p.description && <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <BalanceStat label="Promotion amount" value={money(p.price)} />
+              <BalanceStat label="Reward" value={money(p.reward_amount)} />
+            </div>
+            <details className="mt-3 rounded-xl bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
+              <summary className="cursor-pointer font-medium text-foreground">Terms & conditions</summary>
+              <p className="mt-2">{p.terms}</p>
+              <p className="mt-1">Eligibility: {p.eligibility}</p>
+            </details>
+            <div className="mt-auto pt-4"><Button className="h-11 w-full" onClick={() => onOrder(p)}>Order now <ArrowRight /></Button></div>
+          </div>
         </article>
       ))}
     </div>
@@ -970,7 +988,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<{ status: string; amount: number; rejection_reason: string | null } | null>(null);
   const promos = plans.filter((p) => p.category === "promotion");
-  const cars = plans.filter((p) => p.category !== "promotion");
+  const cars = byPrice(plans.filter((p) => p.category !== "promotion"));
   useEffect(() => {
     const m = window.location.hash.match(/^#promo-(.+)$/);
     const hit = m ? promos.find((p) => p.id === m[1]) : undefined;
@@ -1045,7 +1063,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
     <div className="mx-auto max-w-lg space-y-5">
       <PageHeader eyebrow="CONFIRM YOUR ORDER" title="Confirm this Earn plan" text="Review the plan before you pay. This is a separate transaction from your Nexora Code payment." />
       <div className="surface overflow-hidden">
-        {selected.category !== "promotion" && <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-44 w-full object-cover" loading="lazy" width={1024} height={640} />}
+        <img src={planImage(selected, byPrice(promos).findIndex((p) => p.id === selected.id))} alt={selected.name} className="h-44 w-full object-cover" loading="lazy" width={1024} height={640} />
         <div className="space-y-3 p-6 text-sm">
           <div className="flex justify-between"><span className="text-muted-foreground">Plan</span><span className="font-semibold">{selected.name}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Amount to pay</span><span className="font-semibold">{money(selected.price)}</span></div>
@@ -1069,7 +1087,7 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
       <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => { setSelected(null); setConfirmed(false); }}>← Change plan</Button>} />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface overflow-hidden">
-          {selected.category !== "promotion" && <img src={carImages[selected.image_key] ?? car1} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />}
+          <img src={planImage(selected, byPrice(promos).findIndex((p) => p.id === selected.id))} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />
           <div className="space-y-3 p-6 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Plan price</span><span className="font-semibold">{money(selected.price)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Promotional reward</span><span className="font-semibold text-primary">{money(selected.reward_amount)}</span></div>
@@ -1116,18 +1134,12 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
 
       
 
-      {promos.length > 0 && (
-        <section id="promotions" className="space-y-3">
-          <SectionHeading title="Promotion Rewards" />
-          <PromotionCards promos={promos} onOrder={(p) => { setSelected(p); setConfirmed(false); window.scrollTo({ top: 0 }); }} />
-        </section>
-      )}
 
       <SectionHeading title="Car plans" />
       <div className="grid gap-4 md:grid-cols-2">
         {cars.map((plan) => (
           <article key={plan.id} className="surface overflow-hidden">
-            <img src={carImages[plan.image_key] ?? car1} alt={plan.name} className="h-52 w-full object-cover" loading="lazy" width={1024} height={640} />
+            <img src={planImage(plan)} alt={plan.name} className="aspect-[16/10] w-full object-cover" loading="lazy" width={1024} height={640} />
             <div className="p-6">
               <h2 className="font-heading text-xl font-semibold">{plan.name}</h2>
               <div className="mt-4 grid grid-cols-2 gap-3">
@@ -1142,6 +1154,12 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
         ))}
         {!cars.length && <div className="surface p-8"><EmptyState icon={Car} title="No plans available" text="Car plans will appear here once they are published." /></div>}
       </div>
+      {promos.length > 0 && (
+        <section id="promotions" className="space-y-3">
+          <SectionHeading title="Promotion Rewards" />
+          <PromotionCards promos={promos} onOrder={(p) => { setSelected(p); setConfirmed(false); window.scrollTo({ top: 0 }); }} />
+        </section>
+      )}
       {payments.length > 0 && (
         <section>
           <SectionHeading title="Your plan payments" />
