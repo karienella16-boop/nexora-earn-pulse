@@ -6,6 +6,7 @@ import { SignupWelcome } from "@/components/signup-welcome";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { WithdrawalHistory } from "@/components/withdrawal-receipt";
 import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, WalletCards, X, Zap } from "lucide-react";
 import { InstallAppBanner } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
@@ -1470,6 +1471,7 @@ function TransactionsPage({ transactions, payments }: { transactions: Transactio
           </div>
         </section>
       )}
+      <WithdrawalHistory money={(n) => money(n)} />
       <section>
         <SectionHeading title="Wallet ledger" />
         <div className="surface divide-y divide-border/70">{transactions.length ? transactions.map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No activity yet" text="Your first confirmed wallet activity will appear here." />}</div>
