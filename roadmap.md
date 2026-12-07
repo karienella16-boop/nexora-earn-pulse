@@ -21,6 +21,7 @@
 - [x] Member-side browser test: signup → dashboard → chat → text + Ella intro → image attachment upload and display.
 - [ ] Admin-side browser test (needs an approved admin sign-in in the preview).
 ## Video tutorials
+- [x] Raise video uploads to 500 MB in storage, validation, admin UI, and conversion; preserve MOV/MP4 support and verify the changes.
 - [x] Accept iPhone MOV uploads; verified real H.264/HEVC MOV conversion, private upload, saved playback, and test-file cleanup in desktop Chromium. Physical iPhone testing is still required.
 - [x] Add private video storage and admin-only tutorial management.
 - [x] Add dashboard tutorial button and personalized tutorial page with video playback.

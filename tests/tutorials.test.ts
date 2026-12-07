@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { requireTutorialAdminResult, tutorialSchema, validateTutorialFile } from "../src/lib/tutorials.schema";
+import { requireTutorialAdminResult, TUTORIAL_VIDEO_FILE_LIMIT, tutorialSchema, validateTutorialFile } from "../src/lib/tutorials.schema";
 
 describe("tutorial uploads", () => {
   test("only authorized administrators can save or delete tutorials", () => {
@@ -18,12 +18,19 @@ describe("tutorial uploads", () => {
     }
     expect(() => validateTutorialFile({ name: "fake.mov", type: "image/jpeg", size: 1024 }, "video")).toThrow();
   });
-  test("keeps the 50 MiB limit for MOV source videos", () => {
-    expect(() => validateTutorialFile({ name: "clip.mov", type: "video/quicktime", size: 50 * 1024 * 1024 }, "video")).not.toThrow();
-    expect(() => validateTutorialFile({ name: "clip.mov", type: "video/quicktime", size: 50 * 1024 * 1024 + 1 }, "video")).toThrow("50 MB");
+  test("allows MOV and MP4 videos up to 500 MiB and rejects anything larger", () => {
+    expect(TUTORIAL_VIDEO_FILE_LIMIT).toBe(500 * 1024 * 1024);
+    for (const file of [
+      { name: "clip.mov", type: "video/quicktime" },
+      { name: "clip.mp4", type: "video/mp4" },
+    ]) {
+      expect(() => validateTutorialFile({ ...file, size: TUTORIAL_VIDEO_FILE_LIMIT }, "video")).not.toThrow();
+      expect(() => validateTutorialFile({ ...file, size: TUTORIAL_VIDEO_FILE_LIMIT + 1 }, "video")).toThrow("500 MB");
+    }
   });
-  test("accepts thumbnails but never a video as a thumbnail", () => {
-    expect(() => validateTutorialFile({ name: "cover.png", type: "image/png", size: 1024 }, "thumbnail")).not.toThrow();
+  test("accepts thumbnails up to 50 MiB but never a video as a thumbnail", () => {
+    expect(() => validateTutorialFile({ name: "cover.png", type: "image/png", size: 50 * 1024 * 1024 }, "thumbnail")).not.toThrow();
+    expect(() => validateTutorialFile({ name: "cover.png", type: "image/png", size: 50 * 1024 * 1024 + 1 }, "thumbnail")).toThrow("50 MB");
     expect(() => validateTutorialFile({ name: "lesson.mp4", type: "video/mp4", size: 1024 }, "thumbnail")).toThrow();
   });
   test("requires an MP4 storage path when saving tutorial information", () => {

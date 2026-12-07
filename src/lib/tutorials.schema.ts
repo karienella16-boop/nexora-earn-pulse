@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export const TUTORIAL_FILE_LIMIT = 50 * 1024 * 1024;
+export const TUTORIAL_VIDEO_FILE_LIMIT = 500 * 1024 * 1024;
+export const TUTORIAL_THUMBNAIL_FILE_LIMIT = 50 * 1024 * 1024;
 export function requireTutorialAdminResult(allowed: boolean | null, error: unknown) {
   if (error || allowed !== true) throw new Error("Administrator access required.");
 }
@@ -16,7 +17,10 @@ export const tutorialSchema = z.object({
 });
 
 export function validateTutorialFile(file: { name: string; type: string; size: number }, kind: "video" | "thumbnail") {
-  if (!file.size || file.size > TUTORIAL_FILE_LIMIT) throw new Error("Choose a file smaller than 50 MB.");
+  const limit = kind === "video" ? TUTORIAL_VIDEO_FILE_LIMIT : TUTORIAL_THUMBNAIL_FILE_LIMIT;
+  if (!file.size || file.size > limit) {
+    throw new Error(kind === "video" ? "Choose a video up to 500 MB." : "Choose a thumbnail up to 50 MB.");
+  }
   if (kind === "video") {
     const mp4 = /\.mp4$/i.test(file.name) && (!file.type || file.type === "video/mp4");
     const mov = /\.mov$/i.test(file.name) && (!file.type || ["video/quicktime", "video/mov", "video/x-quicktime", "video/mp4", "application/octet-stream"].includes(file.type));

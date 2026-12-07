@@ -37,7 +37,7 @@ export async function prepareTutorialVideo(file: File, onStatus: (status: string
       }),
     ]);
   } catch (error) {
-    if (error instanceof Error && /50 MB|timed out/.test(error.message)) throw error;
+    if (error instanceof Error && /500 MB|timed out/.test(error.message)) throw error;
     throw new Error("This iPhone video couldn’t be converted. Try a shorter MOV video, or export it as H.264 MP4 and try again.");
   } finally {
     if (timer) clearTimeout(timer);
