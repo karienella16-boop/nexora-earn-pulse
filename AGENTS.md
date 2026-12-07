@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Store tutorial metadata in `video_tutorials` and MP4/thumbnail files in private `tutorial-media` storage; authenticated storage policies and server-validated admin mutations keep unpublished content private.
+- Keep member tutorials under the client-only authenticated layout and reuse the existing member/admin shells; signed playback URLs refresh independently of the automatically refreshed tutorial list.

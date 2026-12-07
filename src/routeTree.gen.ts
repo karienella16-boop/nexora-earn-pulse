@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DepositRouteImport } from './routes/deposit'
 import { Route as EarnRouteImport } from './routes/earn'
@@ -27,6 +28,7 @@ import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
+import { Route as AuthenticatedVideoTutorialsRouteImport } from './routes/_authenticated/video-tutorials'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
@@ -36,6 +38,7 @@ import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminVideoTutorialsRouteImport } from './routes/admin.video-tutorials'
 import { Route as AdminWithdrawalCodesRouteImport } from './routes/admin.withdrawal-codes'
 import { Route as AdminWithdrawalsRouteImport } from './routes/admin.withdrawals'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -43,6 +46,10 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -130,6 +137,12 @@ const WithdrawRoute = WithdrawRouteImport.update({
   path: '/withdraw',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedVideoTutorialsRoute =
+  AuthenticatedVideoTutorialsRouteImport.update({
+    id: '/video-tutorials',
+    path: '/video-tutorials',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AdminAuditLogsRoute = AdminAuditLogsRouteImport.update({
   id: '/admin/audit-logs',
   path: '/admin/audit-logs',
@@ -175,6 +188,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/admin/users',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminVideoTutorialsRoute = AdminVideoTutorialsRouteImport.update({
+  id: '/admin/video-tutorials',
+  path: '/admin/video-tutorials',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminWithdrawalCodesRoute = AdminWithdrawalCodesRouteImport.update({
   id: '/admin/withdrawal-codes',
   path: '/admin/withdrawal-codes',
@@ -211,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/wallet': typeof WalletRoute
   '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
+  '/video-tutorials': typeof AuthenticatedVideoTutorialsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
@@ -220,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/video-tutorials': typeof AdminVideoTutorialsRoute
   '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -243,6 +263,7 @@ export interface FileRoutesByTo {
   '/wallet': typeof WalletRoute
   '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
+  '/video-tutorials': typeof AuthenticatedVideoTutorialsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
@@ -252,6 +273,7 @@ export interface FileRoutesByTo {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/video-tutorials': typeof AdminVideoTutorialsRoute
   '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -259,6 +281,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/deposit': typeof DepositRoute
   '/earn': typeof EarnRoute
@@ -276,6 +299,7 @@ export interface FileRoutesById {
   '/wallet': typeof WalletRoute
   '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
+  '/_authenticated/video-tutorials': typeof AuthenticatedVideoTutorialsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
@@ -285,6 +309,7 @@ export interface FileRoutesById {
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/video-tutorials': typeof AdminVideoTutorialsRoute
   '/admin/withdrawal-codes': typeof AdminWithdrawalCodesRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -310,6 +335,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/welcome'
     | '/withdraw'
+    | '/video-tutorials'
     | '/admin/audit-logs'
     | '/admin/dashboard'
     | '/admin/login'
@@ -319,6 +345,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/support'
     | '/admin/users'
+    | '/admin/video-tutorials'
     | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
     | '/lovable/email/transactional/preview'
@@ -342,6 +369,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/welcome'
     | '/withdraw'
+    | '/video-tutorials'
     | '/admin/audit-logs'
     | '/admin/dashboard'
     | '/admin/login'
@@ -351,12 +379,14 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/support'
     | '/admin/users'
+    | '/admin/video-tutorials'
     | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
     | '/lovable/email/transactional/preview'
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
     | '/dashboard'
     | '/deposit'
     | '/earn'
@@ -374,6 +404,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/welcome'
     | '/withdraw'
+    | '/_authenticated/video-tutorials'
     | '/admin/audit-logs'
     | '/admin/dashboard'
     | '/admin/login'
@@ -383,6 +414,7 @@ export interface FileRouteTypes {
     | '/admin/settings'
     | '/admin/support'
     | '/admin/users'
+    | '/admin/video-tutorials'
     | '/admin/withdrawal-codes'
     | '/admin/withdrawals'
     | '/lovable/email/transactional/preview'
@@ -390,6 +422,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   DepositRoute: typeof DepositRoute
   EarnRoute: typeof EarnRoute
@@ -416,6 +449,7 @@ export interface RootRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSupportRoute: typeof AdminSupportRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AdminVideoTutorialsRoute: typeof AdminVideoTutorialsRoute
   AdminWithdrawalCodesRoute: typeof AdminWithdrawalCodesRoute
   AdminWithdrawalsRoute: typeof AdminWithdrawalsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -428,6 +462,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -549,6 +590,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WithdrawRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/video-tutorials': {
+      id: '/_authenticated/video-tutorials'
+      path: '/video-tutorials'
+      fullPath: '/video-tutorials'
+      preLoaderRoute: typeof AuthenticatedVideoTutorialsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/admin/audit-logs': {
       id: '/admin/audit-logs'
       path: '/admin/audit-logs'
@@ -612,6 +660,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/video-tutorials': {
+      id: '/admin/video-tutorials'
+      path: '/admin/video-tutorials'
+      fullPath: '/admin/video-tutorials'
+      preLoaderRoute: typeof AdminVideoTutorialsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/withdrawal-codes': {
       id: '/admin/withdrawal-codes'
       path: '/admin/withdrawal-codes'
@@ -636,8 +691,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedVideoTutorialsRoute: typeof AuthenticatedVideoTutorialsRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedVideoTutorialsRoute: AuthenticatedVideoTutorialsRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   DashboardRoute: DashboardRoute,
   DepositRoute: DepositRoute,
   EarnRoute: EarnRoute,
@@ -664,6 +731,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSupportRoute: AdminSupportRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AdminVideoTutorialsRoute: AdminVideoTutorialsRoute,
   AdminWithdrawalCodesRoute: AdminWithdrawalCodesRoute,
   AdminWithdrawalsRoute: AdminWithdrawalsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

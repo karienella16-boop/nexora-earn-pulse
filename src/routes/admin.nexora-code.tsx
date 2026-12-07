@@ -1,3 +1,3 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminPage } from "@/lib/nexora-admin";
-export const Route = createFileRoute("/admin/nexora-code")({ component: () => <AdminPage section="nexora-code" /> });
+export const Route = createFileRoute("/admin/nexora-code")({ head: () => ({ meta: [{ title: "Admin Nexora Code \u2014 Nexora Earnings" }, { name: "description", content: "Secure Nexora Earnings admin nexora code workspace." }, { property: "og:title", content: "Admin Nexora Code \u2014 Nexora Earnings" }, { property: "og:description", content: "Secure Nexora Earnings admin nexora code workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }), component: () => <AdminPage section="nexora-code" /> });

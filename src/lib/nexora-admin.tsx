@@ -40,6 +40,8 @@ import {
 } from "@/lib/push.functions";
 import { adminListCarPlans, adminUpdateCarPlan, adminListPromotions, adminSavePromotion, adminDeletePromotion } from "@/lib/chat.functions";
 import { AdminLiveChat } from "@/components/admin-live-chat";
+import { AdminVideoTutorials } from "@/components/admin-video-tutorials";
+import { Video } from "lucide-react";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
 const adminNav = [
@@ -49,6 +51,7 @@ const adminNav = [
   ["Withdrawals", "/admin/withdrawals", WalletCards],
   ["Nexora code", "/admin/nexora-code", KeyRound],
   ["Support", "/admin/support", Ticket],
+  ["Video Tutorials", "/admin/video-tutorials", Video],
   ["Audit", "/admin/audit-logs", FileClock],
   ["Notifications", "/admin/notifications", Bell],
   ["Settings", "/admin/settings", Settings],
@@ -167,6 +170,7 @@ export function AdminPage({ section }: { section: string }) {
           {section === "settings" && <><AdminPromotions /><AdminCarPlans /><AdminSettings /></>}
           {section === "audit-logs" && <AdminAudit />}
           {section === "notifications" && <AdminNotifications />}
+          {section === "video-tutorials" && <AdminVideoTutorials />}
         </div>
       </main>
     </div>

@@ -1,0 +1,22 @@
+import { z } from "zod";
+
+export const TUTORIAL_FILE_LIMIT = 50 * 1024 * 1024;
+export function requireTutorialAdminResult(allowed: boolean | null, error: unknown) {
+  if (error || allowed !== true) throw new Error("Administrator access required.");
+}
+const mediaPath = z.string().regex(/^[0-9a-f-]{36}\/(video|thumbnail)\/[0-9a-f-]{36}\.(mp4|jpg|jpeg|png|webp)$/i);
+export const tutorialSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(2000),
+  video_path: mediaPath.refine((path) => path.includes("/video/") && path.endsWith(".mp4")),
+  thumbnail_path: mediaPath.refine((path) => path.includes("/thumbnail/") && !path.endsWith(".mp4")).nullable(),
+  published: z.boolean(),
+  sort_order: z.number().int().min(0).max(100000),
+});
+
+export function validateTutorialFile(file: { name: string; type: string; size: number }, kind: "video" | "thumbnail") {
+  if (!file.size || file.size > TUTORIAL_FILE_LIMIT) throw new Error("Choose a file smaller than 50 MB.");
+  if (kind === "video" && (!/\.mp4$/i.test(file.name) || (file.type && file.type !== "video/mp4"))) throw new Error("Please choose an MP4 video.");
+  if (kind === "thumbnail" && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WebP thumbnail.");
+}

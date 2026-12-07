@@ -1,3 +1,3 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminPage } from "@/lib/nexora-admin";
-export const Route = createFileRoute("/admin/withdrawal-codes")({ component: () => <AdminPage section="withdrawal-codes" /> });
+export const Route = createFileRoute("/admin/withdrawal-codes")({ head: () => ({ meta: [{ title: "Admin Withdrawal Codes \u2014 Nexora Earnings" }, { name: "description", content: "Secure Nexora Earnings admin withdrawal codes workspace." }, { property: "og:title", content: "Admin Withdrawal Codes \u2014 Nexora Earnings" }, { property: "og:description", content: "Secure Nexora Earnings admin withdrawal codes workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }), component: () => <AdminPage section="withdrawal-codes" /> });

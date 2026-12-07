@@ -1,5 +1,6 @@
 import { SecurityWarningDialog, playSecurityWarning } from "@/components/security-warning";
 import { LiveChat } from "@/components/live-chat";
+import { VideoTutorials } from "@/components/video-tutorials";
 import { AccountBlocked } from "@/components/account-blocked";
 import { getBlockedAccountStatus } from "@/lib/nexora.functions";
 import { SignupWelcome } from "@/components/signup-welcome";
@@ -7,7 +8,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { WithdrawalHistory } from "@/components/withdrawal-receipt";
-import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, Video, WalletCards, X, Zap } from "lucide-react";
 import { InstallAppBanner } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -543,8 +544,9 @@ function AppShell({ page }: { page: string }) {
               <div className="lg:hidden"><Logo compact /></div>
               <p className="hidden text-sm font-medium text-muted-foreground lg:block">{titleFor(page)}</p>
             </div>
-            <div className="flex items-center gap-3">
-              <Link to="/support" className="icon-button" aria-label="Support"><CircleHelp className="size-4" /></Link>
+            <div className="flex items-center gap-2 sm:gap-3">
+              {page === "dashboard" && <Button asChild size="sm" className="text-[10px] sm:text-xs"><Link to="/video-tutorials"><Video />VIDEO TUTORIAL</Link></Button>}
+              <Link to="/support" className="icon-button hidden sm:inline-flex" aria-label="Support"><CircleHelp className="size-4" /></Link>
               <Link to="/notifications" className="icon-button" aria-label="Notifications"><Bell className="size-4" /></Link>
               <Link to="/profile" className="avatar">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link>
             </div>
@@ -561,6 +563,7 @@ function AppShell({ page }: { page: string }) {
           {page !== "dashboard" && !hideBack && <BackButton />}
           {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
+          {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
           {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}

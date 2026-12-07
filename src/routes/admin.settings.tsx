@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminPage } from "@/lib/nexora-admin";
 
-export const Route = createFileRoute("/admin/settings")({ component: () => <AdminPage section="settings" /> });
+export const Route = createFileRoute("/admin/settings")({ head: () => ({ meta: [{ title: "Admin Settings \u2014 Nexora Earnings" }, { name: "description", content: "Secure Nexora Earnings admin settings workspace." }, { property: "og:title", content: "Admin Settings \u2014 Nexora Earnings" }, { property: "og:description", content: "Secure Nexora Earnings admin settings workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }), component: () => <AdminPage section="settings" /> });

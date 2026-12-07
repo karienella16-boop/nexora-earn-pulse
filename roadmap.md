@@ -21,6 +21,6 @@
 - [x] Member-side browser test: signup → dashboard → chat → text + Ella intro → image attachment upload and display.
 - [ ] Admin-side browser test (needs an approved admin sign-in in the preview).
 ## Video tutorials
-- [ ] Add private video storage and admin-only tutorial management.
-- [ ] Add dashboard tutorial button and personalized tutorial page with video playback.
-- [ ] Verify member playback and admin upload/edit/visibility/order/delete flows.
+- [x] Add private video storage and admin-only tutorial management.
+- [x] Add dashboard tutorial button and personalized tutorial page with video playback.
+- [x] Verify member playback and admin upload/edit/visibility/order/delete flows, including member upload denial and test-data cleanup.
