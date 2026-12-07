@@ -21,6 +21,7 @@
 - [x] Member-side browser test: signup → dashboard → chat → text + Ella intro → image attachment upload and display.
 - [ ] Admin-side browser test (needs an approved admin sign-in in the preview).
 ## Video tutorials
+- [ ] Accept iPhone MOV uploads and verify H.264/AAC MP4 conversion and browser playback.
 - [x] Add private video storage and admin-only tutorial management.
 - [x] Add dashboard tutorial button and personalized tutorial page with video playback.
 - [x] Verify member playback and admin upload/edit/visibility/order/delete flows, including member upload denial and test-data cleanup.

@@ -30,7 +30,7 @@ export function TutorialPlayer({ videoPath, thumbnailPath, title }: { videoPath:
   return <div className="relative aspect-video overflow-hidden rounded-t-lg bg-secondary">
     {video.data && <video ref={ref} src={video.data} poster={thumbnail.data ?? undefined} aria-label={title} controls={started} playsInline preload="metadata" className="h-full w-full object-contain" onLoadStart={() => setLoading(true)} onLoadedData={() => setLoading(false)} onCanPlay={() => setLoading(false)} onWaiting={() => setLoading(true)} onPlaying={() => setLoading(false)} onError={() => { setFailed(true); setLoading(false); }} />}
     {!started && !failed && !video.isError && <div className="absolute inset-0 flex items-center justify-center">
-      {!thumbnail.data && <Video className="absolute size-24 text-muted-foreground/20" />}
+      {!thumbnail.data && <Video className="pointer-events-none absolute size-24 text-muted-foreground/20" />}
       <Button size="icon" className="size-14 rounded-full shadow-glow" aria-label={`Play ${title}`} disabled={!video.data} onClick={() => { setStarted(true); void ref.current?.play().catch(() => undefined); }}><Play className="size-6 fill-current" /></Button>
     </div>}
     {(video.isPending || loading) && !failed && <span className="pointer-events-none absolute right-3 top-3 rounded-md bg-background/80 p-2 text-primary" role="status" aria-label="Loading video"><LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" /></span>}

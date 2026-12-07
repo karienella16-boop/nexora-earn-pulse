@@ -17,6 +17,10 @@ export const tutorialSchema = z.object({
 
 export function validateTutorialFile(file: { name: string; type: string; size: number }, kind: "video" | "thumbnail") {
   if (!file.size || file.size > TUTORIAL_FILE_LIMIT) throw new Error("Choose a file smaller than 50 MB.");
-  if (kind === "video" && (!/\.mp4$/i.test(file.name) || (file.type && file.type !== "video/mp4"))) throw new Error("Please choose an MP4 video.");
+  if (kind === "video") {
+    const mp4 = /\.mp4$/i.test(file.name) && (!file.type || file.type === "video/mp4");
+    const mov = /\.mov$/i.test(file.name) && (!file.type || ["video/quicktime", "video/mov", "video/x-quicktime", "video/mp4", "application/octet-stream"].includes(file.type));
+    if (!mp4 && !mov) throw new Error("Please choose an MP4 or MOV video.");
+  }
   if (kind === "thumbnail" && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG, or WebP thumbnail.");
 }
