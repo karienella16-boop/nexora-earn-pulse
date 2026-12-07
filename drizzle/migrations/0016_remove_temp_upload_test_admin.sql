@@ -1,0 +1,1 @@
+delete from public.user_roles where user_id='ed03d8c3-c026-4c77-987d-21befe2b6735' and role='admin';

@@ -5,13 +5,13 @@ export const TUTORIAL_THUMBNAIL_FILE_LIMIT = 50 * 1024 * 1024;
 export function requireTutorialAdminResult(allowed: boolean | null, error: unknown) {
   if (error || allowed !== true) throw new Error("Administrator access required.");
 }
-const mediaPath = z.string().regex(/^[0-9a-f-]{36}\/(video|thumbnail)\/[0-9a-f-]{36}\.(mp4|jpg|jpeg|png|webp)$/i);
+const mediaPath = z.string().regex(/^[0-9a-f-]{36}\/(video|thumbnail)\/[0-9a-f-]{36}\.(mp4|mov|jpg|jpeg|png|webp)$/i);
 export const tutorialSchema = z.object({
   id: z.string().uuid(),
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(2000),
-  video_path: mediaPath.refine((path) => path.includes("/video/") && path.endsWith(".mp4")),
-  thumbnail_path: mediaPath.refine((path) => path.includes("/thumbnail/") && !path.endsWith(".mp4")).nullable(),
+  video_path: mediaPath.refine((path) => path.includes("/video/") && /\.(mp4|mov)$/i.test(path)),
+  thumbnail_path: mediaPath.refine((path) => path.includes("/thumbnail/") && !/\.(mp4|mov)$/i.test(path)).nullable(),
   published: z.boolean(),
   sort_order: z.number().int().min(0).max(100000),
 });

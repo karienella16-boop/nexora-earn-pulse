@@ -14,6 +14,8 @@ import { tutorialsQuery } from "@/lib/tutorials.queries";
 import { validateTutorialFile } from "@/lib/tutorials.schema";
 import { TutorialPlayer } from "./tutorial-player";
 
+const MOV_CONVERT_LIMIT = 150 * 1024 * 1024;
+
 type Tutorial = Database["public"]["Tables"]["video_tutorials"]["Row"];
 type Draft = Pick<Tutorial, "id" | "title" | "description" | "published" | "sort_order" | "video_path" | "thumbnail_path">;
 
@@ -30,6 +32,7 @@ export function AdminVideoTutorials() {
   const [status, setStatus] = useState("");
   const lock = useRef(false);
   const pendingPaths = useRef<string[]>([]);
+  const uploadIds = useRef<Record<string, string>>({});
 
   const refresh = async () => { await cache.invalidateQueries({ queryKey: ["video-tutorials"] }); };
   const edit = (row?: Tutorial) => {
@@ -43,12 +46,17 @@ export function AdminVideoTutorials() {
   };
   const upload = async (id: string, file: File, kind: "video" | "thumbnail") => {
     validateTutorialFile(file, kind);
-    const ext = kind === "video" ? "mp4" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-    const path = `${id}/${kind}/${crypto.randomUUID()}.${ext}`;
-    setStatus(kind === "video" ? "Uploading video…" : "Uploading thumbnail…");
-    const result = await supabase.storage.from("tutorial-media").upload(path, file, { contentType: kind === "video" ? "video/mp4" : file.type, cacheControl: "3600" });
-    if (result.error) throw new Error("Upload failed. Please check your connection and try again.");
-    pendingPaths.current.push(path);
+    const isMov = kind === "video" && /\.mov$/i.test(file.name);
+    const ext = kind === "video" ? (isMov ? "mov" : "mp4") : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    // Stable per-file path so a retried save resumes/overwrites instead of creating duplicates.
+    const key = `${kind}:${file.name}:${file.size}:${file.lastModified}`;
+    uploadIds.current[key] ??= crypto.randomUUID();
+    const path = `${id}/${kind}/${uploadIds.current[key]}.${ext}`;
+    const label = kind === "video" ? "Uploading video" : "Uploading thumbnail";
+    setStatus(`${label}… 0%`);
+    const { uploadTutorialFile } = await import("@/lib/tutorial-upload.browser");
+    await uploadTutorialFile(path, file, kind === "video" ? (isMov ? "video/quicktime" : "video/mp4") : file.type, (pct) => setStatus(pct >= 100 ? "Finishing upload…" : `${label}… ${pct}%`));
+    if (!pendingPaths.current.includes(path)) pendingPaths.current.push(path);
     return path;
   };
   const submit = async (event: React.FormEvent) => {
@@ -62,7 +70,8 @@ export function AdminVideoTutorials() {
       if (thumbnailFile) validateTutorialFile(thumbnailFile, "thumbnail");
       if (videoFile) {
         let prepared = videoFile;
-        if (/\.mov$/i.test(videoFile.name)) {
+        // Converting very large MOVs in the browser exhausts phone memory and crashes the tab; upload those as-is.
+        if (/\.mov$/i.test(videoFile.name) && videoFile.size <= MOV_CONVERT_LIMIT) {
           setStatus("Preparing iPhone video…");
           const { prepareTutorialVideo } = await import("@/lib/tutorial-video.browser");
           prepared = await prepareTutorialVideo(videoFile, setStatus);
@@ -72,7 +81,7 @@ export function AdminVideoTutorials() {
       if (thumbnailFile) { next.thumbnail_path = await upload(draft.id, thumbnailFile, "thumbnail"); setThumbnailFile(null); }
       setDraft(next); setStatus("Saving tutorial…");
       await save({ data: next });
-      pendingPaths.current = []; setDraft(null); await refresh(); toast.success("Tutorial saved.");
+      pendingPaths.current = []; uploadIds.current = {}; setDraft(null); await refresh(); toast.success("Video uploaded and tutorial saved successfully.");
     } catch (error) { setDraft(next); toast.error(error instanceof Error ? error.message : "Unable to save this tutorial."); }
     finally { lock.current = false; setBusy(false); setStatus(""); }
   };
