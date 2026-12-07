@@ -926,6 +926,46 @@ export type Database = {
         }
         Relationships: []
       }
+      video_tutorials: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          published: boolean
+          sort_order: number
+          thumbnail_path: string | null
+          title: string
+          updated_at: string
+          video_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          published?: boolean
+          sort_order?: number
+          thumbnail_path?: string | null
+          title: string
+          updated_at?: string
+          video_path: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          published?: boolean
+          sort_order?: number
+          thumbnail_path?: string | null
+          title?: string
+          updated_at?: string
+          video_path?: string
+        }
+        Relationships: []
+      }
       wallets: {
         Row: {
           available_balance: number

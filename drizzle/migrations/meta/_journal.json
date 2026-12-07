@@ -99,6 +99,13 @@
       "when": 1794327144709,
       "tag": "0013_promotion_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796632959771,
+      "tag": "0014_video_tutorial_library",
+      "breakpoints": true
     }
   ]
 }
