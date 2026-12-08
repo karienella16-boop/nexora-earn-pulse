@@ -18,3 +18,4 @@
 - Scope dashboard selectors beneath `.home-dashboard` and use a separate `.dashboard-main` container; shared `.shell` and payment-page controls must not inherit dashboard sizing.
 - PIN purchases use `pin_packages`, `pin_purchases`, and `purchase_pins`; service-only transactions issue one private PIN after approval, count it as Nexora Code payment (never as an order), and atomically consume it with a withdrawal/debit; purchases never credit wallets and legacy records remain intact.
 - Keep Buy PIN presentation in its own payment-details component and scope its layout tokens/selectors to `.buy-pin-page`; this isolates reference-driven payment styling from the dashboard and other pages.
+- Plan-image reads require an active authenticated member and an active plan referencing the exact object, or a server-checked admin role; anonymous and unlinked-image access must stay denied while member signed-image playback remains available.

@@ -148,6 +148,13 @@
       "when": 1796727967176,
       "tag": "0020_pin_read_only_member_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796729027099,
+      "tag": "0021_restrict_plan_image_reads",
+      "breakpoints": true
     }
   ]
 }
