@@ -126,6 +126,15 @@ function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function DashboardBrand() {
+  return (
+    <Link to="/" className="flex items-center gap-2" aria-label="Nexora Earn home">
+      <span className="grid h-9 w-7 place-items-center font-heading text-3xl font-black italic text-primary">N</span>
+      <span className="font-heading text-sm font-extrabold leading-none tracking-tight">NEXORA<span className="mt-1 block text-primary">EARN</span></span>
+    </Link>
+  );
+}
+
 function Field({ label, name, placeholder, type = "text", required = true }: { label: string; name: string; placeholder: string; type?: string; required?: boolean }) {
   const [show, setShow] = useState(false);
   const isPassword = type === "password";
@@ -566,14 +575,14 @@ function AppShell({ page }: { page: string }) {
       </aside>
       <div className="lg:pl-56">
         <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
-          <div className="flex h-14 items-center justify-between px-4 sm:px-6">
+          <div className={`flex items-center justify-between px-4 sm:h-14 sm:px-6 ${page === "dashboard" ? "h-12" : "h-14"}`}>
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button>
-              <div className="lg:hidden"><Logo compact={page !== "dashboard"} /></div>
+              <div className="lg:hidden">{page === "dashboard" ? <DashboardBrand /> : <Logo compact />}</div>
               <p className="hidden text-sm font-medium text-muted-foreground lg:block">{titleFor(page)}</p>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
-              {page === "dashboard" && <Button asChild size="sm" className="px-2.5 text-[10px] sm:px-4 sm:text-xs"><Link to="/video-tutorials" aria-label="Video tutorials"><Video /><span className="hidden sm:inline">VIDEO TUTORIAL</span></Link></Button>}
+              {page === "dashboard" && <Button asChild size="sm" className="hidden px-2.5 text-[10px] sm:inline-flex sm:px-4 sm:text-xs"><Link to="/video-tutorials" aria-label="Video tutorials"><Video /><span>VIDEO TUTORIAL</span></Link></Button>}
               <Link to="/support" className="icon-button hidden sm:inline-flex" aria-label="Support"><CircleHelp className="size-4" /></Link>
               <Link to="/notifications" className="icon-button" aria-label="Notifications"><Bell className="size-4" /></Link>
               <Link to="/profile" className="avatar">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link>
@@ -583,11 +592,11 @@ function AppShell({ page }: { page: string }) {
         {menuOpen && (
           <div className="fixed inset-0 z-40 bg-background/95 p-6 lg:hidden">
             <div className="flex items-center justify-between"><Logo /><Button variant="ghost" size="icon" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></Button></div>
-            <div className="mt-10 space-y-2">{navItems.map(({ label, path, icon: Icon }) => <Link onClick={() => setMenuOpen(false)} key={path} to={path} className="side-link text-base"><Icon />{label}</Link>)}</div>
+            <div className="mt-10 space-y-2">{navItems.map(({ label, path, icon: Icon }) => <Link onClick={() => setMenuOpen(false)} key={path} to={path} className="side-link text-base"><Icon />{label}</Link>)}<Link onClick={() => setMenuOpen(false)} to="/video-tutorials" className="side-link text-base"><Video />Video tutorials</Link></div>
           </div>
         )}
         <BalanceIncreasePopup />
-        <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
+        <main className={`shell pb-24 sm:py-7 lg:pb-8 ${page === "dashboard" ? "dashboard-main py-3" : "py-5"}`}>
           {page !== "dashboard" && !hideBack && <BackButton />}
           {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
@@ -713,7 +722,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
   const latestWithdrawal = withdrawals[0];
   const latestTransaction = transactions[0];
   const promotions = byPrice(plans.filter((plan) => plan.category === "promotion"));
-  const featuredPlan = plans.find((plan) => plan.is_featured && carImages[plan.image_key]) ?? plans.find((plan) => plan.category !== "promotion" && carImages[plan.image_key]) ?? promotions.find((plan) => plan.is_featured) ?? promotions[0] ?? plans[0];
+  const featuredPlan = plans.find((plan) => plan.is_featured && carImages[plan.image_key]) ?? plans.find((plan) => plan.image_key === "car-4") ?? plans.find((plan) => plan.category !== "promotion" && carImages[plan.image_key]) ?? promotions.find((plan) => plan.is_featured) ?? promotions[0] ?? plans[0];
   const pendingRewards = payments
     .filter((payment) => payment.kind === "car_plan" && ["pending", "under_review"].includes(payment.status))
     .reduce((total, payment) => total + Number(payment.reward_amount ?? 0), 0);
@@ -756,7 +765,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
   }, [unseenApproval?.id]);
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-2 sm:space-y-5">
       {celebrate && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-6 backdrop-blur-sm nx-pop-fade" role="status" aria-live="polite">
           <div className="surface nx-pop-in w-full max-w-xs rounded-2xl border-primary/40 p-7 text-center shadow-glow">
@@ -768,44 +777,43 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
       )}
 
       <section className="dashboard-welcome" aria-label={`Welcome back, ${profile.first_name || "Nexora member"}`}>
-        <img src={promo1} alt="Black Cadillac Escalade" className="dashboard-welcome-car" width={1024} height={640} />
+        <img src={promo2} alt="Black Lincoln Continental" className="dashboard-welcome-car" width={1024} height={640} />
         <div className="dashboard-welcome-shade" />
-        <div className="relative z-10 max-w-[68%] py-1 sm:max-w-[55%]">
-          <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-4xl">Welcome Back! <span aria-hidden>👋</span></h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-lg">Your <span className="font-semibold text-primary">NEXORA</span> experience starts here.</p>
+        <div className="relative z-10 max-w-[65%] sm:max-w-[55%]">
+          <h1 className="font-heading text-lg font-bold tracking-tight sm:text-4xl">Welcome Back! <span aria-hidden>👋</span></h1>
+          <p className="mt-1 text-[10px] leading-4 text-muted-foreground sm:mt-2 sm:text-lg sm:leading-8">Your <span className="font-semibold text-primary">NEXORA</span> experience starts here.</p>
         </div>
       </section>
 
       <section className="dashboard-wallet-card" aria-label="Wallet balance">
-        <div className="flex items-center gap-4 px-1 sm:gap-6">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary sm:size-16"><WalletCards className="size-7 sm:size-9" /></span>
-          <span className="h-16 w-px shrink-0 bg-border/80 sm:h-20" />
+        <div className="dashboard-balance-row flex items-center gap-2.5 px-1 sm:gap-6">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary sm:size-16 sm:rounded-2xl"><WalletCards className="size-5 sm:size-9" /></span>
+          <span className="h-9 w-px shrink-0 bg-border/80 sm:h-20" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-muted-foreground sm:text-base">Available Balance</p>
-              <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full text-foreground transition hover:bg-primary/10" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>
-                {hidden ? <Eye className="size-5" /> : <EyeOff className="size-5" />}
+              <p className="text-[10px] font-medium text-muted-foreground sm:text-base">Available Balance</p>
+              <button type="button" className="grid size-6 shrink-0 place-items-center rounded-full text-foreground transition hover:bg-primary/10 sm:size-8" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>
+                {hidden ? <Eye className="size-4 sm:size-5" /> : <EyeOff className="size-4 sm:size-5" />}
               </button>
             </div>
-            <p className="mt-1 truncate font-heading text-3xl font-bold tracking-tight text-foreground sm:text-5xl">{hidden ? `${currencySymbol()}••••••` : money(wallet.available_balance)}</p>
-            <p className="mt-1 truncate text-[10px] text-muted-foreground sm:text-xs">{hidden ? "Balance hidden" : amountInWords(wallet.available_balance)}</p>
+            <p className="truncate font-heading text-2xl font-bold tracking-tight text-foreground sm:mt-1 sm:text-5xl">{hidden ? `${currencySymbol()}••••••` : money(wallet.available_balance)}</p>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <Link to="/deposit" className="dashboard-wallet-button dashboard-add-funds"><Plus className="size-5" />Add Funds</Link>
-          <Link to="/withdraw" className="dashboard-wallet-button dashboard-withdraw"><Landmark className="size-5" />Withdraw</Link>
+        <div className="mt-1.5 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
+          <Link to="/deposit" className="dashboard-wallet-button dashboard-add-funds"><Plus />Add Funds</Link>
+          <Link to="/withdraw" className="dashboard-wallet-button dashboard-withdraw"><Landmark />Withdraw</Link>
         </div>
 
-        <div className="mt-5 grid grid-cols-3 border-t border-border/70 pt-4">
+        <div className="mt-1.5 grid grid-cols-3 border-t border-border/70 pt-1 sm:mt-5 sm:pt-4">
           <DashboardWalletStat icon={Trophy} label="Total Rewards Received" value={money(wallet.promotional_balance)} tone="gold" />
           <DashboardWalletStat icon={Clock3} label="Pending Rewards" value={money(pendingRewards)} />
           <DashboardWalletStat icon={WalletCards} label="Total Withdrawals" value={money(totalWithdrawals)} />
         </div>
-        <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Pending rewards are not included in your available balance until approved and credited.</p>
+        <p className="sr-only">Pending rewards are not included in your available balance until approved and credited.</p>
       </section>
 
-      <section className="grid grid-cols-4 gap-2 sm:gap-3" aria-label="Quick actions">
+      <section className="grid grid-cols-4 gap-1.5 sm:gap-3" aria-label="Quick actions">
         <DashboardQuickAction to="/earn" icon={ShoppingCart} label="Place an Order" />
         <DashboardQuickAction to="/wallet" icon={WalletCards} label="My Wallet" />
         <DashboardQuickAction to="/transactions" icon={History} label="Transaction History" />
@@ -817,19 +825,19 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
           <img src={planImage(featuredPlan, Math.max(0, promotions.findIndex((plan) => plan.id === featuredPlan.id)))} alt={featuredPlan.name} className="dashboard-featured-car" width={1024} height={640} loading="lazy" />
           <div className="dashboard-featured-shade" />
           <div className="relative z-10 flex max-w-[72%] flex-col items-start sm:max-w-[58%]">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 px-2.5 py-1 text-[10px] font-semibold text-gold sm:text-xs"><Gift className="size-3.5" />Featured Car Promotion</span>
-            <h2 className="mt-3 font-heading text-xl font-bold leading-tight sm:text-3xl">{featuredPlan.name}</h2>
-            <p className="mt-2 text-xs font-semibold text-gold sm:text-base">Order {money(featuredPlan.price)} · Reward {money(featuredPlan.reward_amount)}</p>
-            <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-muted-foreground sm:text-xs sm:leading-5">{featuredPlan.terms}</p>
-            <Button asChild size="sm" className="mt-4 shadow-glow"><Link to="/earn" hash={featuredPlan.category === "promotion" ? `promo-${featuredPlan.id}` : ""}>View Details <ArrowRight /></Link></Button>
+            <span className="inline-flex items-center gap-1 rounded-full border border-gold/50 px-1.5 py-0.5 text-[7px] font-semibold text-gold sm:gap-1.5 sm:px-2.5 sm:py-1 sm:text-xs"><Gift className="size-2.5 sm:size-3.5" />Featured Car Promotion</span>
+            <h2 className="mt-1.5 truncate font-heading text-sm font-bold leading-tight sm:mt-3 sm:text-3xl">{featuredPlan.name}</h2>
+            <p className="mt-1 text-[8px] font-semibold text-gold sm:mt-2 sm:text-base">Order {money(featuredPlan.price)} · Reward {money(featuredPlan.reward_amount)}</p>
+            <p className="sr-only">{featuredPlan.terms}</p>
+            <Link to="/earn" hash={featuredPlan.category === "promotion" ? `promo-${featuredPlan.id}` : ""} className="mt-1.5 inline-flex h-5 items-center gap-1 rounded-lg bg-primary px-3 text-[8px] font-semibold text-primary-foreground shadow-glow sm:mt-4 sm:h-9 sm:px-4 sm:text-sm">View Details <ArrowRight className="size-2.5 sm:size-4" /></Link>
           </div>
         </section>
       )}
 
       <section className="surface overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
-          <h2 className="flex items-center gap-2 font-heading text-base font-semibold"><History className="size-5 text-primary" />Recent Activity</h2>
-          <Link to="/transactions" className="flex items-center gap-1 text-xs font-medium text-primary">View All <ChevronRight className="size-4" /></Link>
+        <div className="flex items-center justify-between border-b border-border/70 px-3 py-1.5 sm:px-4 sm:py-3">
+          <h2 className="flex items-center gap-1.5 font-heading text-xs font-semibold sm:gap-2 sm:text-base"><History className="size-3.5 text-primary sm:size-5" />Recent Activity</h2>
+          <Link to="/transactions" className="flex items-center gap-1 text-[8px] font-medium text-primary sm:text-xs">View All <ChevronRight className="size-3 sm:size-4" /></Link>
         </div>
         {latestTransaction ? <DashboardActivity item={latestTransaction} /> : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your genuine wallet activity will appear here." />}
       </section>
@@ -871,10 +879,10 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
 
 function DashboardWalletStat({ icon: Icon, label, value, tone = "blue" }: { icon: typeof Trophy; label: string; value: string; tone?: "blue" | "gold" }) {
   return (
-    <div className="min-w-0 border-r border-border/70 px-2 text-center last:border-r-0 sm:px-4">
-      <Icon className={`mx-auto size-5 ${tone === "gold" ? "text-gold" : "text-primary"}`} />
-      <p className="mt-2 min-h-8 text-[10px] leading-4 text-muted-foreground sm:text-xs">{label}</p>
-      <p className="mt-1 truncate font-heading text-sm font-bold sm:text-lg" title={value}>{value}</p>
+    <div className="dashboard-wallet-stat min-w-0 border-r border-border/70 px-1 text-center last:border-r-0 sm:px-4">
+      <Icon className={`mx-auto size-3 sm:size-5 ${tone === "gold" ? "text-gold" : "text-primary"}`} />
+      <p className="mt-0.5 min-h-4 text-[8px] leading-2 text-muted-foreground sm:mt-2 sm:min-h-8 sm:text-xs sm:leading-4">{label}</p>
+      <p className="mt-0.5 truncate font-heading text-[10px] font-bold leading-3 sm:mt-1 sm:text-lg sm:leading-7" title={value}>{value}</p>
     </div>
   );
 }
@@ -882,9 +890,9 @@ function DashboardWalletStat({ icon: Icon, label, value, tone = "blue" }: { icon
 function DashboardQuickAction({ to, icon: Icon, label }: { to: string; icon: typeof Plus; label: string }) {
   return (
     <Link to={to} className="dashboard-quick-action group">
-      <Icon className="size-6 text-primary sm:size-7" />
-      <span className="min-h-8 text-center text-[11px] font-medium leading-4 text-foreground sm:text-sm">{label}</span>
-      <ChevronRight className="absolute bottom-3 right-2 size-3.5 text-primary opacity-70 transition group-hover:translate-x-0.5" />
+      <Icon className="size-5 text-primary sm:size-7" />
+      <span className="min-h-4 text-center text-[9px] font-medium leading-[10px] text-foreground sm:min-h-8 sm:text-sm sm:leading-4">{label}</span>
+      <ChevronRight className="absolute bottom-1.5 right-1 size-2.5 text-primary opacity-70 transition group-hover:translate-x-0.5 sm:bottom-3 sm:right-2 sm:size-3.5" />
     </Link>
   );
 }
@@ -902,18 +910,16 @@ function DashboardActivity({ item }: { item: Transaction }) {
     hour12: true,
   }).format(new Date(item.created_at));
   return (
-    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
-      <span className={`grid size-10 shrink-0 place-items-center rounded-full ${successful ? "bg-success/10 text-success" : item.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}>
-        {successful ? <Check className="size-5" /> : <Clock3 className="size-5" />}
+    <div className="flex items-center gap-2 px-3 py-1 sm:gap-3 sm:px-4 sm:py-4" title={`${timestamp} · Africa/Lagos`}>
+      <span className={`grid size-5 shrink-0 place-items-center rounded-full sm:size-10 ${successful ? "bg-success/10 text-success" : item.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}>
+        {successful ? <Check className="size-3 sm:size-5" /> : <Clock3 className="size-3 sm:size-5" />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{item.description}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{timestamp} · Africa/Lagos</p>
+        <p className="truncate text-[9px] font-medium sm:text-sm">{item.description}</p>
+        <p className="text-[6px] capitalize text-muted-foreground sm:mt-1 sm:text-xs">{item.status.replaceAll("_", " ")}</p>
       </div>
-      <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-        <p className={`text-sm font-bold ${successful ? "text-success" : "text-foreground"}`}>{debit ? "−" : "+"}{money(item.amount)}</p>
-        <p className="text-xs capitalize text-muted-foreground">{item.status.replaceAll("_", " ")}</p>
-      </div>
+      <p className={`shrink-0 text-[9px] font-bold sm:text-sm ${successful ? "text-success" : "text-foreground"}`}>{debit ? "−" : "+"}{money(item.amount)}</p>
+      <p className="w-20 shrink-0 text-right text-[6px] leading-2 text-muted-foreground sm:w-auto sm:text-xs sm:leading-4">{timestamp}</p>
     </div>
   );
 }
