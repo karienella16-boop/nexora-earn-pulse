@@ -44,6 +44,7 @@ import { AdminLiveChat } from "@/components/admin-live-chat";
 import { AdminVideoTutorials } from "@/components/admin-video-tutorials";
 import { AdminPins } from "@/components/admin-pins";
 import { Video } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
 const adminNav = [
@@ -191,7 +192,8 @@ function Empty({ text }: { text: string }) { return <p className="p-10 text-cent
 function AdminDashboard() {
   const navigate = useNavigate();
   const [stats, setStats] = useState<Record<string, number> | null>(null);
-  useEffect(() => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }, []);
+  const [pendingOpen, setPendingOpen] = useState(false);
+  useEffect(() => { const load = () => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }; load(); const timer = setInterval(load, 5000); window.addEventListener("focus", load); return () => { clearInterval(timer); window.removeEventListener("focus", load); }; }, []);
   const cards: [string, string, typeof Users, string, Record<string, string>, boolean?][] = [
     ["Total users", "totalUsers", Users, "/admin/users", { status: "all" }],
     ["Active users", "activeUsers", UserCheck, "/admin/users", { status: "active" }],
@@ -207,12 +209,12 @@ function AdminDashboard() {
     ["Total admins", "totalAdmins", ShieldCheck, "/admin/users", { status: "all" }],
   ];
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+    <><div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
       {cards.map(([label, key, Icon, path, search, isMoney]) => (
         <button
           type="button"
           key={key}
-          onClick={() => void navigate({ to: path, search } as any)}
+          onClick={() => key === "pendingPayments" ? setPendingOpen(true) : void navigate({ to: path, search } as any)}
           className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 text-left shadow-glow transition hover:border-primary/60 hover:brightness-110 active:scale-[0.98]"
         >
           <div className="flex items-center gap-2">
@@ -224,6 +226,7 @@ function AdminDashboard() {
         </button>
       ))}
     </div>
+    <Dialog open={pendingOpen} onOpenChange={setPendingOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>Pending Payments</DialogTitle><DialogDescription>Review member payments and uploaded receipts.</DialogDescription></DialogHeader><AdminPins purchasesOnly /><Button asChild variant="outline"><Link to="/admin/payments" search={{ status: "pending" }}>View all payments <ArrowRight /></Link></Button></DialogContent></Dialog></>
   );
 }
 

@@ -162,6 +162,13 @@
       "when": 1796733164734,
       "tag": "0022_automatic_formatted_purchase_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796735199957,
+      "tag": "0023_one_pin_per_member_workflow",
+      "breakpoints": true
     }
   ]
 }

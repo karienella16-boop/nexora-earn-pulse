@@ -44,3 +44,5 @@
 - [x] Add private video storage and admin-only tutorial management.
 - [x] Add dashboard tutorial button and personalized tutorial page with video playback.
 - [x] Verify member playback and admin upload/edit/visibility/order/delete flows, including member upload denial and test-data cleanup.
+
+- [x] Verify Overview PIN receipt review and auto-updating counts, one-approved-PIN account limit, pending reuse, rejection retry and duplicate approval across browser sessions; eight rule tests passed.

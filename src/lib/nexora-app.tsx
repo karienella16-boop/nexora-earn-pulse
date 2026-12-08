@@ -1,6 +1,6 @@
 import { PinPaymentDetails } from "@/components/pin-payment-details";
 import { PinPaymentSuccess } from "@/components/pin-payment-success";
-import { confirmedPurchasePin } from "@/lib/pin-confirmation";
+import { confirmedPurchasePin, currentPinPurchase } from "@/lib/pin-confirmation";
 import { promotionLayout } from "@/lib/promotion-layout";
 import pinIllustration from "@/assets/nexora-pin-illustration.png.asset.json";
 import { SecurityWarningDialog, playSecurityWarning } from "@/components/security-warning";
@@ -1222,7 +1222,8 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
   const location = useLocation();
   const navigate = useNavigate();
   const selectedPurchaseId = (location.search as { purchase?: string }).purchase;
-  const selectedPurchase = data.purchases.find((item) => item.id === selectedPurchaseId);
+  const [retryRejected, setRetryRejected] = useState(false);
+  const selectedPurchase = currentPinPurchase(data.purchases, selectedPurchaseId, retryRejected);
   const confirmedPin = confirmedPurchasePin(selectedPurchase, data.pins);
   const queryClient = useQueryClient();
   const purchase = useServerFn(submitPinPurchase);
@@ -1236,7 +1237,7 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    if (busy) return;
+    if (busy || selectedPurchase?.status === "pending" || selectedPurchase?.status === "approved") return;
     if (!method || !receipt) { toast.error("Upload your payment receipt"); return; }
     if (receipt.size > 10 * 1024 * 1024 || !["image/jpeg", "image/png", "application/pdf"].includes(receipt.type)) { toast.error("Choose a JPG, PNG or PDF receipt up to 10 MB"); return; }
     setBusy(true);
@@ -1279,11 +1280,12 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
   </section>;
 
   return <div className="space-y-5">
-    {selectedPurchase && confirmedPin && selectedPurchase.reviewed_at ? <PinPaymentSuccess key={selectedPurchase.id} code={confirmedPin.code} status={confirmedPin.status} amount={money(selectedPurchase.amount)} confirmedAt={selectedPurchase.reviewed_at} onReceipt={() => void openReceipt(selectedPurchase.receipt_path)} onBack={() => { setStep("pay"); void navigate({ to: "/buy-pin", search: {} }); }} /> : selectedPurchase?.status === "rejected" ? <div className="surface p-8 text-center"><X className="mx-auto size-12 text-destructive" /><h1 className="mt-4 font-heading text-2xl font-bold">Payment rejected</h1><p className="mt-3 text-sm text-muted-foreground">{selectedPurchase.rejection_reason || "An administrator could not confirm this payment. No active PIN has been issued."}</p><Button className="mt-5" onClick={() => { setStep("pay"); attempt.current = { id: "", receipt: null, path: "" }; setReceipt(null); void navigate({ to: "/buy-pin", search: {} }); }}>Back to Buy PIN</Button></div> : step === "done" || selectedPurchase ? <div className="mx-auto max-w-lg">
+    {selectedPurchase && confirmedPin && selectedPurchase.reviewed_at ? <PinPaymentSuccess key={selectedPurchase.id} code={confirmedPin.code} status={confirmedPin.status} amount={money(selectedPurchase.amount)} confirmedAt={selectedPurchase.reviewed_at} onReceipt={() => void openReceipt(selectedPurchase.receipt_path)} onBack={() => { void navigate({ to: "/dashboard" }); }} /> : selectedPurchase?.status === "rejected" ? <div className="surface p-8 text-center"><X className="mx-auto size-12 text-destructive" /><h1 className="mt-4 font-heading text-2xl font-bold">Payment rejected</h1><p className="mt-3 text-sm text-muted-foreground">{selectedPurchase.rejection_reason || "An administrator could not confirm this payment. No active PIN has been issued."}</p><Button className="mt-5" onClick={() => { setStep("pay"); setRetryRejected(true); attempt.current = { id: "", receipt: null, path: "" }; setReceipt(null); void navigate({ to: "/buy-pin", search: {} }); }}>Start new payment</Button></div> : step === "done" || selectedPurchase ? <div className="mx-auto max-w-lg">
       <div className="surface p-8 text-center">
         <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
         <h1 className="mt-5 font-heading text-2xl font-bold">Payment verification pending</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your PIN purchase is saved. A unique PIN is issued only after an administrator confirms the payment. Your wallet balance is unchanged.</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment is currently under review. Please wait for admin confirmation.</p>
+        {selectedPurchase && <div className="mt-4 space-y-2 text-sm"><p>{money(selectedPurchase.amount)}</p><p className="break-all">{selectedPurchase.reference}</p><p>{new Date(selectedPurchase.created_at).toLocaleString()}</p><Button size="sm" variant="outline" onClick={() => void openReceipt(selectedPurchase.receipt_path)}><ReceiptText />View receipt</Button></div>}
         <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Back to dashboard <ArrowRight /></Link></Button>
       </div>
     </div> : <>

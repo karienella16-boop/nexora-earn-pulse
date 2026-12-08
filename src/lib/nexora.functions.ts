@@ -392,7 +392,8 @@ export const adminOverview = createServerFn({ method: "GET" })
     const count = async (table: string, filter?: (query: any) => any) => {
       let query = supabaseAdmin.from(table).select("id", { count: "exact", head: true });
       if (filter) query = filter(query);
-      const { count: total } = await query;
+      const { count: total, error } = await query;
+      if (error) throw new Error("Unable to load statistics");
       return total ?? 0;
     };
     const [totalUsers, activeUsers, suspendedUsers, bannedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets, totalAdmins] = await Promise.all([
@@ -409,9 +410,14 @@ export const adminOverview = createServerFn({ method: "GET" })
       count("support_tickets", (q) => q.eq("status", "open")),
       count("user_roles", (q) => q.eq("role", "admin")),
     ]);
+    const [pendingPins, approvedPins, rejectedPins] = await Promise.all([
+      count("pin_purchases", (q) => q.eq("status", "pending")),
+      count("pin_purchases", (q) => q.eq("status", "approved")),
+      count("pin_purchases", (q) => q.eq("status", "rejected")),
+    ]);
     const { data: walletRows } = await supabaseAdmin.from("wallets").select("available_balance");
     const totalWalletBalance = (walletRows ?? []).reduce((sum: number, row: any) => sum + Number(row.available_balance ?? 0), 0);
-    return { totalUsers, activeUsers, suspendedUsers, bannedUsers, pendingPayments, approvedPayments, rejectedPayments, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets, totalAdmins, totalWalletBalance };
+    return { totalUsers, activeUsers, suspendedUsers, bannedUsers, pendingPayments: pendingPayments + pendingPins, approvedPayments: approvedPayments + approvedPins, rejectedPayments: rejectedPayments + rejectedPins, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets, totalAdmins, totalWalletBalance };
   });
 
 export const adminListUsers = createServerFn({ method: "POST" })

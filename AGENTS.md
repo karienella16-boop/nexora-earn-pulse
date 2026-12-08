@@ -21,3 +21,5 @@
 - Plan-image reads require an active authenticated member and an active plan referencing the exact object, or a server-checked admin role; anonymous and unlinked-image access must stay denied while member signed-image playback remains available.
 - Keep promotion tier labels in the browser-safe presentation helper and sort all available packages together by ascending price in a single list without category filters or duplicate collections; pass original records to checkout so presentation never changes financial values or identifiers.
 - PIN confirmation reads the selected purchase from authenticated history and requires an approved, reviewed purchase plus its assigned PIN; URL parameters only select records and never grant access or change status.
+
+- Serialize PIN purchase creation and approval per member in the database; Buy PIN prioritizes approved then pending history, and Overview reuses the existing review controls inside a dialog to preserve its layout.
