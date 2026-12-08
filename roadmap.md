@@ -21,6 +21,7 @@
 - [x] Member-side browser test: signup → dashboard → chat → text + Ella intro → image attachment upload and display.
 - [ ] Admin-side browser test (needs an approved admin sign-in in the preview).
 ## Dashboard wallet redesign
+- [x] Improve mobile dashboard readability and individual card proportions; verified 320/393/430px phones and desktop, balance visibility, navigation and unchanged Buy PIN styling.
 - [x] Tighten the dashboard to the reference image's compact proportions, header, wallet, quick actions, featured car and recent activity; preserve real data and existing actions.
 - [x] Isolate Home Dashboard styling and verify original Add Funds layout and payment steps remain unchanged (phone/desktop navigation, Continue, and required-receipt checks).
 ## Buy PIN

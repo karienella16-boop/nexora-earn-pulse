@@ -784,7 +784,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
   }, [unseenApproval?.id]);
 
   return (
-    <div className="space-y-2 sm:space-y-5">
+    <div className="dashboard-content space-y-2 sm:space-y-5">
       {celebrate && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-6 backdrop-blur-sm nx-pop-fade" role="status" aria-live="polite">
           <div className="surface nx-pop-in w-full max-w-xs rounded-2xl border-primary/40 p-7 text-center shadow-glow">
@@ -809,7 +809,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary sm:size-16 sm:rounded-2xl"><WalletCards className="size-5 sm:size-9" /></span>
           <span className="h-9 w-px shrink-0 bg-border/80 sm:h-20" />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between">
               <p className="text-[10px] font-medium text-muted-foreground sm:text-base">Available Balance</p>
               <button type="button" className="grid size-6 shrink-0 place-items-center rounded-full text-foreground transition hover:bg-primary/10 sm:size-8" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>
                 {hidden ? <Eye className="size-4 sm:size-5" /> : <EyeOff className="size-4 sm:size-5" />}
@@ -832,7 +832,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
         <p className="sr-only">Pending rewards are not included in your available balance until approved and credited.</p>
       </section>
 
-      <section className="grid grid-cols-4 gap-1.5 sm:gap-3" aria-label="Quick actions">
+      <section className="dashboard-shortcuts grid grid-cols-4 gap-1.5 sm:gap-3" aria-label="Quick actions">
         <DashboardQuickAction to="/earn" icon={ShoppingCart} label="Place an Order" />
         <DashboardQuickAction to="/wallet" icon={WalletCards} label="My Wallet" />
         <DashboardQuickAction to="/transactions" icon={History} label="Transaction History" />
@@ -853,7 +853,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
         </section>
       )}
 
-      <section className="surface overflow-hidden">
+      <section className="dashboard-recent surface overflow-hidden">
         <div className="flex items-center justify-between border-b border-border/70 px-3 py-1.5 sm:px-4 sm:py-3">
           <h2 className="flex items-center gap-1.5 font-heading text-xs font-semibold sm:gap-2 sm:text-base"><History className="size-3.5 text-primary sm:size-5" />Recent Activity</h2>
           <Link to="/transactions" className="flex items-center gap-1 text-[8px] font-medium text-primary sm:text-xs">View All <ChevronRight className="size-3 sm:size-4" /></Link>
@@ -929,7 +929,7 @@ function DashboardActivity({ item }: { item: Transaction }) {
     hour12: true,
   }).format(new Date(item.created_at));
   return (
-    <div className="flex items-center gap-2 px-3 py-1 sm:gap-3 sm:px-4 sm:py-4" title={`${timestamp} · Africa/Lagos`}>
+    <div className="dashboard-activity-row flex items-center gap-2 px-3 py-1 sm:gap-3 sm:px-4 sm:py-4" title={`${timestamp} · Africa/Lagos`}>
       <span className={`grid size-5 shrink-0 place-items-center rounded-full sm:size-10 ${successful ? "bg-success/10 text-success" : item.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}>
         {successful ? <Check className="size-3 sm:size-5" /> : <Clock3 className="size-3 sm:size-5" />}
       </span>
