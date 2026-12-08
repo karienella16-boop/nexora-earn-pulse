@@ -13,7 +13,6 @@ import type { Database } from "@/integrations/supabase/types";
 import { promotionLayout } from "@/lib/promotion-layout";
 
 type CarPlan = Database["public"]["Tables"]["car_plans"]["Row"];
-type Collection = { slug: string; label: string };
 type OrderRow = { id: string; status: string; amount: number; reward_amount: number; reference: string; created_at: string; reviewed_at: string | null; rejection_reason: string | null; car_plan_id: string | null; car_plans: { name: string } | null };
 type Review = { id: string; rating: number; message: string; display_name: string; avatar_url: string | null; created_at: string; payment_id: string; car_plans: { name: string } | null };
 
@@ -27,18 +26,13 @@ type Props = {
   onOrder: (p: CarPlan) => void;
 };
 
-type Sort = "low" | "high" | "newest" | "premium" | "featured";
 const dateFmt = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export function EarnMarketplace({ plans, availableBalance, firstName, avatarLetter, money, imageFor, onOrder }: Props) {
-  const [collections, setCollections] = useState<Collection[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stats, setStats] = useState<{ average: number; total: number }>({ average: 0, total: 0 });
   const [signed, setSigned] = useState<Record<string, string>>({});
-  const [category, setCategory] = useState("all");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("low");
   const [details, setDetails] = useState<CarPlan | null>(null);
   const [compare, setCompare] = useState<string[]>([]);
   const [calcId, setCalcId] = useState("");
@@ -47,13 +41,11 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
 
   const load = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    const [c, o, r, s] = await Promise.all([
-      supabase.from("plan_collections").select("slug, label").order("sort_order"),
+    const [o, r, s] = await Promise.all([
       user ? supabase.from("payments").select("id, status, amount, reward_amount, reference, created_at, reviewed_at, rejection_reason, car_plan_id, car_plans(name)").eq("user_id", user.id).eq("kind", "car_plan").order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
       supabase.from("plan_reviews").select("id, rating, message, display_name, avatar_url, created_at, payment_id, car_plans(name)").eq("hidden", false).order("created_at", { ascending: false }).limit(30),
       supabase.rpc("plan_review_stats"),
     ]);
-    setCollections((c.data ?? []) as Collection[]);
     setOrders((o.data ?? []) as unknown as OrderRow[]);
     setReviews((r.data ?? []) as unknown as Review[]);
     const row = (s.data as { average: number; total: number }[] | null)?.[0];
@@ -78,23 +70,6 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
   const img = (p: CarPlan) => (p.image_url ? (p.image_url.startsWith("http") ? p.image_url : signed[p.image_url]) : undefined) ?? imageFor(p, indexOf.get(p.id) ?? 0);
   const isRecent = (p: CarPlan) => p.is_new || Date.now() - new Date(p.created_at).getTime() < 30 * 86400000;
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let list = plans.filter((p) => {
-      if (category === "new" && !isRecent(p)) return false;
-      if (category === "premium" && !(p.collection === "premium" || p.is_premium)) return false;
-      if (!["all", "new", "premium"].includes(category) && p.collection !== category) return false;
-      if (q && !`${p.brand ?? ""} ${p.name} ${p.description ?? ""}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-    if (sort === "premium") list = list.filter((p) => p.is_premium || p.collection === "premium");
-    if (sort === "featured") list = list.filter((p) => p.is_featured);
-    return [...list].sort((a, b) => sort === "high" ? Number(b.price) - Number(a.price) : sort === "newest" ? +new Date(b.created_at) - +new Date(a.created_at) : Number(a.price) - Number(b.price));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plans, category, query, sort]);
-
-  const featured = plans.filter((p) => p.is_featured && p.category !== "promotion");
-  const recent = [...plans].filter((p) => p.category !== "promotion").sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 4);
   const approved = orders.filter((o) => o.status === "approved");
   const pending = orders.filter((o) => o.status === "pending");
   const reviewed = new Set(reviews.map((r) => r.payment_id));
@@ -103,8 +78,6 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
   const comparePlans = compare.map((id) => plans.find((p) => p.id === id)).filter((p): p is CarPlan => !!p);
   const toggleCompare = (id: string) => setCompare((c) => c.includes(id) ? c.filter((x) => x !== id) : c.length >= 3 ? (toast.error("Compare up to 3 plans"), c) : [...c, id]);
 
-  const tabs = [{ slug: "all", label: "All Plans" }, ...collections.map((c) => c.slug === "premium" ? c : c), { slug: "new", label: "Newly Added" }];
-  if (!collections.some((c) => c.slug === "premium")) tabs.splice(1, 0, { slug: "premium", label: "Premium Cars" });
 
   return (
     <div className="space-y-8">
@@ -130,33 +103,12 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
         <SummaryCard icon={Clock} label="Pending rewards" value={money(pending.reduce((s, o) => s + Number(o.reward_amount), 0))} />
       </section>
 
-      {/* 12. Search & filters + 4. Categories */}
-      <section className="space-y-3">
-        <div className="flex justify-end">
-          <select aria-label="Sort plans" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
-            <option value="low">Lowest price</option><option value="high">Highest price</option><option value="newest">Newest plans</option><option value="premium">Premium plans</option><option value="featured">Featured plans</option>
-          </select>
-        </div>
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {tabs.map((t) => <button key={t.slug} type="button" onClick={() => setCategory(t.slug)} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition ${category === t.slug ? "border-primary bg-primary text-primary-foreground shadow-glow" : "border-border bg-card text-muted-foreground"}`}>{t.label}</button>)}
-        </div>
-      </section>
-
-      <section><Heading icon={Car} title={`${tabs.find((t) => t.slug === category)?.label ?? "Plans"} · ${filtered.length}`} />
+      <section><Heading icon={Car} title={`Available packages · ${plans.length}`} />
         <div className="grid grid-cols-1 gap-6" data-package-list>
-          {presentation.arrange(filtered).map((p) => <PlanCard key={p.id} p={p} title={presentation.label(p)} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} />)}
+          {presentation.arrange(plans).map((p) => <PlanCard key={p.id} p={p} title={presentation.label(p)} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} />)}
         </div>
-        {!filtered.length && <p className="surface p-8 text-center text-sm text-muted-foreground">No plans match this search or category.</p>}
+        {!plans.length && <p className="surface p-8 text-center text-sm text-muted-foreground">No packages are currently available.</p>}
       </section>
-
-      {/* Keep supplementary collections below the main package sequence. */}
-      {featured.length > 0 && category === "all" && !query && (
-        <section><Heading icon={Crown} title="Featured collection" />
-          <div className="grid grid-cols-1 gap-6">
-            {featured.map((p) => <PlanCard key={p.id} p={p} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} />)}
-          </div>
-        </section>
-      )}
 
       {/* 8. Compare */}
       {comparePlans.length > 0 && (
@@ -203,20 +155,6 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
           </div>
         )}
       </section>
-
-      {/* 9. Recently added */}
-      {recent.length > 0 && (
-        <section><Heading icon={Sparkles} title="Recently added" />
-          <div className="grid grid-cols-1 gap-3">
-            {recent.map((p) => (
-              <button type="button" key={p.id} onClick={() => setDetails(p)} className="surface grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 p-3 text-left">
-                <img src={img(p)} alt={p.name} className="aspect-[4/3] w-24 rounded-lg object-cover" loading="lazy" />
-                <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="block text-xs text-muted-foreground">{money(p.price)} · reward <span className="text-gold">{money(p.reward_amount)}</span></span><span className="mt-1 block text-[11px] text-muted-foreground">Added {dateFmt(p.created_at)} · View details</span></span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* 11. Order tracking */}
       <section><Heading icon={Clock} title="Order tracking" />
