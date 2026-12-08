@@ -42,6 +42,7 @@ import { adminListCarPlans, adminUpdateCarPlan, adminListPromotions, adminSavePr
 import { AdminEarnManager } from "@/components/admin-earn";
 import { AdminLiveChat } from "@/components/admin-live-chat";
 import { AdminVideoTutorials } from "@/components/admin-video-tutorials";
+import { AdminPins } from "@/components/admin-pins";
 import { Video } from "lucide-react";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
@@ -51,6 +52,7 @@ const adminNav = [
   ["Payments", "/admin/payments", CircleDollarSign],
   ["Withdrawals", "/admin/withdrawals", WalletCards],
   ["Nexora code", "/admin/nexora-code", KeyRound],
+  ["PINs", "/admin/pins", KeyRound],
   ["Support", "/admin/support", Ticket],
   ["Video Tutorials", "/admin/video-tutorials", Video],
   ["Audit", "/admin/audit-logs", FileClock],
@@ -167,6 +169,7 @@ export function AdminPage({ section }: { section: string }) {
           {section === "payments" && <AdminPayments />}
           {section === "withdrawals" && <AdminWithdrawals />}
           {(section === "withdrawal-codes" || section === "nexora-code") && <AdminCodes />}
+          {section === "pins" && <AdminPins />}
           {section === "support" && <><AdminLiveChat /><AdminSupport /></>}
           {section === "settings" && <><AdminEarnManager /><AdminPromotions /><AdminCarPlans /><AdminSettings /></>}
           {section === "audit-logs" && <AdminAudit />}
@@ -435,7 +438,7 @@ function AdminPayments() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-heading text-base font-semibold">{row.member?.full_name || row.member?.first_name || "Unnamed member"}</p>
-                      <p className="text-xs text-muted-foreground">{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Nexora Code / Add funds" : "Car plan"))}</p>
+                      <p className="text-xs text-muted-foreground">{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Nexora Code payment" : "Car plan"))}</p>
                     </div>
                     <span className="chip capitalize">{row.status}</span>
                   </div>
@@ -741,7 +744,7 @@ function AdminSettings() {
       </div>
       <div className="surface space-y-4 p-6 lg:col-span-2">
         <h2 className="font-heading text-xl font-semibold">Payment account</h2>
-        <p className="text-sm text-muted-foreground">These details are shown to members on the add funds and car plan payment screens.</p>
+        <p className="text-sm text-muted-foreground">These details are shown to members on the Buy PIN and car plan payment screens.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label className="field-label">Method name</label><Input value={method.name} onChange={(event) => setMethod({ ...method, name: event.target.value })} /></div>
           <div><label className="field-label">Bank name</label><Input value={method.bankName} onChange={(event) => setMethod({ ...method, bankName: event.target.value })} /></div>

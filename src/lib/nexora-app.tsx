@@ -9,6 +9,13 @@ import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-route
 import { toast } from "sonner";
 import { WithdrawalHistory } from "@/components/withdrawal-receipt";
 import { EarnMarketplace } from "@/components/earn-marketplace";
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { pinHistoryOptions } from "@/lib/pins.queries";
+import { submitPinPurchase } from "@/lib/pins.functions";
+import { getReceiptUrl } from "@/lib/nexora.functions";
+import { KeyRound } from "lucide-react";
+import { codeOrderEligibility } from "@/lib/pins.schema";
 import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Clock3, Eye, EyeOff, Gift, Headphones, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, ShoppingCart, TrendingUp, Trophy, UserRound, Users, Video, WalletCards, X, Zap } from "lucide-react";
 import { InstallAppBanner } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
@@ -40,6 +47,8 @@ type Transaction = Database["public"]["Tables"]["transactions"]["Row"];
 type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
 type CarPlan = Database["public"]["Tables"]["car_plans"]["Row"];
 type Payment = Database["public"]["Tables"]["payments"]["Row"];
+type PinPurchase = Database["public"]["Tables"]["pin_purchases"]["Row"];
+type PurchasedPin = Database["public"]["Tables"]["purchase_pins"]["Row"];
 
 export const WITHDRAWAL_THRESHOLD = 5000;
 export const FIXED_DEPOSIT_AMOUNT = 6200;
@@ -476,6 +485,8 @@ function AppShell({ page }: { page: string }) {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [plans, setPlans] = useState<CarPlan[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [pinPurchases, setPinPurchases] = useState<PinPurchase[]>([]);
+  const [purchasedPins, setPurchasedPins] = useState<PurchasedPin[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
@@ -488,7 +499,7 @@ function AppShell({ page }: { page: string }) {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user ?? (await supabase.auth.getUser()).data.user;
       if (!user) { if (active) setLoading(false); return; }
-      const [profileResult, walletResult, transactionsResult, methodsResult, plansResult, paymentsResult, settingsResult] = await Promise.all([
+      const [profileResult, walletResult, transactionsResult, methodsResult, plansResult, paymentsResult, settingsResult, pinPurchaseResult, purchasedPinResult, pinPackageResult] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase.from("wallets").select("*").eq("user_id", user.id).maybeSingle(),
         supabase.from("transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
@@ -496,6 +507,9 @@ function AppShell({ page }: { page: string }) {
         supabase.from("car_plans").select("*").eq("active", true).order("sort_order", { ascending: true }),
         supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
         supabase.from("settings").select("key, value"),
+        supabase.from("pin_purchases").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("purchase_pins").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
+        supabase.from("pin_packages").select("price").eq("id", 1).maybeSingle(),
       ]);
       if (!active) return;
       setProfile(profileResult.data);
@@ -504,8 +518,11 @@ function AppShell({ page }: { page: string }) {
       setMethods(methodsResult.data ?? []);
       setPlans(plansResult.data ?? []);
       setPayments(paymentsResult.data ?? []);
+      setPinPurchases(pinPurchaseResult.data ?? []);
+      setPurchasedPins(purchasedPinResult.data ?? []);
       const map: Record<string, unknown> = {};
       for (const row of settingsResult.data ?? []) map[row.key] = row.value;
+      map["pin_price"] = pinPackageResult.data?.price ?? FIXED_DEPOSIT_AMOUNT;
       const profileCurrency = (profileResult.data as { currency?: string | null } | null)?.currency ?? countryByName(profileResult.data?.country)?.currency ?? "NGN";
       let rates: Record<string, number> = { NGN: 1 };
       if (profileCurrency !== "NGN") {
@@ -602,15 +619,15 @@ function AppShell({ page }: { page: string }) {
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} wallet={wallet} firstName={profile.first_name} />}
-          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
+          {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["pin_price"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} pinPurchases={pinPurchases} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
-          {page === "portal" && <MemberPortal payments={payments} />}
+          {page === "portal" && <MemberPortal payments={payments} pinPurchases={pinPurchases} purchasedPins={purchasedPins} />}
           {page === "notifications" && <NotificationsPage />}
           {page === "profile" && <ProfilePage profile={profile} email={email} />}
           {page === "security" && <SecurityPage />}
           {page === "support" && <SupportPage settings={settings} />}
-          {page === "deposit" && <DepositPage methods={methods} />}
-          {page === "nexora-code" && <WithdrawalCodePage methods={methods} price={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} payments={payments} />}
+          {page === "buy-pin" && <BuyPinPage methods={methods} />}
+          {page === "nexora-code" && <WithdrawalCodePage methods={methods} price={Number(settings["pin_price"] ?? FIXED_DEPOSIT_AMOUNT)} payments={payments} pinPurchases={pinPurchases} purchasedPins={purchasedPins} />}
           {["terms", "privacy"].includes(page) && <LegalPage page={page} />}
         </main>
         <BottomNav active={location.pathname} />
@@ -622,7 +639,7 @@ function AppShell({ page }: { page: string }) {
 }
 
 function titleFor(page: string) {
-  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", deposit: "Add funds", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", portal: "Member portal", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Nexora code", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
+  return ({ dashboard: "Overview", wallet: "Wallet", earn: "Order car", "buy-pin": "Buy PIN", withdraw: "Withdraw funds", transactions: "Activity", notifications: "Notifications", portal: "Member portal", profile: "Profile", security: "Security", support: "Support", "nexora-code": "Nexora code", terms: "Terms & Conditions", privacy: "Privacy Policy" } as Record<string, string>)[page] ?? "Nexora Earnings";
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow?: string; title: string; text?: string; action?: React.ReactNode }) {
@@ -801,7 +818,7 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
         </div>
 
         <div className="mt-1.5 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
-          <Link to="/deposit" className="dashboard-wallet-button dashboard-add-funds"><Plus />Add Funds</Link>
+          <Link to="/buy-pin" className="dashboard-wallet-button dashboard-add-funds"><KeyRound />Buy PIN</Link>
           <Link to="/withdraw" className="dashboard-wallet-button dashboard-withdraw"><Landmark />Withdraw</Link>
         </div>
 
@@ -968,7 +985,7 @@ function WalletPage({ wallet, transactions }: { wallet: Wallet; transactions: Tr
   const eligible = Number(wallet.available_balance);
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="YOUR MONEY" title="Wallet" text="Keep your balance and eligible amount in clear view." action={<Button asChild><Link to="/deposit"><Plus />Add funds</Link></Button>} />
+      <PageHeader eyebrow="YOUR MONEY" title="Wallet" text="Keep your balance and eligible amount in clear view." action={<Button asChild><Link to="/buy-pin"><KeyRound />Buy PIN</Link></Button>} />
       <div className="grid gap-4 md:grid-cols-2">
         <div className="balance-card">
           <p className="text-sm text-muted-foreground">Available balance</p>
@@ -1220,46 +1237,73 @@ function OrderCarPage({ plans, methods, wallet, firstName }: { plans: CarPlan[];
   );
 }
 
-function DepositPage({ methods }: { methods: PaymentMethod[] }) {
+function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
+  const { data } = useSuspenseQuery(pinHistoryOptions);
+  const queryClient = useQueryClient();
+  const purchase = useServerFn(submitPinPurchase);
+  const signReceipt = useServerFn(getReceiptUrl);
   const [step, setStep] = useState<"amount" | "pay" | "done">("amount");
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
-  const [reference, setReference] = useState("");
+  const attempt = useRef<{ id: string; receipt: File | null; path: string }>({ id: "", receipt: null, path: "" });
+  const [viewer, setViewer] = useState<{ url: string; pdf: boolean } | null>(null);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     if (!method || !receipt) { toast.error("Upload your payment receipt"); return; }
+    if (receipt.size > 10 * 1024 * 1024 || !["image/jpeg", "image/png", "application/pdf"].includes(receipt.type)) { toast.error("Choose a JPG, PNG or PDF receipt up to 10 MB"); return; }
     setBusy(true);
     try {
-      const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: FIXED_DEPOSIT_AMOUNT, reference: autoReference("DEP"), receiptPath: path } });
+      if (!attempt.current.id) attempt.current.id = crypto.randomUUID();
+      if (attempt.current.receipt !== receipt || !attempt.current.path) {
+        attempt.current.path = await uploadReceipt(receipt);
+        attempt.current.receipt = receipt;
+      }
+      await purchase({ data: { id: attempt.current.id, paymentMethodId: method.id, expectedPrice: data.package.price, receiptPath: attempt.current.path } });
+      await queryClient.invalidateQueries({ queryKey: pinHistoryOptions.queryKey });
       setStep("done");
+      toast.success("PIN purchase saved. Your payment is pending administrator confirmation.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
     }
     setBusy(false);
   };
 
-  if (step === "done") return (
-    <div className="mx-auto max-w-lg">
+  const history = <section className="space-y-3 border-t border-border pt-5">
+    <h2 className="font-heading text-lg font-semibold">PIN history</h2>
+    {data.purchases.length ? data.purchases.map((item) => {
+      const pin = data.pins.find((entry) => entry.purchase_id === item.id);
+      return <article key={item.id} className="surface space-y-2 p-4">
+        <div className="flex justify-between gap-3"><p className="font-semibold">{item.package_name}</p><span className="chip capitalize">{item.status}</span></div>
+        <p className="text-sm">{money(item.amount)} · {new Date(item.created_at).toLocaleString()}</p>
+        <p className="break-all text-xs text-muted-foreground">{item.reference}</p>
+        {pin && item.status === "approved" && <div className="rounded-lg border border-border bg-muted/40 p-3"><p className="break-all font-mono text-sm">{pin.code}</p><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs capitalize text-muted-foreground">{pin.status}</span><Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(pin.code); toast.success("PIN copied"); } catch { toast.error("Unable to copy. Select your PIN to copy it."); } }}><Copy />Copy PIN</Button>{pin.status === "active" && <Button asChild size="sm"><Link to="/nexora-code"><KeyRound />Use Nexora Code</Link></Button>}</div></div>}
+        {item.status === "pending" && <p className="text-xs text-muted-foreground">Your PIN will be issued after payment confirmation.</p>}
+        {item.rejection_reason && <p className="text-xs text-destructive">{item.rejection_reason}</p>}
+        <Button size="sm" variant="outline" onClick={async () => { try { const result = await signReceipt({ data: { path: item.receipt_path } }); setViewer({ url: result.url, pdf: /\.pdf$/i.test(item.receipt_path) }); } catch (e) { toast.error(e instanceof Error ? e.message : "Unable to open receipt"); } }}><ReceiptText />View receipt</Button>
+      </article>;
+    }) : <p className="py-3 text-sm text-muted-foreground">No PIN purchases yet.</p>}
+  </section>;
+
+  return <div className="space-y-5">
+    {step === "done" ? <div className="mx-auto max-w-lg">
       <div className="surface p-8 text-center">
         <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
         <h1 className="mt-5 font-heading text-2xl font-bold">Payment verification pending</h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Uploading a receipt does not credit your wallet. Your balance changes only after an administrator confirms the payment.</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your PIN purchase is saved. A unique PIN is issued only after an administrator confirms the payment. Your wallet balance is unchanged.</p>
         <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Back to dashboard <ArrowRight /></Link></Button>
       </div>
-    </div>
-  );
-
-  return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="FUND YOUR WALLET" title="Add funds" text="The add funds amount is fixed. Your wallet will not increase until the payment is confirmed." />
+    </div> : <>
+      <PageHeader eyebrow="NEXORA PIN" title="Buy PIN" text="Your PIN serves as your Nexora Code and is issued only after payment confirmation. A separate approved order is still required for withdrawals. This purchase does not fund your wallet." />
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <div className="surface p-6">
-          <p className="field-label">Amount</p>
-          <p className="mt-3 font-heading text-4xl font-bold">{money(FIXED_DEPOSIT_AMOUNT)}</p>
-          <p className="mt-2 text-sm text-muted-foreground">This amount is set by Nexora Earnings and cannot be changed.</p>
-          {step === "amount" && <Button className="mt-6 h-12 w-full" onClick={() => setStep("pay")}>Continue <ArrowRight /></Button>}
+          <p className="field-label">{data.package.name}</p>
+          <p className="mt-3 font-heading text-4xl font-bold">{money(data.package.price)}</p>
+          <p className="mt-2 text-sm text-muted-foreground">This price is set by Nexora Earnings and cannot be changed by members.</p>
+          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted-foreground">{data.package.instructions}</p>
+          {!data.package.active && <p className="mt-3 text-sm text-warning">PIN purchases are currently unavailable.</p>}
+          {step === "amount" && <Button disabled={!data.package.active} className="mt-6 h-12 w-full" onClick={() => setStep("pay")}>Continue <ArrowRight /></Button>}
         </div>
         {step === "pay" && (
           <div className="surface space-y-5 p-6">
@@ -1282,19 +1326,21 @@ function DepositPage({ methods }: { methods: PaymentMethod[] }) {
               <p className="field-label">Payment receipt</p>
               <ReceiptPicker receipt={receipt} onChange={setReceipt} />
             </div>
-            <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
+            <Button onClick={submit} disabled={busy || !data.package.active} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
           </div>
         )}
       </div>
-    </div>
-  );
+    </>}
+    {history}
+    <Dialog open={Boolean(viewer)} onOpenChange={(open) => { if (!open) setViewer(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>PIN purchase receipt</DialogTitle><DialogDescription>Your uploaded payment receipt</DialogDescription></DialogHeader>{viewer?.pdf ? <iframe title="PIN purchase receipt" src={viewer.url} className="h-96 w-full" /> : viewer && <img src={viewer.url} alt="PIN purchase receipt" className="max-h-96 w-full object-contain" />}</DialogContent></Dialog>
+  </div>;
 }
 
 const NIGERIAN_BANKS = ["Access Bank", "Citibank Nigeria", "Ecobank Nigeria", "Fidelity Bank", "First Bank of Nigeria", "First City Monument Bank (FCMB)", "Globus Bank", "Guaranty Trust Bank (GTBank)", "Heritage Bank", "Jaiz Bank", "Keystone Bank", "Kuda Bank", "Moniepoint MFB", "OPay", "PalmPay", "Parallex Bank", "Polaris Bank", "Providus Bank", "Stanbic IBTC Bank", "Standard Chartered Bank", "Sterling Bank", "SunTrust Bank", "Titan Trust Bank", "Union Bank of Nigeria", "United Bank for Africa (UBA)", "Unity Bank", "VFD Microfinance Bank", "Wema Bank", "Zenith Bank"];
 
 type Eligibility = { codePaymentApproved: boolean; orderPaymentApproved: boolean; orderPaymentPending: boolean; withdrawalEnabled: boolean };
 
-function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, methods, feeAmount }: { wallet: Wallet; codePrice: number; minWithdrawal: number; payments: Payment[]; methods: PaymentMethod[]; feeAmount: number }) {
+function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, pinPurchases, methods, feeAmount }: { wallet: Wallet; codePrice: number; minWithdrawal: number; payments: Payment[]; pinPurchases: PinPurchase[]; methods: PaymentMethod[]; feeAmount: number }) {
   const [available, setAvailable] = useState<number | null>(Number.isFinite(Number(wallet.available_balance)) ? Number(wallet.available_balance) : null);
   const [form, setForm] = useState({ accountNumber: "", accountName: "", bankName: "", amount: "", nexoraCode: "" });
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1302,10 +1348,7 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, methods, fee
   // before this page rendered, so the correct screen appears instantly. The server re-checks below
   // and enforces it again on every withdrawal request.
   const [eligibility, setEligibility] = useState<Eligibility>(() => {
-    const has = (kind: string, status: string) => payments.some((p) => p.kind === kind && p.status === status);
-    const code = has("deposit", "approved");
-    const order = has("car_plan", "approved");
-    return { codePaymentApproved: code, orderPaymentApproved: order, orderPaymentPending: has("car_plan", "pending"), withdrawalEnabled: code && order };
+    return codeOrderEligibility(payments, pinPurchases);
   });
   const [busy, setBusy] = useState(false);
   const [latest, setLatest] = useState<Withdrawal | null>(null);
@@ -1504,7 +1547,7 @@ function TransactionsPage({ transactions, payments }: { transactions: Transactio
             {payments.map((payment) => (
               <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Add funds"}</p>
+                  <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : payment.kind === "withdrawal_fee" ? "Withdrawal approval fee" : "Nexora Code payment"}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.status === "rejected" && payment.rejection_reason ? ` · Payment rejected: ${payment.rejection_reason}` : ""}</p>
                 </div>
                 <StatusChip status={payment.status} />
@@ -1665,7 +1708,9 @@ function WithdrawalFeeStep({ withdrawal, methods, feeAmount, onRefresh }: { with
   </div>);
 }
 
-function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMethod[]; price: number; payments: Payment[] }) {
+function WithdrawalCodePage({ methods, price, payments, pinPurchases, purchasedPins }: { methods: PaymentMethod[]; price: number; payments: Payment[]; pinPurchases: PinPurchase[]; purchasedPins: PurchasedPin[] }) {
+  const purchasePin = useServerFn(submitPinPurchase);
+  const pinAttempt = useRef<{ id: string; receipt: File | null; path: string }>({ id: "", receipt: null, path: "" });
   const pay = usePayMode();
   const method = methods[0] ?? null;
   const account = {
@@ -1675,18 +1720,20 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   };
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [livePayments, setLivePayments] = useState<Payment[]>(payments);
-  const [myCodes, setMyCodes] = useState<{ code: string; status: string; active: boolean }[]>([]);
+  const [livePayments, setLivePayments] = useState<Pick<Payment, "id" | "kind" | "status" | "amount" | "rejection_reason" | "created_at">[]>([...payments, ...pinPurchases.map((p) => ({ ...p, kind: "deposit" }))].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  const [myCodes, setMyCodes] = useState<{ code: string; status: string; active: boolean }[]>(purchasedPins.map((pin) => ({ code: pin.code, status: pin.status, active: pin.status === "active" })));
 
   const refresh = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const [paymentResult, codeResult] = await Promise.all([
+    const [paymentResult, codeResult, pinResult, pinPaymentResult] = await Promise.all([
       supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30),
       supabase.from("withdrawal_codes").select("code, status, active").eq("assigned_user_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("purchase_pins").select("code, status").eq("user_id", user.id).order("created_at", { ascending: false }),
+      supabase.from("pin_purchases").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
     ]);
-    setLivePayments((paymentResult.data ?? []) as Payment[]);
-    setMyCodes((codeResult.data ?? []) as { code: string; status: string; active: boolean }[]);
+    setLivePayments([...(paymentResult.data ?? []), ...(pinPaymentResult.data ?? []).map((p) => ({ ...p, kind: "deposit" }))].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    setMyCodes([...(pinResult.data ?? []).map((pin) => ({ ...pin, active: pin.status === "active" })), ...(codeResult.data ?? [])]);
   };
 
   useEffect(() => {
@@ -1698,13 +1745,20 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
 
   const copy = async (value: string) => { try { await navigator.clipboard.writeText(value); toast.success("Copied"); } catch { toast.error("Could not copy"); } };
   const submit = async () => {
+    if (busy) return;
     if (!method) { toast.error("No payment account is available right now"); return; }
     if (!receipt) { toast.error("Upload your payment receipt"); return; }
+    if (receipt.size > 10 * 1024 * 1024 || !["image/jpeg", "image/png", "application/pdf"].includes(receipt.type)) { toast.error("Choose a JPG, PNG or PDF receipt up to 10 MB"); return; }
     setBusy(true);
     try {
-      const path = await uploadReceipt(receipt);
-      await submitPayment({ data: { kind: "deposit", paymentMethodId: method.id, amount: price, reference: autoReference("NXC"), receiptPath: path } });
+      if (!pinAttempt.current.id) pinAttempt.current.id = crypto.randomUUID();
+      if (pinAttempt.current.receipt !== receipt || !pinAttempt.current.path) {
+        pinAttempt.current.path = await uploadReceipt(receipt);
+        pinAttempt.current.receipt = receipt;
+      }
+      await purchasePin({ data: { id: pinAttempt.current.id, receiptPath: pinAttempt.current.path, paymentMethodId: method.id, expectedPrice: price } });
       setReceipt(null);
+      pinAttempt.current = { id: "", receipt: null, path: "" };
       await refresh();
       toast.success("Receipt uploaded. Your payment is under review.");
     } catch (error) {
@@ -1714,7 +1768,8 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
   };
   const codePayments = livePayments.filter((item) => item.kind === "deposit");
   const latest = codePayments[0] ?? null;
-  const activeCode = myCodes.find((item) => item.active && item.status !== "used") ?? myCodes[0] ?? null;
+  const activeCode = myCodes.find((item) => item.active && item.status !== "used" && item.status !== "disabled") ?? null;
+  const inactiveCode = myCodes[0] ?? null;
   const navigate = useNavigate();
   const [approvalPopup, setApprovalPopup] = useState(false);
 
@@ -1778,18 +1833,18 @@ function WithdrawalCodePage({ methods, price, payments }: { methods: PaymentMeth
             <div className="py-6 text-center">
               <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-success/10 text-success"><CircleCheck /></span>
               <h2 className="mt-5 font-heading text-2xl font-bold">Payment confirmed</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment for {money(latest.amount)} was confirmed. Use the Nexora code below when you request a withdrawal.</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Your payment for {money(latest.amount)} was confirmed.{activeCode ? " Use the Nexora code below when you request a withdrawal." : " Your code status is shown below."}</p>
               {activeCode ? (
                 <div className="mt-6 rounded-xl border border-primary/40 bg-primary/10 p-5">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">Your Nexora code</p>
-                  <p className="mt-2 font-heading text-2xl font-bold tracking-[0.2em]">{activeCode.code}</p>
+                  <p className={activeCode.code.startsWith("NX-") ? "mt-2 break-all font-mono text-base font-bold" : "mt-2 font-heading text-2xl font-bold tracking-[0.2em]"}>{activeCode.code}</p>
                   <button type="button" onClick={() => void copy(activeCode.code)} className="mt-2 text-xs font-medium text-primary">Copy code</button>
                 </div>
               ) : (
-                <p className="mt-6 text-sm text-muted-foreground">Your code is being issued. Tap refresh in a moment.</p>
+                <p className="mt-6 text-sm text-muted-foreground">{inactiveCode?.status === "used" ? "Your PIN has already been used." : inactiveCode?.status === "disabled" || inactiveCode?.active === false ? "Your code is inactive. Contact support for assistance." : "Your code is being issued. Tap refresh in a moment."}</p>
               )}
               <div className="mt-6 flex justify-center gap-2">
-                <Button asChild><Link to="/withdraw">Go to withdrawal</Link></Button>
+                {activeCode && <Button asChild><Link to="/withdraw">Go to withdrawal</Link></Button>}
                 <Button variant="outline" onClick={() => void refresh()}>Refresh</Button>
               </div>
             </div>
@@ -2011,9 +2066,9 @@ function PortalStat({ label, value, hint }: { label: string; value: string; hint
   );
 }
 
-function MemberPortal({ payments }: { payments: Payment[] }) {
+function MemberPortal({ payments, pinPurchases, purchasedPins }: { payments: Payment[]; pinPurchases: PinPurchase[]; purchasedPins: PurchasedPin[] }) {
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
-  const [codes, setCodes] = useState<WithdrawalCode[]>([]);
+  const [codes, setCodes] = useState<Pick<WithdrawalCode, "id" | "code" | "label" | "price" | "active" | "status">[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -2027,13 +2082,13 @@ function MemberPortal({ payments }: { payments: Payment[] }) {
       ]);
       if (!active) return;
       setWithdrawals(withdrawalResult.data ?? []);
-      setCodes(codeResult.data ?? []);
+      setCodes([...(codeResult.data ?? []), ...purchasedPins.map((pin) => ({ id: pin.id, code: pin.code, label: "Nexora PIN", price: pinPurchases.find((p) => p.id === pin.purchase_id)?.amount ?? 0, active: pin.status === "active", status: pin.status }))]);
       setLoading(false);
     })();
     return () => { active = false; };
   }, []);
 
-  const pendingPayments = payments.filter((item) => item.status === "pending");
+  const pendingPayments = [...payments.filter((item) => item.status === "pending"), ...pinPurchases.filter((item) => item.status === "pending")];
   const pendingWithdrawals = withdrawals.filter((item) => item.status === "pending" || item.status === "under_review");
   const availableCodes = codes.filter((item) => item.active && item.status !== "used");
 
@@ -2052,7 +2107,7 @@ function MemberPortal({ payments }: { payments: Payment[] }) {
           {pendingPayments.length ? pendingPayments.map((payment) => (
             <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{payment.kind === "car_plan" ? "Car plan payment" : "Nexora code payment"}</p>
+                <p className="truncate text-sm font-medium">{"kind" in payment && payment.kind === "car_plan" ? "Car plan payment" : "Nexora code payment"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)} · {new Date(payment.created_at).toLocaleString()}</p>
               </div>
               <StatusChip status={payment.status} />

@@ -647,6 +647,95 @@ export type Database = {
           },
         ]
       }
+      pin_packages: {
+        Row: {
+          active: boolean
+          id: number
+          instructions: string
+          name: string
+          price: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          id?: number
+          instructions: string
+          name: string
+          price: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          id?: number
+          instructions?: string
+          name?: string
+          price?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pin_purchases: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          package_name: string
+          payment_method_id: string
+          receipt_path: string
+          reference: string
+          rejection_reason: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id: string
+          package_name: string
+          payment_method_id: string
+          receipt_path: string
+          reference: string
+          rejection_reason?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          package_name?: string
+          payment_method_id?: string
+          receipt_path?: string
+          reference?: string
+          rejection_reason?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pin_purchases_payment_method_id_fkey"
+            columns: ["payment_method_id"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pin_purchases_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_collections: {
         Row: {
           created_at: string
@@ -775,6 +864,61 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      purchase_pins: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          issued_at: string | null
+          purchase_id: string | null
+          status: string
+          updated_at: string
+          used_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issued_at?: string | null
+          purchase_id?: string | null
+          status?: string
+          updated_at?: string
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issued_at?: string | null
+          purchase_id?: string | null
+          status?: string
+          updated_at?: string
+          used_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_pins_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: true
+            referencedRelation: "pin_purchases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_pins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       receipts: {
         Row: {
@@ -1268,6 +1412,17 @@ export type Database = {
         Args: { _amount: number; _user_id: string }
         Returns: undefined
       }
+      request_pin_withdrawal: {
+        Args: {
+          _account_name: string
+          _amount: number
+          _bank_name: string
+          _last4: string
+          _pin_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       reverse_payment_approval: {
         Args: { _admin_id: string; _payment_id: string; _reason: string }
         Returns: Json
@@ -1287,6 +1442,25 @@ export type Database = {
           _decision: string
           _payment_id: string
           _reason: string
+        }
+        Returns: Json
+      }
+      review_pin_purchase: {
+        Args: {
+          _admin_id: string
+          _decision: string
+          _id: string
+          _reason: string
+        }
+        Returns: Json
+      }
+      submit_pin_purchase: {
+        Args: {
+          _expected_price: number
+          _id: string
+          _method_id: string
+          _receipt_path: string
+          _user_id: string
         }
         Returns: Json
       }

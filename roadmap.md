@@ -23,6 +23,12 @@
 ## Dashboard wallet redesign
 - [x] Tighten the dashboard to the reference image's compact proportions, header, wallet, quick actions, featured car and recent activity; preserve real data and existing actions.
 - [x] Isolate Home Dashboard styling and verify original Add Funds layout and payment steps remain unchanged (phone/desktop navigation, Continue, and required-receipt checks).
+## Buy PIN
+- [x] Replace Add Funds wording and button icon without changing dashboard or payment-page proportions.
+- [x] Add private PIN purchases, unique issuance after approval, receipts and purchase history; preserve wallet balances.
+- [x] Add admin package price, PIN inventory, activation/usage and purchase review controls.
+- [x] Verify member purchase and admin review, duplicate submission/approval prevention, rejection and private access on mobile/desktop.
+- [x] Connect approved PINs to Nexora Code access; verified code-only withdrawal lock and approved-order withdrawal with one-time PIN use and a single debit after replay.
 ## Video tutorials
 - [x] Raise video uploads to 500 MB in storage, validation, admin UI, and conversion; preserve MOV/MP4 support and verify the changes.
 - [x] Accept iPhone MOV uploads; verified real H.264/HEVC MOV conversion, private upload, saved playback, and test-file cleanup in desktop Chromium. Physical iPhone testing is still required.

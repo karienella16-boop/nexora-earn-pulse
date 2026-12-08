@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { codeOrderEligibility } from "./pins.schema";
 
 const withdrawalInput = z.object({
   amount: z.number().positive().max(10_000_000),
@@ -222,18 +223,12 @@ export const verifyBankAccount = createServerFn({ method: "POST" })
  * Code payment approved alone is never enough — an approved car/order plan payment is required too.
  */
 async function readWithdrawalEligibility(client: AnyClient, userId: string) {
-  const { data } = await client.from("payments").select("kind, status").eq("user_id", userId);
-  const rows = (data ?? []) as { kind: string; status: string }[];
-  const has = (kind: string, status: string) => rows.some((row) => row.kind === kind && row.status === status);
-  const codePaymentApproved = has("deposit", "approved");
-  const orderPaymentApproved = has("car_plan", "approved");
-  return {
-    codePaymentApproved,
-    codePaymentPending: has("deposit", "pending"),
-    orderPaymentApproved,
-    orderPaymentPending: has("car_plan", "pending"),
-    withdrawalEnabled: codePaymentApproved && orderPaymentApproved,
-  };
+  const [payments, pins] = await Promise.all([
+    client.from("payments").select("kind, status").eq("user_id", userId),
+    client.from("pin_purchases").select("status").eq("user_id", userId),
+  ]);
+  if (payments.error || pins.error) throw new Error("Unable to verify withdrawal eligibility");
+  return codeOrderEligibility(payments.data ?? [], pins.data ?? []);
 }
 
 export const getWithdrawalEligibility = createServerFn({ method: "GET" })
@@ -259,7 +254,8 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     const { supabaseAdmin: rawCodeAdmin } = await import("@/integrations/supabase/client.server");
     const codeAdmin = rawCodeAdmin as AnyClient;
     const { data: codeRow } = await codeAdmin.from("withdrawal_codes").select("id, code, active, status, assigned_user_id").ilike("code", submittedCode).maybeSingle();
-    const codeValid = codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
+    const { data: pinRow } = await codeAdmin.from("purchase_pins").select("id, status, user_id").eq("code", submittedCode).maybeSingle();
+    const codeValid = pinRow ? pinRow.user_id === userId && pinRow.status === "active" : codeRow ? codeRow.active === true && codeRow.status !== "disabled" && (!codeRow.assigned_user_id || codeRow.assigned_user_id === userId) : submittedCode.toLowerCase() === VALID_NEXORA_CODE;
     if (!codeValid) throw new Error("Invalid Nexora code. Buy a valid Nexora code to withdraw.");
 
     const verifiedAccountName = data.accountName;
@@ -283,11 +279,17 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
     if (requested < minimumWithdrawal) throw new Error(`Minimum withdrawal amount is ₦${minimumWithdrawal.toLocaleString()}.`);
     if (requested > availableBalance) throw new Error("Amount is higher than your available balance.");
 
-    // Atomic debit: locks the wallet row and re-checks the balance, so a double submit can't spend twice.
+    let withdrawal: { id: string; reference: string; status: string };
+    if (pinRow) {
+      const { data: saved, error: pinError } = await supabaseAdmin.rpc("request_pin_withdrawal", { _user_id: userId, _pin_id: pinRow.id, _amount: requested, _bank_name: data.bankName, _account_name: verifiedAccountName, _last4: data.accountNumber.slice(-4) });
+      if (pinError || !saved) throw new Error(pinError?.message ?? "Unable to save withdrawal request");
+      withdrawal = saved as { id: string; reference: string; status: string };
+    } else {
+    // Preserve the existing legacy Nexora Code withdrawal process.
     const { error: debitError } = await supabaseAdmin.rpc("debit_wallet_for_withdrawal", { _user_id: userId, _amount: requested });
     if (debitError) throw new Error(debitError.message || "Amount is higher than your available balance.");
 
-    const { data: withdrawal, error } = await supabaseAdmin
+    const { data: saved, error } = await supabaseAdmin
       .from("withdrawals")
       .insert({
         user_id: userId,
@@ -303,11 +305,13 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       })
       .select("id, reference, status")
       .single();
-    if (error || !withdrawal) {
+    if (error || !saved) {
       await supabaseAdmin.rpc("refund_wallet_withdrawal", { _user_id: userId, _amount: requested });
       throw new Error("Unable to create withdrawal request");
     }
+    withdrawal = saved;
     if (codeRow) await supabaseAdmin.from("withdrawal_codes").update({ status: "assigned", assigned_user_id: userId }).eq("id", codeRow.id);
+    }
 
     const { data: requester } = await supabase.from("profiles").select("first_name").eq("id", userId).maybeSingle();
     const { sendAdminPush } = await import("./push.server");
@@ -423,10 +427,11 @@ export const adminListUsers = createServerFn({ method: "POST" })
     const ids = (profiles ?? []).map((row: any) => row.id);
     const { data: wallets } = ids.length ? await supabaseAdmin.from("wallets").select("user_id, available_balance, withdrawable_balance").in("user_id", ids) : { data: [] };
     const { data: payRows } = ids.length ? await supabaseAdmin.from("payments").select("user_id, kind, status").in("user_id", ids) : { data: [] };
+    const { data: pinRows } = ids.length ? await supabaseAdmin.from("pin_purchases").select("user_id, status").in("user_id", ids) : { data: [] };
     const { data: wdRows } = ids.length ? await supabaseAdmin.from("withdrawals").select("user_id, status, created_at").in("user_id", ids).order("created_at", { ascending: false }) : { data: [] };
 
     const stateOf = (userId: string, kind: string) => {
-      const mine = (payRows ?? []).filter((p: any) => p.user_id === userId && p.kind === kind);
+      const mine = [...(payRows ?? []).filter((p: any) => p.user_id === userId && p.kind === kind), ...(kind === "deposit" ? (pinRows ?? []).filter((p: any) => p.user_id === userId) : [])];
       if (mine.some((p: any) => p.status === "approved")) return "approved";
       if (mine.some((p: any) => p.status === "pending")) return "pending";
       if (mine.some((p: any) => p.status === "rejected")) return "rejected";

@@ -28,6 +28,7 @@ import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
+import { Route as AuthenticatedBuyPinRouteImport } from './routes/_authenticated/buy-pin'
 import { Route as AuthenticatedVideoTutorialsRouteImport } from './routes/_authenticated/video-tutorials'
 import { Route as AdminAuditLogsRouteImport } from './routes/admin.audit-logs'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
@@ -35,6 +36,7 @@ import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminNexoraCodeRouteImport } from './routes/admin.nexora-code'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminPinsRouteImport } from './routes/admin.pins'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -137,6 +139,11 @@ const WithdrawRoute = WithdrawRouteImport.update({
   path: '/withdraw',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedBuyPinRoute = AuthenticatedBuyPinRouteImport.update({
+  id: '/buy-pin',
+  path: '/buy-pin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedVideoTutorialsRoute =
   AuthenticatedVideoTutorialsRouteImport.update({
     id: '/video-tutorials',
@@ -171,6 +178,11 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   id: '/admin/payments',
   path: '/admin/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminPinsRoute = AdminPinsRouteImport.update({
+  id: '/admin/pins',
+  path: '/admin/pins',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
@@ -229,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/wallet': typeof WalletRoute
   '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
+  '/buy-pin': typeof AuthenticatedBuyPinRoute
   '/video-tutorials': typeof AuthenticatedVideoTutorialsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -236,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/admin/nexora-code': typeof AdminNexoraCodeRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pins': typeof AdminPinsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/users': typeof AdminUsersRoute
@@ -263,6 +277,7 @@ export interface FileRoutesByTo {
   '/wallet': typeof WalletRoute
   '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
+  '/buy-pin': typeof AuthenticatedBuyPinRoute
   '/video-tutorials': typeof AuthenticatedVideoTutorialsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -270,6 +285,7 @@ export interface FileRoutesByTo {
   '/admin/nexora-code': typeof AdminNexoraCodeRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pins': typeof AdminPinsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/users': typeof AdminUsersRoute
@@ -299,6 +315,7 @@ export interface FileRoutesById {
   '/wallet': typeof WalletRoute
   '/welcome': typeof WelcomeRoute
   '/withdraw': typeof WithdrawRoute
+  '/_authenticated/buy-pin': typeof AuthenticatedBuyPinRoute
   '/_authenticated/video-tutorials': typeof AuthenticatedVideoTutorialsRoute
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -306,6 +323,7 @@ export interface FileRoutesById {
   '/admin/nexora-code': typeof AdminNexoraCodeRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/payments': typeof AdminPaymentsRoute
+  '/admin/pins': typeof AdminPinsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/users': typeof AdminUsersRoute
@@ -335,6 +353,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/welcome'
     | '/withdraw'
+    | '/buy-pin'
     | '/video-tutorials'
     | '/admin/audit-logs'
     | '/admin/dashboard'
@@ -342,6 +361,7 @@ export interface FileRouteTypes {
     | '/admin/nexora-code'
     | '/admin/notifications'
     | '/admin/payments'
+    | '/admin/pins'
     | '/admin/settings'
     | '/admin/support'
     | '/admin/users'
@@ -369,6 +389,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/welcome'
     | '/withdraw'
+    | '/buy-pin'
     | '/video-tutorials'
     | '/admin/audit-logs'
     | '/admin/dashboard'
@@ -376,6 +397,7 @@ export interface FileRouteTypes {
     | '/admin/nexora-code'
     | '/admin/notifications'
     | '/admin/payments'
+    | '/admin/pins'
     | '/admin/settings'
     | '/admin/support'
     | '/admin/users'
@@ -404,6 +426,7 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/welcome'
     | '/withdraw'
+    | '/_authenticated/buy-pin'
     | '/_authenticated/video-tutorials'
     | '/admin/audit-logs'
     | '/admin/dashboard'
@@ -411,6 +434,7 @@ export interface FileRouteTypes {
     | '/admin/nexora-code'
     | '/admin/notifications'
     | '/admin/payments'
+    | '/admin/pins'
     | '/admin/settings'
     | '/admin/support'
     | '/admin/users'
@@ -446,6 +470,7 @@ export interface RootRouteChildren {
   AdminNexoraCodeRoute: typeof AdminNexoraCodeRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
+  AdminPinsRoute: typeof AdminPinsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSupportRoute: typeof AdminSupportRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -590,6 +615,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WithdrawRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/buy-pin': {
+      id: '/_authenticated/buy-pin'
+      path: '/buy-pin'
+      fullPath: '/buy-pin'
+      preLoaderRoute: typeof AuthenticatedBuyPinRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/video-tutorials': {
       id: '/_authenticated/video-tutorials'
       path: '/video-tutorials'
@@ -637,6 +669,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/payments'
       fullPath: '/admin/payments'
       preLoaderRoute: typeof AdminPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/pins': {
+      id: '/admin/pins'
+      path: '/admin/pins'
+      fullPath: '/admin/pins'
+      preLoaderRoute: typeof AdminPinsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/settings': {
@@ -692,10 +731,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBuyPinRoute: typeof AuthenticatedBuyPinRoute
   AuthenticatedVideoTutorialsRoute: typeof AuthenticatedVideoTutorialsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBuyPinRoute: AuthenticatedBuyPinRoute,
   AuthenticatedVideoTutorialsRoute: AuthenticatedVideoTutorialsRoute,
 }
 
@@ -728,6 +769,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminNexoraCodeRoute: AdminNexoraCodeRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
+  AdminPinsRoute: AdminPinsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSupportRoute: AdminSupportRoute,
   AdminUsersRoute: AdminUsersRoute,
