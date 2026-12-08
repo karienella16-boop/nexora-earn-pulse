@@ -13,6 +13,7 @@
 ## Car imagery
 - [x] Replace all cars with American luxury vehicles (plans, pictures, dashboard showcase, live feed).
 ## Place an Order layout
+- [x] Match confirmed order Account Details to Buy PIN; verified identical account styling/details, selected-package amount, copy, receipt validation/preview and saved pending payment on mobile/desktop; removed temporary payment records.
 - [x] Stack full-width packages with large images; display the four promotions as Basic, Premium, Pro and VIP without changing financial values; verified selection and confirmation/payment details on 320/393/430px phones and desktop.
 - [x] Apply the uploaded navy/electric-blue reference to the card sequence, retaining actual prices and existing American luxury imagery rather than the reference's sample values and cars.
 ## Live chat redesign (black & blue)

@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 
 type PaymentAccount = { id: string; name: string; bank_name: string | null; account_name: string | null; account_number: string | null; instructions: string | null };
 
-export function PinPaymentDetails({ amount, illustration, methods, method, onMethod, receipt, onReceipt, onSubmit, busy, active, instructions, cryptoAddress }: {
+export function PinPaymentDetails({ amount, illustration, methods, method, onMethod, receipt, onReceipt, onSubmit, busy, active, instructions, cryptoAddress, order }: {
   amount: string; illustration: string; methods: PaymentAccount[]; method: PaymentAccount | null;
   onMethod: (id: string) => void; receipt: File | null; onReceipt: (file: File | null) => void;
   onSubmit: () => void; busy: boolean; active: boolean; instructions: string; cryptoAddress: string | null;
+  order?: { name: string; terms: string };
 }) {
   const [preview, setPreview] = useState("");
   const [copied, setCopied] = useState(false);
@@ -26,13 +27,13 @@ export function PinPaymentDetails({ amount, illustration, methods, method, onMet
   };
   return <div className="pin-payment-form">
     <section className="pin-banner" aria-labelledby="buy-pin-title">
-      <div className="pin-banner-copy"><h1 id="buy-pin-title">Buy PIN</h1><p>Make payment using the account details below to purchase your Nexora PIN.</p></div>
+      <div className="pin-banner-copy"><h1 id="buy-pin-title">{order ? order.name : "Buy PIN"}</h1><p>{order ? "Make payment using the account details below for your selected car package." : "Make payment using the account details below to purchase your Nexora PIN."}</p></div>
       <img src={illustration} alt="Blue Nexora PIN card with a gold security padlock" className="pin-illustration" />
     </section>
     <section className="pin-amount" aria-label="Payment amount">
       <span className="pin-icon"><WalletCards /></span>
       <div className="pin-amount-copy"><p>Payment Amount</p><strong>{amount}</strong></div>
-      <span className="pin-purchase-badge"><Zap />PIN Purchase</span>
+      <span className="pin-purchase-badge"><Zap />{order ? "Car Order" : "PIN Purchase"}</span>
     </section>
     <section className="pin-account" aria-labelledby="pin-account-title">
       <div className="pin-section-heading"><Landmark /><h2 id="pin-account-title">Payment Account</h2><ShieldCheck className="pin-heading-shield" /></div>
@@ -54,7 +55,7 @@ export function PinPaymentDetails({ amount, illustration, methods, method, onMet
     </label>
     <Button type="button" onClick={onSubmit} disabled={busy || !active || !method} className="pin-paid-button"><ShieldCheck />{busy ? "Submitting…" : "I Have Paid"}</Button>
     <div className="pin-security"><ShieldCheck /><span>Your payment is secure and encrypted.</span></div>
-    {!active && <p className="pin-unavailable" role="status">PIN purchases are currently unavailable.</p>}
-    <details className="pin-purchase-terms"><summary>PIN purchase terms</summary><p>Your PIN serves as your Nexora Code and is issued only after payment confirmation. A separate approved order is still required for withdrawals. This purchase does not fund your wallet.</p>{instructions && <p>{instructions}</p>}</details>
+    {!active && <p className="pin-unavailable" role="status">{order ? "This package is currently unavailable." : "PIN purchases are currently unavailable."}</p>}
+    <details className="pin-purchase-terms"><summary>{order ? "Car order terms" : "PIN purchase terms"}</summary>{order ? <p>{order.terms}</p> : <p>Your PIN serves as your Nexora Code and is issued only after payment confirmation. A separate approved order is still required for withdrawals. This purchase does not fund your wallet.</p>}{instructions && <p>{instructions}</p>}</details>
   </div>;
 }

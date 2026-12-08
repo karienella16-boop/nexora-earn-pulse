@@ -1,4 +1,5 @@
 import { PinPaymentDetails } from "@/components/pin-payment-details";
+import { promotionLayout } from "@/lib/promotion-layout";
 import pinIllustration from "@/assets/nexora-pin-illustration.png.asset.json";
 import { SecurityWarningDialog, playSecurityWarning } from "@/components/security-warning";
 import { LiveChat } from "@/components/live-chat";
@@ -494,6 +495,8 @@ function AppShell({ page }: { page: string }) {
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [hideBack, setHideBack] = useState(false);
+  const [orderPaymentView, setOrderPaymentView] = useState(false);
+  const paymentDetailsView = page === "buy-pin" || (page === "earn" && orderPaymentView);
 
   useEffect(() => {
     let active = true;
@@ -576,9 +579,9 @@ function AppShell({ page }: { page: string }) {
   return (
     <HideBackContext.Provider value={setHideBack}>
     <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
-    <div className={`min-h-screen bg-background ${page === "dashboard" ? "home-dashboard" : page === "buy-pin" ? "buy-pin-page" : ""}`}>
-      {page !== "buy-pin" && <LiveFeed />}
-      {page !== "buy-pin" && <InstallAppBanner />}
+    <div className={`min-h-screen bg-background ${page === "dashboard" ? "home-dashboard" : paymentDetailsView ? `buy-pin-page${page === "earn" ? " order-payment-page" : ""}` : ""}`}>
+      {!paymentDetailsView && <LiveFeed />}
+      {!paymentDetailsView && <InstallAppBanner />}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
         <p className="nav-label mt-8">Workspace</p>
@@ -593,7 +596,7 @@ function AppShell({ page }: { page: string }) {
         <Button variant="ghost" className="absolute bottom-5 left-4 justify-start" onClick={signOut}><LogOut />Sign out</Button>
       </aside>
       <div className="lg:pl-56">
-        {page === "buy-pin" ? <header className="pin-header sticky top-0 z-20"><div className="pin-header-brand"><Button asChild variant="ghost" size="icon" className="pin-header-back"><Link to="/dashboard" aria-label="Back to dashboard"><ArrowLeft /></Link></Button><DashboardBrand /></div><Link to="/profile" className="avatar" aria-label="Your profile">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link></header> : <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+        {paymentDetailsView ? <header className="pin-header sticky top-0 z-20"><div className="pin-header-brand"><Button asChild variant="ghost" size="icon" className="pin-header-back"><Link to="/dashboard" aria-label="Back to dashboard"><ArrowLeft /></Link></Button><DashboardBrand /></div><Link to="/profile" className="avatar" aria-label="Your profile">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link></header> : <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
           <div className={`flex items-center justify-between px-4 sm:h-14 sm:px-6 ${page === "dashboard" ? "h-12" : "h-14"}`}>
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button>
@@ -615,12 +618,12 @@ function AppShell({ page }: { page: string }) {
           </div>
         )}
         <BalanceIncreasePopup />
-        <main className={page === "dashboard" ? "dashboard-main py-3 pb-24 sm:py-7 lg:pb-8" : page === "buy-pin" ? "pin-main" : "shell py-5 pb-24 sm:py-7 lg:pb-8"}>
-          {page !== "dashboard" && page !== "buy-pin" && !hideBack && <BackButton />}
+        <main className={page === "dashboard" ? "dashboard-main py-3 pb-24 sm:py-7 lg:pb-8" : paymentDetailsView ? "pin-main" : "shell py-5 pb-24 sm:py-7 lg:pb-8"}>
+          {page !== "dashboard" && !paymentDetailsView && !hideBack && <BackButton />}
           {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
-          {page === "earn" && <OrderCarPage plans={plans} methods={methods} wallet={wallet} firstName={profile.first_name} />}
+          {page === "earn" && <OrderCarPage plans={plans} methods={methods} wallet={wallet} firstName={profile.first_name} onPaymentView={setOrderPaymentView} />}
           {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["pin_price"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} pinPurchases={pinPurchases} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "portal" && <MemberPortal payments={payments} pinPurchases={pinPurchases} purchasedPins={purchasedPins} />}
@@ -1083,13 +1086,18 @@ function PromotionCards({ promos, onOrder }: { promos: CarPlan[]; onOrder: (p: C
   );
 }
 
-function OrderCarPage({ plans, methods, wallet, firstName }: { plans: CarPlan[]; methods: PaymentMethod[]; wallet: Wallet; firstName: string }) {
+function OrderCarPage({ plans, methods, wallet, firstName, onPaymentView }: { plans: CarPlan[]; methods: PaymentMethod[]; wallet: Wallet; firstName: string; onPaymentView: (value: boolean) => void }) {
   const [selected, setSelected] = useState<CarPlan | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const pay = usePayMode();
+  useEffect(() => {
+    onPaymentView(Boolean(selected && confirmed && !done));
+    return () => onPaymentView(false);
+  }, [selected, confirmed, done, onPaymentView]);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<{ status: string; amount: number; rejection_reason: string | null } | null>(null);
   const promos = plans.filter((p) => p.category === "promotion");
@@ -1189,44 +1197,11 @@ function OrderCarPage({ plans, methods, wallet, firstName }: { plans: CarPlan[];
 
   if (selected) return (
     <div className="space-y-5">
-      <PageHeader eyebrow="COMPLETE YOUR PAYMENT" title={selected.name} text="Pay the exact plan price into the account below, then upload your receipt for review." action={<Button variant="ghost" onClick={() => { setSelected(null); setConfirmed(false); }}>← Change plan</Button>} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-        <div className="surface overflow-hidden">
-          <img src={planImage(selected, byPrice(promos).findIndex((p) => p.id === selected.id))} alt={selected.name} className="h-48 w-full object-cover" loading="lazy" width={1024} height={640} />
-          <div className="space-y-3 p-6 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Plan price</span><span className="font-semibold">{money(selected.price)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Promotional reward</span><span className="font-semibold text-primary">{money(selected.reward_amount)}</span></div>
-            <p className="rounded-xl bg-muted/40 p-4 leading-6 text-muted-foreground">{selected.terms}</p>
-          </div>
-        </div>
-        <div className="surface space-y-5 p-6">
-          <div>
-            <p className="field-label">Payment method</p>
-            {methods.length ? (
-              <div className="mt-2 space-y-3">
-                {methods.map((item) => (
-                  <button type="button" key={item.id} onClick={() => setMethod(item)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${method?.id === item.id ? "border-primary bg-primary/5" : "border-border"}`}>
-                    <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Landmark /></span>
-                    <span className="flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="text-xs text-muted-foreground">{item.bank_name || "Configured payment account"}</span></span>
-                    {method?.id === item.id && <Check className="text-primary" />}
-                  </button>
-                ))}
-              </div>
-            ) : <p className="mt-2 text-sm text-muted-foreground">No active payment account is available right now.</p>}
-            {method && <div className="mt-4"><MethodDetails method={method} /></div>}
-          </div>
-          <div>
-            <label className="field-label" htmlFor="plan-amount">Payment amount</label>
-            <Input id="plan-amount" value={money(selected.price)} readOnly className="h-10" />
-            <PlanCryptoNote price={Number(selected.price)} />
-          </div>
-          <div>
-            <p className="field-label">Payment receipt</p>
-            <ReceiptPicker receipt={receipt} onChange={setReceipt} />
-          </div>
-          <Button onClick={submit} disabled={busy} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
-        </div>
-      </div>
+      <PinPaymentDetails amount={money(selected.price)} illustration={pinIllustration.url} methods={methods} method={method}
+        onMethod={(id) => setMethod(methods.find((item) => item.id === id) ?? null)} receipt={receipt} onReceipt={setReceipt}
+        onSubmit={() => void submit()} busy={busy} active={selected.active} instructions=""
+        cryptoAddress={pay.crypto ? pay.address : null} order={{ name: promotionLayout(plans).label(selected), terms: selected.terms }} />
+      <Button variant="ghost" onClick={() => { setSelected(null); setConfirmed(false); }}><ArrowLeft />Change plan</Button>
     </div>
   );
 
