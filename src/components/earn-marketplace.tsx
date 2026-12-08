@@ -52,7 +52,7 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
     setStats({ average: Number(row?.average ?? 0), total: Number(row?.total ?? 0) });
     setLoaded(true);
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); const timer = setInterval(() => void load(), 5000); const onFocus = () => void load(); window.addEventListener("focus", onFocus); return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); }; }, []);
 
   // Admin-uploaded photos live in private storage; sign them for display.
   useEffect(() => {
@@ -150,7 +150,7 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
             <Row label="Plan price you pay" value={money(calcPlan.price)} />
             <Row label="Nexora fee on this order" value={money(0)} />
             <Row label="Stated promotional reward" value={money(calcPlan.reward_amount)} strong />
-            <Row label="Credited to wallet after approval" value={money(calcPlan.reward_amount)} />
+            <Row label="Credited to wallet after approval" value={money(Number(calcPlan.price) + Number(calcPlan.reward_amount))} />
             <p className="rounded-xl bg-muted/40 p-3 text-xs leading-5 text-muted-foreground"><b className="text-foreground">When it becomes eligible:</b> only after an administrator approves your payment. If the payment is rejected, no reward is credited. Your bank or payment provider may charge its own transfer fee. Conditions: {calcPlan.terms}</p>
           </div>
         )}

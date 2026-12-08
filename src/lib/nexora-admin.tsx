@@ -247,7 +247,7 @@ function AdminUsers() {
   const load = useCallback(async (term: string) => {
     try { setRows(await adminListUsers({ data: { search: term } }) as any[]); } catch { toast.error("Unable to load members"); }
   }, []);
-  useEffect(() => { void load(""); }, [load]);
+  useEffect(() => { void load(search); const timer = setInterval(() => void load(search), 5000); const onFocus = () => void load(search); window.addEventListener("focus", onFocus); return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); }; }, [load, search]);
   const setStatus = async (userId: string, status: "active" | "suspended" | "banned") => {
     try { await adminSetUserStatus({ data: { userId, status } }); toast.success("Member updated"); await load(search); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Update failed"); }

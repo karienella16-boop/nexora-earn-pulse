@@ -74,42 +74,17 @@ export const submitPayment = createServerFn({ method: "POST" })
     const { data: method } = await supabase.from("payment_methods").select("id, active").eq("id", data.paymentMethodId).eq("active", true).maybeSingle();
     if (!method) throw new Error("This payment method is no longer available");
 
-    let amount = data.amount;
-    let rewardAmount = 0;
-    if (data.kind === "car_plan") {
-      if (!data.carPlanId) throw new Error("Choose a car plan");
-      const { data: plan } = await supabase.from("car_plans").select("id, price, reward_amount").eq("id", data.carPlanId).eq("active", true).maybeSingle();
-      if (!plan) throw new Error("This car plan is no longer available");
-      amount = Number(plan.price);
-      rewardAmount = Number(plan.reward_amount);
-    } else if (data.kind === "withdrawal_fee") {
-      amount = await readNumberSetting(supabase, "withdrawal_fee_amount", 25000);
-    } else {
-      amount = await readNumberSetting(supabase, "deposit_fixed_amount", 6200);
-    }
-
-    const { data: payment, error } = await supabase
-      .from("payments")
-      .insert({
-        user_id: userId,
-        kind: data.kind,
-        car_plan_id: data.kind === "car_plan" ? data.carPlanId! : null,
-        payment_method_id: method.id,
-        amount,
-        reward_amount: rewardAmount,
-        reference: data.reference.slice(0, 120),
-        status: "pending",
-      })
-      .select("id, reference, status, amount")
-      .single();
-    if (error || !payment) throw new Error("Unable to submit your payment");
-
-    const { error: receiptError } = await supabase.from("receipts").insert({ payment_id: payment.id, user_id: userId, file_path: data.receiptPath });
-    if (receiptError) {
-      const { supabaseAdmin: cleanupAdmin } = await import("@/integrations/supabase/client.server");
-      await (cleanupAdmin as AnyClient).from("payments").delete().eq("id", payment.id).eq("status", "pending");
-      throw new Error("Unable to attach your receipt. Please submit the payment again.");
-    }
+    if (data.kind === "car_plan" && !data.carPlanId) throw new Error("Choose a car plan");
+    const { supabaseAdmin: paymentAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: saved, error } = await (paymentAdmin as AnyClient).rpc("submit_order_payment_atomically", {
+      _user_id: userId, _kind: data.kind, _plan_id: data.kind === "car_plan" ? data.carPlanId ?? null : null,
+      _method_id: method.id, _expected_amount: data.amount,
+      _reference: data.reference, _receipt_path: data.receiptPath,
+    });
+    if (error || !saved) throw new Error(error?.message || "Unable to submit your payment");
+    const payment = saved as { id: string; reference: string; status: string; amount: number; already_submitted: boolean };
+    const amount = Number(payment.amount);
+    if (payment.already_submitted) return payment;
 
     // Notify admin devices only after the pending record exists. Never auto-approves.
     const [{ data: methodRow }, { data: payer }] = await Promise.all([
@@ -127,7 +102,7 @@ export const submitPayment = createServerFn({ method: "POST" })
         : `New Payment Receipt\n\n${who} submitted a payment of ₦${Number(amount).toLocaleString("en-NG")}.\n\nPayment method: ${methodName}\nStatus: Pending\n\nTap to review.`,
       url: `/admin/payments?status=pending&payment=${payment.id}`,
       tag: `payment-${payment.id}`,
-    });
+    }).catch(() => undefined);
 
     const { notifyMemberByEmail, naira } = await import("./email-notify.server");
     await notifyMemberByEmail({
@@ -415,7 +390,8 @@ export const adminOverview = createServerFn({ method: "GET" })
       count("pin_purchases", (q) => q.eq("status", "approved")),
       count("pin_purchases", (q) => q.eq("status", "rejected")),
     ]);
-    const { data: walletRows } = await supabaseAdmin.from("wallets").select("available_balance");
+    const { data: walletRows, error: walletError } = await supabaseAdmin.from("wallets").select("available_balance");
+    if (walletError) throw new Error("Unable to load wallet totals");
     const totalWalletBalance = (walletRows ?? []).reduce((sum: number, row: any) => sum + Number(row.available_balance ?? 0), 0);
     return { totalUsers, activeUsers, suspendedUsers, bannedUsers, pendingPayments: pendingPayments + pendingPins, approvedPayments: approvedPayments + approvedPins, rejectedPayments: rejectedPayments + rejectedPins, pendingWithdrawals, approvedWithdrawals, rejectedWithdrawals, openTickets, totalAdmins, totalWalletBalance };
   });
@@ -515,16 +491,20 @@ export const adminListPayments = createServerFn({ method: "POST" })
     const supabaseAdmin = rawAdmin as AnyClient;
     let query = supabaseAdmin.from("payments").select("id, user_id, kind, amount, reward_amount, reference, status, rejection_reason, created_at, car_plans(name)").order("created_at", { ascending: false }).limit(100);
     if (data.status && data.status !== "all") query = query.eq("status", data.status);
-    const { data: payments } = await query;
+    const { data: payments, error: paymentsError } = await query;
+    if (paymentsError) throw new Error("Unable to load payments");
     const ids = (payments ?? []).map((row: any) => row.id);
     const userIds = (payments ?? []).map((row: any) => row.user_id);
-    const [{ data: receipts }, { data: profiles }] = await Promise.all([
-      ids.length ? supabaseAdmin.from("receipts").select("payment_id, file_path").in("payment_id", ids) : Promise.resolve({ data: [] as { payment_id: string; file_path: string }[] }),
-      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, account_status").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[] }),
+    const [receiptResult, profileResult] = await Promise.all([
+      ids.length ? supabaseAdmin.from("receipts").select("payment_id, file_path").in("payment_id", ids) : Promise.resolve({ data: [] as { payment_id: string; file_path: string }[], error: null }),
+      userIds.length ? supabaseAdmin.from("profiles").select("id, first_name, last_name, phone, account_status").in("id", userIds) : Promise.resolve({ data: [] as { id: string; first_name: string; phone: string | null }[], error: null }),
     ]);
+    if (receiptResult.error || profileResult.error) throw new Error("Unable to load payment details");
+    const receipts = receiptResult.data;
+    const profiles = profileResult.data;
     const emails = new Map<string, string>();
     await Promise.all([...new Set(userIds as string[])].map(async (id) => {
-      const { data: u } = await supabaseAdmin.auth.admin.getUserById(id);
+      const { data: u } = await supabaseAdmin.auth.admin.getUserById(id).catch(() => ({ data: { user: null } }));
       if (u?.user?.email) emails.set(id, u.user.email);
     }));
     return (payments ?? []).map((row: any) => ({
@@ -934,67 +914,14 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
     const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
     const supabaseAdmin = rawAdmin as AnyClient;
 
-    const { data: wallet } = await supabaseAdmin
-      .from("wallets")
-      .select("id, currency, available_balance, withdrawable_balance")
-      .eq("user_id", data.userId)
-      .maybeSingle();
-    if (!wallet) throw new Error("This member has no wallet yet");
-
-    const previous = Number(wallet.available_balance ?? 0);
-    const next = Math.round((previous + data.amount) * 100) / 100;
-    if (next < 0) throw new Error("This reduction is larger than the member's balance");
-
-    const withdrawable = Math.max(0, Math.round((Number(wallet.withdrawable_balance ?? 0) + data.amount) * 100) / 100);
-    const { error: walletError } = await supabaseAdmin
-      .from("wallets")
-      .update({ available_balance: next, withdrawable_balance: withdrawable, updated_at: new Date().toISOString() })
-      .eq("id", wallet.id);
-    if (walletError) throw new Error("Unable to update this balance");
-
-    const adjustmentReference = reference("ADJ");
-    const { data: transaction } = await supabaseAdmin
-      .from("transactions")
-      .insert({
-        user_id: data.userId,
-        reference: adjustmentReference,
-        type: "adjustment",
-        description: data.amount > 0 ? `Balance credit — ${data.reason}` : `Balance debit — ${data.reason}`,
-        amount: data.amount,
-        fee: 0,
-        currency: wallet.currency ?? "NGN",
-        status: "completed",
-        metadata: { reason: data.reason, admin_id: context.userId } as never,
-      })
-      .select("id")
-      .single();
-
-    await supabaseAdmin.from("balance_adjustments").insert({
-      reference: adjustmentReference,
-      admin_id: context.userId,
-      user_id: data.userId,
-      previous_balance: previous,
-      amount: data.amount,
-      new_balance: next,
-      reason: data.reason,
-      transaction_id: transaction?.id ?? null,
+    const { data: adjusted, error: adjustmentError } = await supabaseAdmin.rpc("adjust_member_balance_atomically", {
+      _user_id: data.userId, _amount: data.amount, _reason: data.reason, _admin_id: context.userId,
     });
-
-    await supabaseAdmin.from("notifications").insert({
-      user_id: data.userId,
-      title: "Balance updated",
-      message: `Your balance was ${data.amount > 0 ? "credited" : "adjusted"}. Reference ${adjustmentReference}.`,
-      type: data.amount > 0 ? "success" : "info",
-    });
-
-    await logAction({
-      admin_id: context.userId,
-      action: "balance_adjusted",
-      target: data.userId,
-      reason: data.reason,
-      previous_value: { available_balance: previous },
-      new_value: { available_balance: next, amount: data.amount, reference: adjustmentReference },
-    });
+    if (adjustmentError || !adjusted) throw new Error(adjustmentError?.message || "Unable to update this balance");
+    const adjustment = adjusted as { previousBalance: number; newBalance: number; reference: string; transactionId: string };
+    const previous = Number(adjustment.previousBalance);
+    const next = Number(adjustment.newBalance);
+    const adjustmentReference = adjustment.reference;
 
     const { data: memberProfile } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", data.userId).maybeSingle();
     const { notifyMemberByEmail, naira } = await import("./email-notify.server");
@@ -1003,7 +930,7 @@ export const adminAdjustBalance = createServerFn({ method: "POST" })
       templateName: "balance-updated",
       notificationType: "balance_adjusted",
       relatedType: "balance",
-      relatedId: transaction?.id ?? crypto.randomUUID(),
+      relatedId: adjustment.transactionId,
       templateData: {
         name: `${memberProfile?.first_name ?? ""} ${memberProfile?.last_name ?? ""}`.trim(),
         increase: data.amount > 0,

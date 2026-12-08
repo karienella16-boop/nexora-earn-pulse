@@ -1373,6 +1373,15 @@ export type Database = {
     }
     Functions: {
       account_status_for_email: { Args: { _email: string }; Returns: string }
+      adjust_member_balance_atomically: {
+        Args: {
+          _admin_id: string
+          _amount: number
+          _reason: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       admin_chat_user_emails: {
         Args: { _ids: string[] }
         Returns: {
@@ -1451,6 +1460,18 @@ export type Database = {
           _decision: string
           _id: string
           _reason: string
+        }
+        Returns: Json
+      }
+      submit_order_payment_atomically: {
+        Args: {
+          _expected_amount: number
+          _kind: string
+          _method_id: string
+          _plan_id: string
+          _receipt_path: string
+          _reference: string
+          _user_id: string
         }
         Returns: Json
       }

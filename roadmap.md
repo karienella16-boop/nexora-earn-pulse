@@ -48,3 +48,5 @@
 - [x] Verify Overview PIN receipt review and auto-updating counts, one-approved-PIN account limit, pending reuse, rejection retry and duplicate approval across browser sessions; eight rule tests passed.
 - [x] Restore receipt-first admin payment cards for PIN and other payments; verified secure inline receipts/opening at 320/393px and desktop, rejection reason, approval, duplicate approval, automatic PIN delivery and history; 15 PIN rule tests passed and temporary test payments/admin role removed.
 - [x] Reduce payment review spacing and receipt height while retaining all details and controls; signed-in receipt viewing and approval confirmation checked at 320px, 393px and desktop, with no overflow or runtime errors; 15 PIN safeguards passed.
+- [ ] Audit payment/order credits and rewards, strengthen atomic submission and duplicate-review safety, refresh balances/history, and verify real approval/rejection without changing design.
+- [x] Confirm Buy PIN retains its existing PIN-only, no-wallet-credit rule.

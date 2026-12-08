@@ -543,6 +543,39 @@ function AppShell({ page }: { page: string }) {
     return () => { active = false; };
   }, [location.pathname]);
 
+  // Keep database-backed financial data fresh across tabs/devices without remounting forms.
+  useEffect(() => {
+    const userId = profile?.id;
+    if (!userId) return;
+    let active = true;
+    let refreshing = false;
+    const refresh = async () => {
+      if (refreshing || document.visibilityState === "hidden") return;
+      refreshing = true;
+      try {
+        const [w, t, p, purchases, pins] = await Promise.all([
+          supabase.from("wallets").select("*").eq("user_id", userId).maybeSingle(),
+          supabase.from("transactions").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+          supabase.from("payments").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+          supabase.from("pin_purchases").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+          supabase.from("purchase_pins").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+        ]);
+        if (!active) return;
+        if (!w.error && w.data) setWallet(w.data);
+        if (!t.error && t.data) setTransactions(t.data);
+        if (!p.error && p.data) setPayments(p.data);
+        if (!purchases.error && purchases.data) setPinPurchases(purchases.data);
+        if (!pins.error && pins.data) setPurchasedPins(pins.data);
+      } finally { refreshing = false; }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 5000);
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
+  }, [profile?.id]);
+
   const signOut = async () => { await supabase.auth.signOut(); await navigate({ to: "/" }); };
 
   // Re-check account status regularly so a suspension/ban takes effect immediately.
@@ -1101,6 +1134,7 @@ function OrderCarPage({ plans, methods, wallet, firstName, onPaymentView }: { pl
     return () => onPaymentView(false);
   }, [selected, confirmed, done, onPaymentView]);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const orderAttempt = useRef<{ receipt: File | null; path: string }>({ receipt: null, path: "" });
   const [liveStatus, setLiveStatus] = useState<{ status: string; amount: number; rejection_reason: string | null } | null>(null);
   const promos = plans.filter((p) => p.category === "promotion");
   const cars = byPrice(plans.filter((p) => p.category !== "promotion"));
@@ -1126,10 +1160,15 @@ function OrderCarPage({ plans, methods, wallet, firstName, onPaymentView }: { pl
   useHideBack(done && (liveStatus?.status ?? "pending") === "pending");
 
   const submit = async () => {
+    if (busy) return;
     if (!selected || !method || !receipt) { toast.error("Upload your payment receipt"); return; }
     setBusy(true);
     try {
-      const path = await uploadReceipt(receipt);
+      if (orderAttempt.current.receipt !== receipt || !orderAttempt.current.path) {
+        orderAttempt.current.path = await uploadReceipt(receipt);
+        orderAttempt.current.receipt = receipt;
+      }
+      const path = orderAttempt.current.path;
       const autoRef = autoReference("CAR");
       await submitPayment({ data: { kind: "car_plan", carPlanId: selected.id, paymentMethodId: method.id, amount: Number(selected.price), reference: autoRef, receiptPath: path } });
       setSubmittedRef(autoRef);
