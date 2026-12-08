@@ -389,7 +389,7 @@ function AdminPayments() {
   const load = useCallback(async (status: string) => {
     try { setRows(await adminListPayments({ data: { status } }) as any[]); } catch { toast.error("Unable to load payments"); }
   }, []);
-  useEffect(() => { void load(filter); }, [filter, load]);
+  useEffect(() => { void load(filter); const timer = setInterval(() => void load(filter), 8000); return () => clearInterval(timer); }, [filter, load]);
   const [confirm, setConfirm] = useState<{ row: any; decision: "approved" | "rejected" } | null>(null);
   const [verified, setVerified] = useState(false);
   const doReview = async (row: any, decision: "approved" | "rejected") => {
@@ -429,6 +429,8 @@ function AdminPayments() {
   }, [deepLinkId, rows, opened, openReceipt]);
   return (
     <div className="space-y-5">
+      <AdminPins purchasesOnly />
+      <h2 className="border-t border-border pt-6 font-heading text-xl font-semibold">Order & other payments</h2>
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
       <div className="grid gap-3">
             {rows.map((row) => (

@@ -55,7 +55,7 @@ export const adminListPins = createServerFn({ method: "GET" }).middleware([requi
   if (pkg.error || purchases.error || pins.error) throw new Error("Unable to load PIN management");
   const ids = [...new Set(purchases.data.map((row) => row.user_id))];
   const members = await Promise.all(ids.map(async (id) => {
-    const [profile, auth] = await Promise.all([supabaseAdmin.from("profiles").select("first_name, last_name, phone").eq("id", id).maybeSingle(), supabaseAdmin.auth.admin.getUserById(id)]);
+    const [profile, auth] = await Promise.all([supabaseAdmin.from("profiles").select("first_name, last_name, phone").eq("id", id).maybeSingle(), supabaseAdmin.auth.admin.getUserById(id).catch(() => ({ data: { user: null } }))]);
     return { id, name: `${profile.data?.first_name ?? ""} ${profile.data?.last_name ?? ""}`.trim(), phone: profile.data?.phone ?? "", email: auth.data.user?.email ?? "" };
   }));
   return { package: pkg.data, purchases: purchases.data.map((row) => ({ ...row, member: members.find((member) => member.id === row.user_id) })), pins: pins.data };

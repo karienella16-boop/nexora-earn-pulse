@@ -13,7 +13,7 @@ import { getReceiptUrl } from "@/lib/nexora.functions";
 const money = (value: number) => `₦${Number(value).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
 type PinData = Awaited<ReturnType<typeof adminListPins>>;
 
-export function AdminPins() {
+export function AdminPins({ purchasesOnly = false }: { purchasesOnly?: boolean } = {}) {
   const location = useLocation();
   const selectedPurchase = (location.search as { purchase?: string }).purchase ?? "";
   const list = useServerFn(adminListPins);
@@ -37,7 +37,7 @@ export function AdminPins() {
       if (fill) setForm({ name: result.package.name, price: String(result.package.price), instructions: result.package.instructions, active: result.package.active });
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load PINs"); }
   }, [list]);
-  useEffect(() => { void load(true); const timer = setInterval(() => void load(), 8000); return () => clearInterval(timer); }, [load]);
+  useEffect(() => { void load(true); const timer = setInterval(() => void load(), 5000); const onFocus = () => void load(); window.addEventListener("focus", onFocus); document.addEventListener("visibilitychange", onFocus); return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); }; }, [load]);
   const act = async (work: () => Promise<unknown>, message: string) => {
     if (busy) return; setBusy(true);
     try { await work(); toast.success(message); await load(); }
@@ -51,7 +51,7 @@ export function AdminPins() {
   const rows = data?.purchases.filter((row) => (selectedPurchase ? row.id === selectedPurchase : filter === "all" || row.status === filter) && `${row.member?.name} ${row.member?.email} ${row.reference}`.toLowerCase().includes(search.toLowerCase())) ?? [];
   return <div className="space-y-6">
     {error && <p role="alert" className="text-destructive">{error}</p>}
-    <section className="space-y-4 border-b border-border pb-6">
+    {!purchasesOnly && <section className="space-y-4 border-b border-border pb-6">
       <h2 className="font-heading text-xl font-semibold">PIN package</h2>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void act(() => savePackage({ data: { ...form, price: Number(form.price) } }), "PIN package saved"); }}>
         <label className="field-label">Package name<Input aria-label="Package name" className="mt-2" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
@@ -60,9 +60,9 @@ export function AdminPins() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />PIN purchases available</label>
         <Button disabled={busy || !data} type="submit" className="sm:justify-self-end"><Check />Save package</Button>
       </form>
-    </section>
+    </section>}
     <section className="space-y-4">
-      <h2 className="font-heading text-xl font-semibold">PIN purchases</h2>
+      <h2 className="font-heading text-xl font-semibold">{purchasesOnly ? "Nexora PIN payments" : "PIN purchases"}</h2>
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" className="capitalize" variant={item === filter ? "default" : "outline"} onClick={() => setFilter(item)}>{item}</Button>)}</div>
       <Input aria-label="Search PIN purchases" placeholder="Search user email, name or reference" value={search} onChange={(e) => setSearch(e.target.value)} />
       {rows.map((row) => {
@@ -78,13 +78,13 @@ export function AdminPins() {
       })}
       {!rows.length && <p className="py-5 text-sm text-muted-foreground">{data ? "No PIN purchases in this view." : "Loading PIN purchases…"}</p>}
     </section>
-    <section className="space-y-4 border-t border-border pt-6">
+    {!purchasesOnly && <section className="space-y-4 border-t border-border pt-6">
       <h2 className="font-heading text-xl font-semibold">PIN inventory & usage</h2>
       {data?.pins.map((pin) => <article className="flex flex-col justify-between gap-3 border-b border-border py-3 sm:flex-row sm:items-center" key={pin.id}>
         <div className="min-w-0"><p className="break-all font-mono text-sm">{pin.code}</p><p className="mt-1 break-all text-xs text-muted-foreground">{data.purchases.find((row) => row.id === pin.purchase_id)?.member?.email || "Unassigned"}{pin.used_at && ` · Used ${new Date(pin.used_at).toLocaleString()}`}</p></div>
         <label className="flex shrink-0 items-center gap-2 text-xs">Status<select aria-label={`Status for ${pin.code}`} className="h-9 rounded-lg border border-input bg-background px-2 text-foreground" value={pin.status} disabled={busy} onChange={(e) => { const value = e.target.value; if (value !== "available" && value !== "active" && value !== "disabled" && value !== "used") return; void act(() => status({ data: { id: pin.id, status: value } }), "PIN status saved"); }}>{(pin.purchase_id ? ["active", "disabled", "used"] : ["available", "disabled"]).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
       </article>)}
-    </section>
+    </section>}
     <Dialog open={Boolean(confirm)} onOpenChange={(open) => { if (!open && !busy) setConfirm(null); }}><DialogContent><DialogHeader><DialogTitle>{confirm?.decision === "approved" ? "Confirm payment & issue PIN" : "Reject PIN payment"}</DialogTitle><DialogDescription>{confirm?.row.member?.name} · {confirm?.row.member?.email} · {confirm?.row.member?.phone || "No phone number"}<br />{money(confirm?.row.amount ?? 0)}</DialogDescription></DialogHeader><label className="flex gap-2 text-sm"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />I verified this member and the payment receipt.</label>{confirm?.decision === "rejected" && <Textarea aria-label="PIN rejection reason" placeholder="Reason shown to the member" value={reason} onChange={(e) => setReason(e.target.value)} />}<div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={() => setConfirm(null)}>Cancel</Button><Button disabled={busy || !verified} onClick={() => { const selected = confirm; if (!selected) return; void act(async () => { await review({ data: { id: selected.row.id, decision: selected.decision, reason } }); setConfirm(null); }, `PIN payment ${selected.decision}`); }}><KeyRound />{busy ? "Saving…" : "Confirm"}</Button></div></DialogContent></Dialog>
     <Dialog open={Boolean(viewer)} onOpenChange={(open) => { if (!open) setViewer(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>PIN payment receipt</DialogTitle><DialogDescription>Uploaded purchase receipt</DialogDescription></DialogHeader>{viewer?.pdf ? <iframe title="PIN payment receipt" src={viewer.url} className="h-96 w-full" /> : viewer && <img src={viewer.url} alt="PIN payment receipt" className="max-h-96 w-full object-contain" />}</DialogContent></Dialog>
   </div>;
