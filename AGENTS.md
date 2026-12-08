@@ -19,3 +19,4 @@
 - PIN purchases use `pin_packages`, `pin_purchases`, and `purchase_pins`; service-only transactions issue one private PIN after approval, count it as Nexora Code payment (never as an order), and atomically consume it with a withdrawal/debit; purchases never credit wallets and legacy records remain intact.
 - Keep Buy PIN presentation in its own payment-details component and scope its layout tokens/selectors to `.buy-pin-page`; this isolates reference-driven payment styling from the dashboard and other pages.
 - Plan-image reads require an active authenticated member and an active plan referencing the exact object, or a server-checked admin role; anonymous and unlinked-image access must stay denied while member signed-image playback remains available.
+- Keep promotion tier labels and ordering in a browser-safe presentation helper; pass original plan records to checkout so layout changes never modify prices, rewards or order identifiers.

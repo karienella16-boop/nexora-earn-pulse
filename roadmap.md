@@ -12,6 +12,9 @@
 - [x] Admin user view: code payment / order payment / withdrawal status labels.
 ## Car imagery
 - [x] Replace all cars with American luxury vehicles (plans, pictures, dashboard showcase, live feed).
+## Place an Order layout
+- [x] Stack full-width packages with large images; display the four promotions as Basic, Premium, Pro and VIP without changing financial values; verified selection and confirmation/payment details on 320/393/430px phones and desktop.
+- [x] Apply the uploaded navy/electric-blue reference to the card sequence, retaining actual prices and existing American luxury imagery rather than the reference's sample values and cars.
 ## Live chat redesign (black & blue)
 - [x] Admin: two-panel inbox — conversation list (avatar, name, email, online dot, latest message, time, unread badge) sorted by most recent activity; search by registered email.
 - [x] Admin: chat pane with member details header, day dividers, WhatsApp-style bubbles, delivered/seen receipts, tap-to-delete on own messages.

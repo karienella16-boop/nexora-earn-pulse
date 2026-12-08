@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { submitPlanReview } from "@/lib/earn.functions";
 import type { Database } from "@/integrations/supabase/types";
+import { promotionLayout } from "@/lib/promotion-layout";
 
 type CarPlan = Database["public"]["Tables"]["car_plans"]["Row"];
 type Collection = { slug: string; label: string };
@@ -73,6 +74,7 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
   }, [plans]);
 
   const indexOf = useMemo(() => new Map(plans.map((p, i) => [p.id, i])), [plans]);
+  const presentation = useMemo(() => promotionLayout(plans), [plans]);
   const img = (p: CarPlan) => (p.image_url ? (p.image_url.startsWith("http") ? p.image_url : signed[p.image_url]) : undefined) ?? imageFor(p, indexOf.get(p.id) ?? 0);
   const isRecent = (p: CarPlan) => p.is_new || Date.now() - new Date(p.created_at).getTime() < 30 * 86400000;
 
@@ -91,8 +93,8 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plans, category, query, sort]);
 
-  const featured = plans.filter((p) => p.is_featured);
-  const recent = [...plans].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 4);
+  const featured = plans.filter((p) => p.is_featured && p.category !== "promotion");
+  const recent = [...plans].filter((p) => p.category !== "promotion").sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)).slice(0, 4);
   const approved = orders.filter((o) => o.status === "approved");
   const pending = orders.filter((o) => o.status === "pending");
   const reviewed = new Set(reviews.map((r) => r.payment_id));
@@ -116,7 +118,7 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
           </div>
         </div>
         <p className="mt-6 text-sm text-primary">Welcome back{firstName ? `, ${firstName}` : ""}</p>
-        <h1 className="mt-1 font-heading text-2xl font-bold leading-tight sm:text-4xl">Premium automotive<br className="sm:hidden" /> promotion marketplace</h1>
+        <h1 className="mt-1 font-heading text-2xl font-bold leading-tight sm:text-4xl">Place an <span className="text-primary">Order</span></h1>
         <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Browse published American luxury car plans, read every condition before you pay, and track each order until an administrator reviews it. Promotional rewards are not investment returns and are never guaranteed.</p>
       </section>
 
@@ -140,21 +142,21 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
         </div>
       </section>
 
-      {/* 5. Featured */}
-      {featured.length > 0 && category === "all" && !query && (
-        <section><Heading icon={Crown} title="Featured collection" />
-          <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
-            {featured.map((p) => <div key={p.id} className="w-[85%] shrink-0 snap-start sm:w-[360px]"><PlanCard p={p} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} /></div>)}
-          </div>
-        </section>
-      )}
-
       <section><Heading icon={Car} title={`${tabs.find((t) => t.slug === category)?.label ?? "Plans"} · ${filtered.length}`} />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((p) => <PlanCard key={p.id} p={p} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} />)}
+        <div className="grid grid-cols-1 gap-6" data-package-list>
+          {presentation.arrange(filtered).map((p) => <PlanCard key={p.id} p={p} title={presentation.label(p)} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} />)}
         </div>
         {!filtered.length && <p className="surface p-8 text-center text-sm text-muted-foreground">No plans match this search or category.</p>}
       </section>
+
+      {/* Keep supplementary collections below the main package sequence. */}
+      {featured.length > 0 && category === "all" && !query && (
+        <section><Heading icon={Crown} title="Featured collection" />
+          <div className="grid grid-cols-1 gap-6">
+            {featured.map((p) => <PlanCard key={p.id} p={p} img={img(p)} money={money} recent={isRecent(p)} comparing={compare.includes(p.id)} onCompare={() => toggleCompare(p.id)} onDetails={() => setDetails(p)} onOrder={() => onOrder(p)} />)}
+          </div>
+        </section>
+      )}
 
       {/* 8. Compare */}
       {comparePlans.length > 0 && (
@@ -205,7 +207,7 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
       {/* 9. Recently added */}
       {recent.length > 0 && (
         <section><Heading icon={Sparkles} title="Recently added" />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3">
             {recent.map((p) => (
               <button type="button" key={p.id} onClick={() => setDetails(p)} className="surface grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 p-3 text-left">
                 <img src={img(p)} alt={p.name} className="aspect-[4/3] w-24 rounded-lg object-cover" loading="lazy" />
@@ -259,11 +261,11 @@ function Stars({ value, onPick }: { value: number; onPick?: (n: number) => void 
   })}</div>;
 }
 
-function PlanCard({ p, img, money, recent, comparing, onCompare, onDetails, onOrder }: { p: CarPlan; img: string; money: Props["money"]; recent: boolean; comparing: boolean; onCompare: () => void; onDetails: () => void; onOrder: () => void }) {
+function PlanCard({ p, title, img, money, recent, comparing, onCompare, onDetails, onOrder }: { p: CarPlan; title?: string; img: string; money: Props["money"]; recent: boolean; comparing: boolean; onCompare: () => void; onDetails: () => void; onOrder: () => void }) {
   return (
-    <article className="surface flex h-full flex-col overflow-hidden">
-      <div className="relative">
-        <img src={img} alt={p.name} className="aspect-[16/10] w-full object-cover" loading="lazy" width={1024} height={640} />
+    <article className="grid h-full min-w-0 w-full grid-cols-1 overflow-hidden rounded-lg border border-primary/40 bg-card shadow-glow sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-promotion={p.category === "promotion" ? p.id : undefined}>
+      <div className="relative min-w-0 bg-primary/5">
+        <img src={img} alt={title ?? p.name} className="aspect-[16/10] w-full object-contain sm:h-full" loading="lazy" width={1024} height={640} />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           {p.is_new && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">NEW</span>}
           {p.is_premium && <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-gold-foreground">PREMIUM</span>}
@@ -271,19 +273,19 @@ function PlanCard({ p, img, money, recent, comparing, onCompare, onDetails, onOr
           {!p.is_new && recent && null}
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">{p.brand || (p.category === "promotion" ? "Promotion Rewards" : "Car plan")}</p>
-        <h3 className="mt-0.5 font-heading text-lg font-semibold leading-snug">{p.name}</h3>
-        <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-muted/30 p-3">
+      <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">{p.category === "promotion" ? "Promotion Rewards" : p.brand || "Car plan"}</p>
+        <h3 className="mt-1 font-heading text-xl font-semibold leading-snug sm:text-2xl">{title ?? p.name}</h3>
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-muted/30 p-4">
           <div><p className="text-[11px] text-muted-foreground">Plan price</p><p className="font-semibold">{money(p.price)}</p></div>
           <div><p className="text-[11px] text-muted-foreground">Promotional reward</p><p className="font-semibold text-gold">{money(p.reward_amount)}</p></div>
         </div>
         <p className="mt-3 line-clamp-2 text-xs leading-5 text-muted-foreground">{p.terms}</p>
         <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">Eligibility: {p.eligibility}</p>
         <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={comparing} onChange={onCompare} className="size-4 accent-primary" />Compare</label>
-        <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
-          <Button variant="outline" className="h-11" onClick={onDetails}>View details</Button>
-          <Button className="h-11" onClick={onOrder}>Order now</Button>
+        <div className="mt-auto flex flex-col gap-2 pt-4">
+          <Button className="h-12 w-full" onClick={onOrder}>Select Package <ArrowRight className="size-4" /></Button>
+          <Button variant="outline" className="h-11 w-full" onClick={onDetails}>View details</Button>
         </div>
       </div>
     </article>
