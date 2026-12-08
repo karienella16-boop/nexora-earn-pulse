@@ -617,7 +617,7 @@ function AppShell({ page }: { page: string }) {
         <BalanceIncreasePopup />
         <main className={page === "dashboard" ? "dashboard-main py-3 pb-24 sm:py-7 lg:pb-8" : page === "buy-pin" ? "pin-main" : "shell py-5 pb-24 sm:py-7 lg:pb-8"}>
           {page !== "dashboard" && page !== "buy-pin" && !hideBack && <BackButton />}
-          {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
+          {page === "dashboard" && <Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} wallet={wallet} firstName={profile.first_name} />}
@@ -853,13 +853,6 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
         </section>
       )}
 
-      <section className="dashboard-recent surface overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border/70 px-3 py-1.5 sm:px-4 sm:py-3">
-          <h2 className="flex items-center gap-1.5 font-heading text-xs font-semibold sm:gap-2 sm:text-base"><History className="size-3.5 text-primary sm:size-5" />Recent Activity</h2>
-          <Link to="/transactions" className="flex items-center gap-1 text-[8px] font-medium text-primary sm:text-xs">View All <ChevronRight className="size-3 sm:size-4" /></Link>
-        </div>
-        {latestTransaction ? <DashboardActivity item={latestTransaction} /> : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your genuine wallet activity will appear here." />}
-      </section>
 
       {(latestPayment || latestWithdrawal) && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -892,6 +885,14 @@ function Dashboard({ profile, wallet, transactions, payments, plans }: { profile
         <NexoraWarnAction />
         <Link to="/terms" className="text-xs text-muted-foreground hover:text-foreground">Wallet & reward terms <ArrowRight className="ml-1 inline size-3" /></Link>
       </div>
+
+      <section className="dashboard-recent surface overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border/70 px-3 py-1.5 sm:px-4 sm:py-3">
+          <h2 className="flex items-center gap-1.5 font-heading text-xs font-semibold sm:gap-2 sm:text-base"><History className="size-3.5 text-primary sm:size-5" />Recent Activity</h2>
+          <Link to="/transactions" className="flex items-center gap-1 text-[8px] font-medium text-primary sm:text-xs">View All <ChevronRight className="size-3 sm:size-4" /></Link>
+        </div>
+        {latestTransaction ? <DashboardActivity item={latestTransaction} /> : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your genuine wallet activity will appear here." />}
+      </section>
     </div>
   );
 }

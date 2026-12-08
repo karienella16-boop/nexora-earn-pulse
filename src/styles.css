@@ -299,7 +299,7 @@
 @media (max-width: 639px) { .home-dashboard .dashboard-main { width: min(100% - 1rem, 1180px); } }
 /* Individual mobile dashboard proportions, not a site-wide scale. */
 @media (max-width: 639px) {
-  .home-dashboard .dashboard-main { width: calc(100% - 20px); padding-top: 12px; padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .home-dashboard .dashboard-main { width: calc(100% - 20px); padding-top: 12px; padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   .home-dashboard .dashboard-content > :not(:last-child) { margin-bottom: 12px; }
   .home-dashboard .dashboard-welcome { height: 86px; padding: 10px 14px; }
   .home-dashboard .dashboard-welcome h1 { font-size: 21px; line-height: 1.25; }
