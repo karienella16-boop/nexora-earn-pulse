@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { adminListPins, adminReviewPin, adminSavePinPackage, adminSetPinStatus } from "@/lib/pins.functions";
 import { getReceiptUrl } from "@/lib/nexora.functions";
+import { AdminPaymentReceipt } from "@/components/admin-payment-receipt";
 
 const money = (value: number) => `₦${Number(value).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
 type PinData = Awaited<ReturnType<typeof adminListPins>>;
@@ -30,6 +31,7 @@ export function AdminPins({ purchasesOnly = false }: { purchasesOnly?: boolean }
   const [confirm, setConfirm] = useState<{ row: PinData["purchases"][number]; decision: "approved" | "rejected" } | null>(null);
   const [verified, setVerified] = useState(false);
   const [reason, setReason] = useState("");
+  const [reasons, setReasons] = useState<Record<string, string>>({});
   const [viewer, setViewer] = useState<{ url: string; pdf: boolean } | null>(null);
   const load = useCallback(async (fill = false) => {
     try {
@@ -67,13 +69,25 @@ export function AdminPins({ purchasesOnly = false }: { purchasesOnly?: boolean }
       <Input aria-label="Search PIN purchases" placeholder="Search user email, name or reference" value={search} onChange={(e) => setSearch(e.target.value)} />
       {rows.map((row) => {
         const pin = data?.pins.find((item) => item.purchase_id === row.id);
-        return <article key={row.id} className="surface space-y-3 p-4">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">{row.member?.name || "Member"}</h3><p className="break-all text-sm text-muted-foreground">{row.member?.email}</p><p className="text-sm text-muted-foreground">{row.member?.phone || "No phone number"}</p></div><span className="chip capitalize">{row.status}</span></div>
-          <p className="font-heading text-lg font-bold text-primary">{money(row.amount)} · {row.package_name}</p>
-          <p className="break-all text-xs text-muted-foreground">{row.reference} · {new Date(row.created_at).toLocaleString()}</p>
+        return <article key={row.id} className="surface flex flex-col gap-4 p-4">
+          <AdminPaymentReceipt path={row.receipt_path} onOpen={() => void openReceipt(row.receipt_path)} />
+          <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-heading text-base font-semibold">{row.member?.name || "Member"}</h3><p className="text-xs text-muted-foreground">{row.package_name} · Nexora PIN payment</p></div><span className="chip capitalize">{row.status}</span></div>
+          <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+            <div className="flex gap-2"><dt className="text-muted-foreground">Phone:</dt><dd className="break-all font-medium">{row.member?.phone || "—"}</dd></div>
+            <div className="flex gap-2"><dt className="text-muted-foreground">Email:</dt><dd className="break-all font-medium">{row.member?.email || "—"}</dd></div>
+            <div className="flex gap-2"><dt className="text-muted-foreground">Amount:</dt><dd className="font-semibold text-primary">{money(row.amount)}</dd></div>
+            <div className="flex gap-2"><dt className="text-muted-foreground">Reference:</dt><dd className="break-all font-medium">{row.reference}</dd></div>
+            <div className="flex gap-2"><dt className="text-muted-foreground">Submitted:</dt><dd>{new Date(row.created_at).toLocaleString()}</dd></div>
+          </dl>
           {pin && <p className="break-all font-mono text-sm">PIN: {pin.code} · {pin.status}</p>}
           {row.rejection_reason && <p className="text-sm text-destructive">{row.rejection_reason}</p>}
-          <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => void openReceipt(row.receipt_path)}><ReceiptText />View receipt</Button>{row.status === "pending" && <><Button size="sm" disabled={busy} onClick={() => { setVerified(false); setReason(""); setConfirm({ row, decision: "approved" }); }}><Check />Approve</Button><Button variant="destructive" size="sm" disabled={busy} onClick={() => { setVerified(false); setReason(""); setConfirm({ row, decision: "rejected" }); }}><X />Reject</Button></>}</div>
+          {row.status === "pending" && <div className="space-y-2 pt-1">
+            <Input aria-label={`Rejection reason for ${row.reference}`} placeholder="Rejection reason (shown to member)" className="h-10" value={reasons[row.id] ?? ""} onChange={(event) => setReasons({ ...reasons, [row.id]: event.target.value })} />
+            <div className="flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => { setVerified(false); setReason(reasons[row.id] ?? ""); setConfirm({ row, decision: "approved" }); }}><Check />Approve</Button><Button variant="destructive" className="flex-1" disabled={busy} onClick={() => { setVerified(false); setReason(reasons[row.id] ?? ""); setConfirm({ row, decision: "rejected" }); }}><X />Reject</Button></div>
+          </div>}
+          <Button variant="outline" size="sm" onClick={() => void openReceipt(row.receipt_path)}><ReceiptText />View receipt</Button>
+          </div>
         </article>;
       })}
       {!rows.length && <p className="py-5 text-sm text-muted-foreground">{data ? "No PIN purchases in this view." : "Loading PIN purchases…"}</p>}

@@ -46,3 +46,4 @@
 - [x] Verify member playback and admin upload/edit/visibility/order/delete flows, including member upload denial and test-data cleanup.
 
 - [x] Verify Overview PIN receipt review and auto-updating counts, one-approved-PIN account limit, pending reuse, rejection retry and duplicate approval across browser sessions; eight rule tests passed.
+- [x] Restore receipt-first admin payment cards for PIN and other payments; verified secure inline receipts/opening at 320/393px and desktop, rejection reason, approval, duplicate approval, automatic PIN delivery and history; 15 PIN rule tests passed and temporary test payments/admin role removed.

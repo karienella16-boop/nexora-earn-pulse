@@ -43,6 +43,7 @@ import { AdminEarnManager } from "@/components/admin-earn";
 import { AdminLiveChat } from "@/components/admin-live-chat";
 import { AdminVideoTutorials } from "@/components/admin-video-tutorials";
 import { AdminPins } from "@/components/admin-pins";
+import { AdminPaymentReceipt } from "@/components/admin-payment-receipt";
 import { Video } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
@@ -437,12 +438,12 @@ function AdminPayments() {
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
       <div className="grid gap-3">
             {rows.map((row) => (
-              <div key={row.id} className="surface flex flex-col gap-4 p-4 sm:flex-row">
-                <ReceiptThumb path={row.receipt_path} onOpen={() => void openReceipt(row)} />
+              <div key={row.id} className="surface flex flex-col gap-4 p-4">
+                <AdminPaymentReceipt path={row.receipt_path} onOpen={() => void openReceipt(row)} />
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-heading text-base font-semibold">{row.member?.full_name || row.member?.first_name || "Unnamed member"}</p>
+                      <p className="break-words font-heading text-base font-semibold">{row.member?.full_name || row.member?.first_name || "Unnamed member"}</p>
                       <p className="text-xs text-muted-foreground">{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Nexora Code payment" : "Car plan"))}</p>
                     </div>
                     <span className="chip capitalize">{row.status}</span>
@@ -456,11 +457,11 @@ function AdminPayments() {
                     {Number(row.reward_amount) > 0 && <div className="flex gap-2"><dt className="text-muted-foreground">Reward:</dt><dd>{money(row.reward_amount)}</dd></div>}
                   </dl>
                   {row.status !== "rejected" && (
-                    <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
-                      <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason (shown to member)" className="h-10 sm:max-w-xs" />
+                    <div className="flex flex-col gap-2 pt-1">
+                      <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason (shown to member)" className="h-10" />
                       <div className="flex gap-2">
-                        {row.status === "pending" && <Button className="flex-1 sm:flex-none" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}><CircleCheck /> {reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
-                        <Button variant="destructive" className="flex-1 sm:flex-none" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}><CircleX /> Reject</Button>
+                        {row.status === "pending" && <Button className="flex-1" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}><CircleCheck /> {reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
+                        <Button variant="destructive" className="flex-1" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}><CircleX /> Reject</Button>
                       </div>
                     </div>
                   )}
@@ -1041,22 +1042,5 @@ function AdminCarPlans() {
         })}
       </div>
     </Panel>
-  );
-}
-
-
-function ReceiptThumb({ path, onOpen }: { path: string | null; onOpen: () => void }) {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    if (!path) return;
-    let alive = true;
-    void getReceiptUrl({ data: { path } }).then((r: any) => { if (alive) setUrl(r.url); }).catch(() => {});
-    return () => { alive = false; };
-  }, [path]);
-  if (!path) return <div className="grid h-28 w-full shrink-0 place-items-center rounded-xl border border-dashed border-border text-xs text-muted-foreground sm:w-28">No receipt</div>;
-  return (
-    <button type="button" onClick={onOpen} className="h-40 w-full shrink-0 overflow-hidden rounded-xl border border-border/70 bg-card sm:h-28 sm:w-28" aria-label="Open receipt">
-      {url ? <img src={url} alt="Payment receipt" className="h-full w-full object-cover" /> : <span className="text-xs text-muted-foreground">Loading…</span>}
-    </button>
   );
 }

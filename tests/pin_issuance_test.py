@@ -20,11 +20,13 @@ async def main():
    c2=await signed_in_context(browser)
    page=await c.new_page(); admin=await c2.new_page(); other=await c2.new_page()
    Image.new('RGB',(500,300),'white').save(ROOT/'receipt.png')
-   await admin.goto('http://localhost:8080/admin/dashboard',wait_until='networkidle')
+   await admin.goto('http://localhost:8080/admin/dashboard',wait_until='domcontentloaded')
    card=admin.get_by_role('button').filter(has_text='Pending payments')
+   await card.wait_for(timeout=60000)
+   await admin.wait_for_function("() => /^\\d+$/.test([...document.querySelectorAll('button')].find(b=>b.textContent.includes('Pending payments'))?.querySelectorAll('p')[1]?.textContent || '')",timeout=60000)
    before=int(await card.locator('p').nth(1).inner_text())
    for decision in ['rejected','approved']:
-    await page.goto('http://localhost:8080/buy-pin',wait_until='networkidle')
+    await page.goto('http://localhost:8080/buy-pin',wait_until='domcontentloaded')
     if decision=='approved': await page.get_by_role('button',name='Start new payment',exact=True).click()
     await page.locator('input[type=file]').set_input_files(str(ROOT/'receipt.png'))
     await page.get_by_role('button',name='I Have Paid',exact=True).click()
@@ -34,7 +36,7 @@ async def main():
     purchase=str(uuid.UUID(match.group(1))); ids.append(purchase)
     owner=sql(f"select user_id from public.pin_purchases where id='{purchase}'")
     assert sql(f"select count(*) from public.purchase_pins where purchase_id='{purchase}'")=='0'
-    await other.goto('http://localhost:8080/buy-pin',wait_until='networkidle')
+    await other.goto('http://localhost:8080/buy-pin',wait_until='domcontentloaded')
     await other.get_by_role('heading',name='Payment verification pending').wait_for()
     assert await other.locator('input[type=file]').count()==0
     assert 'currently under review' in sql(f"begin; insert into public.pin_purchases(id,user_id,package_name,amount,payment_method_id,receipt_path,reference) select '{uuid.uuid4()}',user_id,package_name,amount,payment_method_id,receipt_path,'TEST-DUPLICATE' from public.pin_purchases where id='{purchase}'; rollback;",False)
@@ -43,6 +45,11 @@ async def main():
     await card.click()
     dialog=admin.get_by_role('dialog',name='Pending Payments',exact=True)
     row=dialog.locator('article').filter(has_text=sql(f"select reference from public.pin_purchases where id='{purchase}'"))
+    inline_receipt=row.get_by_role('img',name='Payment receipt uploaded by the member')
+    await inline_receipt.wait_for()
+    await inline_receipt.evaluate('img => img.decode()')
+    await row.screenshot(path=str(ROOT/f'{decision}-payment-card.png'))
+    if decision=='rejected': await row.get_by_role('textbox').fill('Please upload a clearer receipt')
     await row.get_by_role('button',name='View receipt').click()
     receipt=admin.get_by_role('dialog',name='PIN payment receipt',exact=True)
     img=receipt.get_by_role('img'); await img.wait_for(); await img.evaluate('img => img.decode()')
@@ -51,11 +58,11 @@ async def main():
     await row.get_by_role('button',name='Reject' if decision=='rejected' else 'Approve',exact=True).click()
     confirm=admin.get_by_role('dialog',name='Reject PIN payment' if decision=='rejected' else 'Confirm payment & issue PIN',exact=True)
     await confirm.get_by_role('checkbox').check()
-    if decision=='rejected': await confirm.get_by_role('textbox',name='PIN rejection reason').fill('Please upload a clearer receipt')
+    if decision=='rejected': assert await confirm.get_by_role('textbox',name='PIN rejection reason').input_value()=='Please upload a clearer receipt'
     replay=None
     if decision=='approved':
      replay=await c2.new_page()
-     await replay.goto('http://localhost:8080/admin/pins?purchase='+purchase,wait_until='networkidle')
+     await replay.goto('http://localhost:8080/admin/pins?purchase='+purchase,wait_until='domcontentloaded')
      await replay.get_by_role('button',name='Approve',exact=True).click()
      await replay.get_by_role('dialog',name='Confirm payment & issue PIN',exact=True).get_by_role('checkbox').check()
     await confirm.get_by_role('button',name='Confirm',exact=True).click()
@@ -76,7 +83,8 @@ async def main():
      assert await page.evaluate('navigator.clipboard.readText()')==code
      assert sql(f"select count(*) from public.purchase_pins where purchase_id='{purchase}'")=='1'
      assert 'already been issued' in sql(f"begin; insert into public.pin_purchases(id,user_id,package_name,amount,payment_method_id,receipt_path,reference) select '{uuid.uuid4()}',user_id,package_name,amount,payment_method_id,receipt_path,'TEST-DUPLICATE' from public.pin_purchases where id='{purchase}'; rollback;",False)
-     await other.goto('http://localhost:8080/buy-pin',wait_until='networkidle')
+     await other.goto('http://localhost:8080/buy-pin',wait_until='domcontentloaded')
+     await other.get_by_role('heading',name='Payment Successful!',exact=True).wait_for(timeout=20000)
      assert await other.locator('.pin-success-value').inner_text()==code
      assert await other.locator('input[type=file]').count()==0
      await page.screenshot(path=str(ROOT/'approved.png'))

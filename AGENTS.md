@@ -23,3 +23,4 @@
 - PIN confirmation reads the selected purchase from authenticated history and requires an approved, reviewed purchase plus its assigned PIN; URL parameters only select records and never grant access or change status.
 
 - Serialize PIN purchase creation and approval per member in the database; Buy PIN prioritizes approved then pending history, and Overview reuses the existing review controls inside a dialog to preserve its layout.
+- Share authenticated receipt previews between PIN and other admin payment cards; resolve each exact receipt path independently so presentation never mixes members or changes review handlers.
