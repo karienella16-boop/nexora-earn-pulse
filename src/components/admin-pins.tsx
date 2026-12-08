@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useLocation } from "@tanstack/react-router";
-import { Check, KeyRound, Plus, ReceiptText, X } from "lucide-react";
+import { Check, KeyRound, ReceiptText, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { adminCreatePin, adminListPins, adminReviewPin, adminSavePinPackage, adminSetPinStatus } from "@/lib/pins.functions";
+import { adminListPins, adminReviewPin, adminSavePinPackage, adminSetPinStatus } from "@/lib/pins.functions";
 import { getReceiptUrl } from "@/lib/nexora.functions";
 
 const money = (value: number) => `₦${Number(value).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
@@ -19,7 +19,6 @@ export function AdminPins() {
   const list = useServerFn(adminListPins);
   const review = useServerFn(adminReviewPin);
   const savePackage = useServerFn(adminSavePinPackage);
-  const create = useServerFn(adminCreatePin);
   const status = useServerFn(adminSetPinStatus);
   const receipt = useServerFn(getReceiptUrl);
   const [data, setData] = useState<PinData | null>(null);
@@ -27,7 +26,6 @@ export function AdminPins() {
   const [form, setForm] = useState({ name: "", price: "", instructions: "", active: true });
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("pending");
-  const [customCode, setCustomCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ row: PinData["purchases"][number]; decision: "approved" | "rejected" } | null>(null);
   const [verified, setVerified] = useState(false);
@@ -82,10 +80,6 @@ export function AdminPins() {
     </section>
     <section className="space-y-4 border-t border-border pt-6">
       <h2 className="font-heading text-xl font-semibold">PIN inventory & usage</h2>
-      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void act(async () => { await create({ data: { code: customCode } }); setCustomCode(""); }, "Unique PIN created"); }}>
-        <Input aria-label="Custom PIN" placeholder="Custom PIN (optional)" value={customCode} onChange={(e) => setCustomCode(e.target.value)} />
-        <Button type="submit" disabled={busy}><Plus />Create PIN</Button>
-      </form>
       {data?.pins.map((pin) => <article className="flex flex-col justify-between gap-3 border-b border-border py-3 sm:flex-row sm:items-center" key={pin.id}>
         <div className="min-w-0"><p className="break-all font-mono text-sm">{pin.code}</p><p className="mt-1 break-all text-xs text-muted-foreground">{data.purchases.find((row) => row.id === pin.purchase_id)?.member?.email || "Unassigned"}{pin.used_at && ` · Used ${new Date(pin.used_at).toLocaleString()}`}</p></div>
         <label className="flex shrink-0 items-center gap-2 text-xs">Status<select aria-label={`Status for ${pin.code}`} className="h-9 rounded-lg border border-input bg-background px-2 text-foreground" value={pin.status} disabled={busy} onChange={(e) => { const value = e.target.value; if (value !== "available" && value !== "active" && value !== "disabled" && value !== "used") return; void act(() => status({ data: { id: pin.id, status: value } }), "PIN status saved"); }}>{(pin.purchase_id ? ["active", "disabled", "used"] : ["available", "disabled"]).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>

@@ -5,5 +5,5 @@ export const pinHistoryOptions = queryOptions({
   queryKey: ["pin-history"],
   queryFn: () => getPinHistory(),
   staleTime: 0,
-  refetchInterval: 8000,
+  refetchInterval: 2000,
 });

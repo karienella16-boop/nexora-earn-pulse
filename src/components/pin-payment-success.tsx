@@ -23,7 +23,7 @@ export function PinPaymentSuccess({ code, status, amount, confirmedAt, onReceipt
     </header>
     <section className="pin-success-code" aria-labelledby="success-pin-title">
       <h2 id="success-pin-title"><LockKeyhole />Your Nexora PIN</h2>
-      <div className="pin-success-code-row"><strong className="pin-success-value">{code}</strong><Button className="pin-copy-button" onClick={() => void copy()}><Copy />{copied ? "Copied" : "Copy"}</Button></div>
+      <div className="pin-success-code-row"><strong className="pin-success-value">{code}</strong><Button className="pin-copy-button" onClick={() => void copy()}><Copy />{copied ? "Copied" : "Copy PIN"}</Button></div>
       <span className={`pin-success-status ${status === "active" ? "is-active" : ""}`}><CircleCheck />{status === "active" ? "Active & Ready to Use" : status === "used" ? "Already Used" : "Inactive"}</span>
     </section>
     <section className="pin-success-details" aria-labelledby="success-details-title">

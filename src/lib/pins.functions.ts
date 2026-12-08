@@ -84,19 +84,6 @@ export const adminSavePinPackage = createServerFn({ method: "POST" }).middleware
   return { ok: true };
 });
 
-export const adminCreatePin = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ code: z.string().trim().max(80).default("") }).parse(data)).handler(async ({ context, data }) => {
-  await admin(context);
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const code = data.code.toUpperCase() || `NX-${crypto.randomUUID().replaceAll("-", "").toUpperCase()}`;
-  if (code.length < 6 || !/^[A-Z0-9-]+$/.test(code)) throw new Error("Use at least six letters, digits or hyphens for a PIN");
-  const { data: existingCode } = await supabaseAdmin.from("withdrawal_codes").select("id").ilike("code", code).maybeSingle();
-  if (existingCode) throw new Error("This PIN already exists as a Nexora Code");
-  const { data: pin, error } = await supabaseAdmin.from("purchase_pins").insert({ code, created_by: context.userId }).select("id").single();
-  if (error || !pin) throw new Error(error?.code === "23505" ? "This PIN already exists" : "Unable to create PIN");
-  await supabaseAdmin.from("audit_logs").insert({ admin_id: context.userId, action: "pin_created", target: pin.id });
-  return { ok: true };
-});
-
 export const adminSetPinStatus = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ id: z.string().uuid(), status: z.enum(["active", "disabled", "used", "available"]) }).parse(data)).handler(async ({ context, data }) => {
   await admin(context);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
