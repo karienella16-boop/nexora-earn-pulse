@@ -39,6 +39,7 @@ import {
   sendTestPush,
 } from "@/lib/push.functions";
 import { adminListCarPlans, adminUpdateCarPlan, adminListPromotions, adminSavePromotion, adminDeletePromotion } from "@/lib/chat.functions";
+import { AdminEarnManager } from "@/components/admin-earn";
 import { AdminLiveChat } from "@/components/admin-live-chat";
 import { AdminVideoTutorials } from "@/components/admin-video-tutorials";
 import { Video } from "lucide-react";
@@ -167,7 +168,7 @@ export function AdminPage({ section }: { section: string }) {
           {section === "withdrawals" && <AdminWithdrawals />}
           {(section === "withdrawal-codes" || section === "nexora-code") && <AdminCodes />}
           {section === "support" && <><AdminLiveChat /><AdminSupport /></>}
-          {section === "settings" && <><AdminPromotions /><AdminCarPlans /><AdminSettings /></>}
+          {section === "settings" && <><AdminEarnManager /><AdminPromotions /><AdminCarPlans /><AdminSettings /></>}
           {section === "audit-logs" && <AdminAudit />}
           {section === "notifications" && <AdminNotifications />}
           {section === "video-tutorials" && <AdminVideoTutorials />}

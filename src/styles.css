@@ -61,6 +61,8 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
   --color-info: var(--info);
   --font-heading: "Space Grotesk", sans-serif;
   --font-body: "DM Sans", sans-serif;
@@ -102,6 +104,8 @@
   --sidebar-ring: oklch(0.7 0.17 258);
   --success: oklch(0.72 0.2 145);
   --warning: oklch(0.78 0.17 78);
+  --gold: oklch(0.82 0.13 85);
+  --gold-foreground: oklch(0.2 0.03 80);
   --info: oklch(0.72 0.16 230);
 }
 
@@ -152,6 +156,7 @@
   .label-b { left: 82%; top: 28%; transform: rotate(38deg); }.label-c { left: 80%; top: 68%; transform: rotate(80deg); }.label-d { left: 23%; top: 72%; transform: rotate(-45deg); }.label-e { left: 18%; top: 30%; transform: rotate(-42deg); }
   @keyframes welcome-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .shadow-glow { box-shadow: 0 0 26px oklch(0.58 0.24 259 / 30%); }
+  .earn-hero { background: radial-gradient(120% 90% at 100% 0%, oklch(0.58 0.24 259 / 35%), transparent 60%), radial-gradient(80% 60% at 0% 100%, oklch(0.82 0.13 85 / 10%), transparent 60%), var(--color-card); box-shadow: 0 0 60px oklch(0.58 0.24 259 / 18%); }
 }
 
 @media (max-width: 640px) { .shell { width: min(100% - 2rem, 1180px); } }

@@ -235,12 +235,19 @@ export type Database = {
       car_plans: {
         Row: {
           active: boolean
+          brand: string | null
           category: string
+          collection: string | null
           created_at: string
           description: string | null
+          duration: string | null
           eligibility: string
           id: string
           image_key: string
+          image_url: string | null
+          is_featured: boolean
+          is_new: boolean
+          is_premium: boolean
           name: string
           price: number
           reward_amount: number
@@ -251,12 +258,19 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          brand?: string | null
           category?: string
+          collection?: string | null
           created_at?: string
           description?: string | null
+          duration?: string | null
           eligibility?: string
           id?: string
           image_key?: string
+          image_url?: string | null
+          is_featured?: boolean
+          is_new?: boolean
+          is_premium?: boolean
           name: string
           price: number
           reward_amount: number
@@ -266,12 +280,19 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          brand?: string | null
           category?: string
+          collection?: string | null
           created_at?: string
           description?: string | null
+          duration?: string | null
           eligibility?: string
           id?: string
           image_key?: string
+          image_url?: string | null
+          is_featured?: boolean
+          is_new?: boolean
+          is_premium?: boolean
           name?: string
           price?: number
           reward_amount?: number
@@ -622,6 +643,86 @@ export type Database = {
             columns: ["payment_method_id"]
             isOneToOne: false
             referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_collections: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          slug: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      plan_reviews: {
+        Row: {
+          avatar_url: string | null
+          car_plan_id: string | null
+          created_at: string
+          display_name: string
+          hidden: boolean
+          id: string
+          message: string
+          payment_id: string
+          rating: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          car_plan_id?: string | null
+          created_at?: string
+          display_name: string
+          hidden?: boolean
+          id?: string
+          message?: string
+          payment_id: string
+          rating: number
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          car_plan_id?: string | null
+          created_at?: string
+          display_name?: string
+          hidden?: boolean
+          id?: string
+          message?: string
+          payment_id?: string
+          rating?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_reviews_car_plan_id_fkey"
+            columns: ["car_plan_id"]
+            isOneToOne: false
+            referencedRelation: "car_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plan_reviews_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "payments"
             referencedColumns: ["id"]
           },
         ]
@@ -1156,6 +1257,13 @@ export type Database = {
         Returns: boolean
       }
       is_account_active: { Args: { _user_id: string }; Returns: boolean }
+      plan_review_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          average: number
+          total: number
+        }[]
+      }
       refund_wallet_withdrawal: {
         Args: { _amount: number; _user_id: string }
         Returns: undefined

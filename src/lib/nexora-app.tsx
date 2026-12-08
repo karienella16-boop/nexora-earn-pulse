@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { WithdrawalHistory } from "@/components/withdrawal-receipt";
+import { EarnMarketplace } from "@/components/earn-marketplace";
 import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, Video, WalletCards, X, Zap } from "lucide-react";
 import { InstallAppBanner } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
@@ -45,8 +46,8 @@ export const FIXED_DEPOSIT_AMOUNT = 6200;
 const carImages: Record<string, string> = { "car-1": car1, "car-2": car2, "car-3": car3, "car-4": car4, "car-5": car5, "car-6": car6, "promo-1": promo1, "promo-2": promo2, "promo-3": promo3, "promo-4": promo4 };
 const promoImagePool = [promo1, promo2, promo3, promo4, car1, car2, car3, car4, car5, car6];
 /** A plan's own image, or a distinct car photo for promotions without one. */
-function planImage(plan: { image_key: string }, index = 0) {
-  return carImages[plan.image_key] ?? promoImagePool[index % promoImagePool.length];
+function planImage(plan: { image_key: string }, index = 0): string {
+  return carImages[plan.image_key] ?? promoImagePool[index % promoImagePool.length] ?? car1;
 }
 /** Cheapest first; ties keep the admin's sort order. */
 function byPrice<T extends { price: number; sort_order?: number }>(list: T[]) {
@@ -564,7 +565,7 @@ function AppShell({ page }: { page: string }) {
           {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
-          {page === "earn" && <OrderCarPage plans={plans} methods={methods} payments={payments} />}
+          {page === "earn" && <OrderCarPage plans={plans} methods={methods} wallet={wallet} firstName={profile.first_name} />}
           {page === "withdraw" && <WithdrawPage wallet={wallet} codePrice={Number(settings["deposit_fixed_amount"] ?? FIXED_DEPOSIT_AMOUNT)} minWithdrawal={Number(settings["minimum_withdrawal"] ?? 20000)} payments={payments} methods={methods} feeAmount={Number(settings["withdrawal_fee_amount"] ?? 25000)} />}
           {page === "transactions" && <TransactionsPage transactions={transactions} payments={payments} />}
           {page === "portal" && <MemberPortal payments={payments} />}
@@ -982,7 +983,7 @@ function PromotionCards({ promos, onOrder }: { promos: CarPlan[]; onOrder: (p: C
   );
 }
 
-function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods: PaymentMethod[]; payments: Payment[] }) {
+function OrderCarPage({ plans, methods, wallet, firstName }: { plans: CarPlan[]; methods: PaymentMethod[]; wallet: Wallet; firstName: string }) {
   const [selected, setSelected] = useState<CarPlan | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
@@ -1131,52 +1132,10 @@ function OrderCarPage({ plans, methods, payments }: { plans: CarPlan[]; methods:
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="ORDER CAR" title="Order car" text="Choose a published plan. Promotional rewards are only applied after an administrator approves your payment, and no profit is guaranteed." />
+      <EarnMarketplace plans={plans} availableBalance={Number(wallet.available_balance)} firstName={firstName} avatarLetter={(firstName || "N").slice(0, 1).toUpperCase()} money={money} imageFor={planImage} onOrder={(p) => { setSelected(p); setConfirmed(false); window.scrollTo({ top: 0 }); }} />
       <p className="rounded-xl border border-border/70 bg-muted/30 p-4 text-xs leading-5 text-muted-foreground">
         Earn plan orders are a separate payment from your Nexora Code payment, and both are recorded separately. Ordering a plan never deducts from your existing wallet or withdrawal balance, and it is not required to release money you have already earned.
       </p>
-
-      
-
-
-      <SectionHeading title="Car plans" />
-      <div className="grid gap-4 md:grid-cols-2">
-        {cars.map((plan) => (
-          <article key={plan.id} className="surface overflow-hidden">
-            <img src={planImage(plan)} alt={plan.name} className="aspect-[16/10] w-full object-cover" loading="lazy" width={1024} height={640} />
-            <div className="p-6">
-              <h2 className="font-heading text-xl font-semibold">{plan.name}</h2>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <BalanceStat label="Plan price" value={money(plan.price)} />
-                <BalanceStat label="Promotional reward" value={money(plan.reward_amount)} />
-              </div>
-              <p className="mt-4 text-sm leading-6 text-muted-foreground">{plan.terms}</p>
-              <p className="mt-2 text-xs text-muted-foreground">Eligibility: {plan.eligibility}</p>
-              <Button className="mt-5 h-11 w-full" onClick={() => { setSelected(plan); setConfirmed(false); }}><Car />Order this plan</Button>
-            </div>
-          </article>
-        ))}
-        {!cars.length && <div className="surface p-8"><EmptyState icon={Car} title="No plans available" text="Car plans will appear here once they are published." /></div>}
-      </div>
-      {promos.length > 0 && (
-        <section id="promotions" className="space-y-3">
-          <SectionHeading title="Promotion Rewards" />
-          <PromotionCards promos={promos} onOrder={(p) => { setSelected(p); setConfirmed(false); window.scrollTo({ top: 0 }); }} />
-        </section>
-      )}
-      {payments.length > 0 && (
-        <section>
-          <SectionHeading title="Your plan payments" />
-          <div className="surface divide-y divide-border/70">
-            {payments.map((payment) => (
-              <div key={payment.id} className="flex items-center gap-3 px-5 py-4">
-                <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">Car plan payment</p><p className="mt-1 text-xs text-muted-foreground">{money(payment.amount)}{payment.rejection_reason ? ` · ${payment.rejection_reason}` : ""}</p></div>
-                <StatusChip status={payment.status} />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }
