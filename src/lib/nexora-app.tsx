@@ -9,7 +9,7 @@ import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-route
 import { toast } from "sonner";
 import { WithdrawalHistory } from "@/components/withdrawal-receipt";
 import { EarnMarketplace } from "@/components/earn-marketplace";
-import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Eye, EyeOff, Gift, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, TrendingUp, Trophy, UserRound, Users, Video, WalletCards, X, Zap } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bell, Car, Check, Copy, ChevronRight, CircleCheck, CircleHelp, Clock3, Eye, EyeOff, Gift, Headphones, History, Home, Landmark, LockKeyhole, LogOut, Mail, Menu, MessageCircle, Plus, ReceiptText, ScanLine, ShieldCheck, ShoppingCart, TrendingUp, Trophy, UserRound, Users, Video, WalletCards, X, Zap } from "lucide-react";
 import { InstallAppBanner } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -485,7 +485,7 @@ function AppShell({ page }: { page: string }) {
         supabase.from("transactions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
         supabase.from("payment_methods").select("*").eq("active", true),
         supabase.from("car_plans").select("*").eq("active", true).order("sort_order", { ascending: true }),
-        supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20),
+        supabase.from("payments").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
         supabase.from("settings").select("key, value"),
       ]);
       if (!active) return;
@@ -569,11 +569,11 @@ function AppShell({ page }: { page: string }) {
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button>
-              <div className="lg:hidden"><Logo compact /></div>
+              <div className="lg:hidden"><Logo compact={page !== "dashboard"} /></div>
               <p className="hidden text-sm font-medium text-muted-foreground lg:block">{titleFor(page)}</p>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
-              {page === "dashboard" && <Button asChild size="sm" className="text-[10px] sm:text-xs"><Link to="/video-tutorials"><Video />VIDEO TUTORIAL</Link></Button>}
+              {page === "dashboard" && <Button asChild size="sm" className="px-2.5 text-[10px] sm:px-4 sm:text-xs"><Link to="/video-tutorials" aria-label="Video tutorials"><Video /><span className="hidden sm:inline">VIDEO TUTORIAL</span></Link></Button>}
               <Link to="/support" className="icon-button hidden sm:inline-flex" aria-label="Support"><CircleHelp className="size-4" /></Link>
               <Link to="/notifications" className="icon-button" aria-label="Notifications"><Bell className="size-4" /></Link>
               <Link to="/profile" className="avatar">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link>
@@ -589,7 +589,7 @@ function AppShell({ page }: { page: string }) {
         <BalanceIncreasePopup />
         <main className="shell py-5 pb-24 sm:py-7 lg:pb-8">
           {page !== "dashboard" && !hideBack && <BackButton />}
-          {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
+          {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
           {page === "earn" && <OrderCarPage plans={plans} methods={methods} wallet={wallet} firstName={profile.first_name} />}
@@ -706,28 +706,36 @@ function BalanceIncreasePopup() {
 
 
 
-function Dashboard({ profile, wallet, transactions, payments }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[] }) {
+function Dashboard({ profile, wallet, transactions, payments, plans }: { profile: Profile; wallet: Wallet; transactions: Transaction[]; payments: Payment[]; plans: CarPlan[] }) {
   const [hidden, setHidden] = useState(false);
-  const [latestWithdrawal, setLatestWithdrawal] = useState<Withdrawal | null>(null);
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const latestPayment = payments[0];
+  const latestWithdrawal = withdrawals[0];
+  const latestTransaction = transactions[0];
+  const promotions = byPrice(plans.filter((plan) => plan.category === "promotion"));
+  const featuredPlan = plans.find((plan) => plan.is_featured && carImages[plan.image_key]) ?? plans.find((plan) => plan.category !== "promotion" && carImages[plan.image_key]) ?? promotions.find((plan) => plan.is_featured) ?? promotions[0] ?? plans[0];
+  const pendingRewards = payments
+    .filter((payment) => payment.kind === "car_plan" && ["pending", "under_review"].includes(payment.status))
+    .reduce((total, payment) => total + Number(payment.reward_amount ?? 0), 0);
+  const totalWithdrawals = withdrawals
+    .filter((withdrawal) => ["approved", "completed", "paid"].includes(withdrawal.status))
+    .reduce((total, withdrawal) => total + Number(withdrawal.amount), 0);
 
   useEffect(() => {
     let active = true;
-    const loadLatestWithdrawal = async () => {
+    const loadWithdrawals = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
       const { data } = await supabase
         .from("withdrawals")
         .select("*")
         .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (active) setLatestWithdrawal(data ?? null);
+        .order("created_at", { ascending: false });
+      if (active) setWithdrawals(data ?? []);
     };
-    void loadLatestWithdrawal();
-    const timer = window.setInterval(() => void loadLatestWithdrawal(), 8000);
-    const refreshOnFocus = () => void loadLatestWithdrawal();
+    void loadWithdrawals();
+    const timer = window.setInterval(() => void loadWithdrawals(), 8000);
+    const refreshOnFocus = () => void loadWithdrawals();
     window.addEventListener("focus", refreshOnFocus);
     return () => {
       active = false;
@@ -748,7 +756,7 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
   }, [unseenApproval?.id]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {celebrate && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-6 backdrop-blur-sm nx-pop-fade" role="status" aria-live="polite">
           <div className="surface nx-pop-in w-full max-w-xs rounded-2xl border-primary/40 p-7 text-center shadow-glow">
@@ -759,114 +767,153 @@ function Dashboard({ profile, wallet, transactions, payments }: { profile: Profi
         </div>
       )}
 
-      <section className="balance-card !p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Total Balance</p>
-            <p className="mt-1 font-heading text-2xl font-bold tracking-tight sm:text-3xl">{hidden ? `${currencySymbol()}••••••` : money(wallet.available_balance)}</p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{hidden ? "Balance hidden" : amountInWords(wallet.available_balance)}</p>
-          </div>
-          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>{hidden ? <Eye /> : <EyeOff />}</Button>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Available</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.available_balance)}</p></div>
-          <div className="rounded-xl bg-background/60 p-3"><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 font-heading text-base font-bold">{hidden ? `${currencySymbol()}••••` : money(wallet.pending_balance)}</p></div>
-        </div>
-        <div className="mt-5 grid grid-cols-5 gap-2">
-          <NexoraWarnAction />
-          <QuickAction to="/withdraw" icon={ArrowUpRight} label="Withdraw" />
-          <QuickAction to="/earn" icon={Zap} label="Earn" />
-          <QuickAction to="/transactions" icon={History} label="History" />
-          <QuickAction to="/support" icon={CircleHelp} label="Support" />
+      <section className="dashboard-welcome" aria-label={`Welcome back, ${profile.first_name || "Nexora member"}`}>
+        <img src={promo1} alt="Black Cadillac Escalade" className="dashboard-welcome-car" width={1024} height={640} />
+        <div className="dashboard-welcome-shade" />
+        <div className="relative z-10 max-w-[68%] py-1 sm:max-w-[55%]">
+          <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-4xl">Welcome Back! <span aria-hidden>👋</span></h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-lg">Your <span className="font-semibold text-primary">NEXORA</span> experience starts here.</p>
         </div>
       </section>
 
-
-
-
-      <LiveShowcase />
-
-      <Link to="/earn" className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#3B82F6] p-4 shadow-glow transition hover:brightness-110">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20"><Zap className="size-4 text-white" /></span>
-        <span className="min-w-0">
-          <span className="block font-heading text-base font-bold text-white">Earn Now</span>
-          <span className="mt-0.5 block truncate text-xs text-white/80">Order a car plan and earn promotional rewards</span>
-        </span>
-        <ChevronRight className="ml-auto size-5 shrink-0 text-white" />
-      </Link>
-
-      <Link to="/earn" className="surface flex items-start gap-3 p-4 transition hover:border-primary/50">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Gift className="size-4" /></span>
-        <span className="min-w-0">
-          <span className="block font-heading text-base font-bold">Discover New Income</span>
-          <span className="mt-1 block text-xs leading-5 text-muted-foreground">Complete eligible activities and promotional rewards may be available to you.</span>
-          <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">Explore Rewards <ArrowRight className="size-3.5" /></span>
-        </span>
-      </Link>
-
-      <section className="welcome-card !p-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-primary"><span>♛</span> Premium member</div>
-          <h2 className="mt-2 font-heading text-lg font-bold">Welcome back, {profile.first_name || "there"}!</h2>
-          <p className="mt-1 font-heading text-xl font-bold text-primary">{money(30000)} welcome bonus</p>
-          <p className="mt-2 max-w-md text-xs leading-5 text-muted-foreground">This is promotional credit, not cash. It is not guaranteed income, and can only be withdrawn once your eligible balance reaches {money(WITHDRAWAL_THRESHOLD)} and your account passes review.</p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button asChild size="sm" variant="secondary"><Link to="/terms">Read the terms</Link></Button>
+      <section className="dashboard-wallet-card" aria-label="Wallet balance">
+        <div className="flex items-center gap-4 px-1 sm:gap-6">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary sm:size-16"><WalletCards className="size-7 sm:size-9" /></span>
+          <span className="h-16 w-px shrink-0 bg-border/80 sm:h-20" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-muted-foreground sm:text-base">Available Balance</p>
+              <button type="button" className="grid size-8 shrink-0 place-items-center rounded-full text-foreground transition hover:bg-primary/10" aria-label={hidden ? "Show balance" : "Hide balance"} onClick={() => setHidden(!hidden)}>
+                {hidden ? <Eye className="size-5" /> : <EyeOff className="size-5" />}
+              </button>
+            </div>
+            <p className="mt-1 truncate font-heading text-3xl font-bold tracking-tight text-foreground sm:text-5xl">{hidden ? `${currencySymbol()}••••••` : money(wallet.available_balance)}</p>
+            <p className="mt-1 truncate text-[10px] text-muted-foreground sm:text-xs">{hidden ? "Balance hidden" : amountInWords(wallet.available_balance)}</p>
           </div>
         </div>
-        <img src={walletImage} alt="Nexora wallet" className="pointer-events-none absolute -bottom-10 -right-6 hidden w-40 opacity-80 sm:block" width={1024} height={1024} />
+
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Link to="/deposit" className="dashboard-wallet-button dashboard-add-funds"><Plus className="size-5" />Add Funds</Link>
+          <Link to="/withdraw" className="dashboard-wallet-button dashboard-withdraw"><Landmark className="size-5" />Withdraw</Link>
+        </div>
+
+        <div className="mt-5 grid grid-cols-3 border-t border-border/70 pt-4">
+          <DashboardWalletStat icon={Trophy} label="Total Rewards Received" value={money(wallet.promotional_balance)} tone="gold" />
+          <DashboardWalletStat icon={Clock3} label="Pending Rewards" value={money(pendingRewards)} />
+          <DashboardWalletStat icon={WalletCards} label="Total Withdrawals" value={money(totalWithdrawals)} />
+        </div>
+        <p className="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Pending rewards are not included in your available balance until approved and credited.</p>
       </section>
 
-      {latestPayment && (
-        <section className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="eyebrow">LATEST PAYMENT</p>
-            <h3 className="mt-2 font-heading text-lg font-semibold">{latestPayment.status === "approved" ? "Payment approved" : latestPayment.status === "rejected" ? "Payment rejected" : "Payment verification pending"}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{money(latestPayment.amount)}{latestPayment.rejection_reason ? ` · Reason: ${latestPayment.rejection_reason}` : ""}</p>
+      <section className="grid grid-cols-4 gap-2 sm:gap-3" aria-label="Quick actions">
+        <DashboardQuickAction to="/earn" icon={ShoppingCart} label="Place an Order" />
+        <DashboardQuickAction to="/wallet" icon={WalletCards} label="My Wallet" />
+        <DashboardQuickAction to="/transactions" icon={History} label="Transaction History" />
+        <DashboardQuickAction to="/support" icon={Headphones} label="Help & Support" />
+      </section>
+
+      {featuredPlan && (
+        <section className="dashboard-featured">
+          <img src={planImage(featuredPlan, Math.max(0, promotions.findIndex((plan) => plan.id === featuredPlan.id)))} alt={featuredPlan.name} className="dashboard-featured-car" width={1024} height={640} loading="lazy" />
+          <div className="dashboard-featured-shade" />
+          <div className="relative z-10 flex max-w-[72%] flex-col items-start sm:max-w-[58%]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 px-2.5 py-1 text-[10px] font-semibold text-gold sm:text-xs"><Gift className="size-3.5" />Featured Car Promotion</span>
+            <h2 className="mt-3 font-heading text-xl font-bold leading-tight sm:text-3xl">{featuredPlan.name}</h2>
+            <p className="mt-2 text-xs font-semibold text-gold sm:text-base">Order {money(featuredPlan.price)} · Reward {money(featuredPlan.reward_amount)}</p>
+            <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-muted-foreground sm:text-xs sm:leading-5">{featuredPlan.terms}</p>
+            <Button asChild size="sm" className="mt-4 shadow-glow"><Link to="/earn" hash={featuredPlan.category === "promotion" ? `promo-${featuredPlan.id}` : ""}>View Details <ArrowRight /></Link></Button>
           </div>
-          <StatusChip status={latestPayment.status} />
         </section>
       )}
 
-      {latestWithdrawal && (
-        <section className="surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" aria-live="polite">
-          <div>
-            <p className="eyebrow">LATEST WITHDRAWAL</p>
-            <h3 className="mt-2 font-heading text-lg font-semibold">
-              {latestWithdrawal.status === "approved" || latestWithdrawal.status === "completed" || latestWithdrawal.status === "paid"
-                ? "Withdrawal successful"
-                : latestWithdrawal.status === "rejected"
-                  ? "Withdrawal rejected"
-                  : "Withdrawal pending"}
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {money(latestWithdrawal.amount)} · {latestWithdrawal.reference}
-            </p>
-          </div>
-          <span className={`chip capitalize ${latestWithdrawal.status === "approved" || latestWithdrawal.status === "completed" || latestWithdrawal.status === "paid" ? "text-success" : latestWithdrawal.status === "rejected" ? "text-destructive" : "text-warning"}`}>
-            {latestWithdrawal.status === "approved" || latestWithdrawal.status === "completed" || latestWithdrawal.status === "paid"
-              ? "Successful"
-              : latestWithdrawal.status.replaceAll("_", " ")}
-          </span>
-        </section>
+      <section className="surface overflow-hidden">
+        <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+          <h2 className="flex items-center gap-2 font-heading text-base font-semibold"><History className="size-5 text-primary" />Recent Activity</h2>
+          <Link to="/transactions" className="flex items-center gap-1 text-xs font-medium text-primary">View All <ChevronRight className="size-4" /></Link>
+        </div>
+        {latestTransaction ? <DashboardActivity item={latestTransaction} /> : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your genuine wallet activity will appear here." />}
+      </section>
+
+      {(latestPayment || latestWithdrawal) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {latestPayment && (
+            <section className="surface flex items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="eyebrow">LATEST PAYMENT</p>
+                <h3 className="mt-2 text-sm font-semibold">{latestPayment.status === "approved" ? "Payment approved" : latestPayment.status === "rejected" ? "Payment rejected" : "Payment verification pending"}</h3>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{money(latestPayment.amount)}{latestPayment.rejection_reason ? ` · ${latestPayment.rejection_reason}` : ""}</p>
+              </div>
+              <StatusChip status={latestPayment.status} />
+            </section>
+          )}
+          {latestWithdrawal && (
+            <section className="surface flex items-center justify-between gap-3 p-4" aria-live="polite">
+              <div className="min-w-0">
+                <p className="eyebrow">LATEST WITHDRAWAL</p>
+                <h3 className="mt-2 text-sm font-semibold">{["approved", "completed", "paid"].includes(latestWithdrawal.status) ? "Withdrawal successful" : latestWithdrawal.status === "rejected" ? "Withdrawal rejected" : "Withdrawal pending"}</h3>
+                <p className="mt-1 truncate text-xs text-muted-foreground">{money(latestWithdrawal.amount)} · {latestWithdrawal.reference}</p>
+              </div>
+              <span className={`chip capitalize ${["approved", "completed", "paid"].includes(latestWithdrawal.status) ? "text-success" : latestWithdrawal.status === "rejected" ? "text-destructive" : "text-warning"}`}>
+                {["approved", "completed", "paid"].includes(latestWithdrawal.status) ? "Successful" : latestWithdrawal.status.replaceAll("_", " ")}
+              </span>
+            </section>
+          )}
+        </div>
       )}
 
-      <section>
-        <SectionHeading title="Earnings overview" />
-        <div className="scroll-row">
-          <Metric icon={Trophy} label="Total rewards" value={money(wallet.promotional_balance)} />
-          <Metric icon={TrendingUp} label="Available" value={money(wallet.available_balance)} />
-          <Metric icon={Zap} label="Pending" value={money(wallet.pending_balance)} />
-          <Metric icon={BadgeCheck} label="Withdrawable" value={money(wallet.withdrawable_balance)} />
-        </div>
-      </section>
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/50 px-4 py-2">
+        <NexoraWarnAction />
+        <Link to="/terms" className="text-xs text-muted-foreground hover:text-foreground">Wallet & reward terms <ArrowRight className="ml-1 inline size-3" /></Link>
+      </div>
+    </div>
+  );
+}
 
-      <section>
-        <SectionHeading title="Recent transactions" action={<Link className="text-sm text-primary" to="/transactions">See all</Link>} />
-        <div className="surface divide-y divide-border/70">
-          {transactions.length ? transactions.slice(0, 4).map((item) => <TransactionRow key={item.id} item={item} />) : <EmptyState icon={ReceiptText} title="No transactions yet" text="Your wallet history will appear here." />}
-        </div>
-      </section>
+function DashboardWalletStat({ icon: Icon, label, value, tone = "blue" }: { icon: typeof Trophy; label: string; value: string; tone?: "blue" | "gold" }) {
+  return (
+    <div className="min-w-0 border-r border-border/70 px-2 text-center last:border-r-0 sm:px-4">
+      <Icon className={`mx-auto size-5 ${tone === "gold" ? "text-gold" : "text-primary"}`} />
+      <p className="mt-2 min-h-8 text-[10px] leading-4 text-muted-foreground sm:text-xs">{label}</p>
+      <p className="mt-1 truncate font-heading text-sm font-bold sm:text-lg" title={value}>{value}</p>
+    </div>
+  );
+}
+
+function DashboardQuickAction({ to, icon: Icon, label }: { to: string; icon: typeof Plus; label: string }) {
+  return (
+    <Link to={to} className="dashboard-quick-action group">
+      <Icon className="size-6 text-primary sm:size-7" />
+      <span className="min-h-8 text-center text-[11px] font-medium leading-4 text-foreground sm:text-sm">{label}</span>
+      <ChevronRight className="absolute bottom-3 right-2 size-3.5 text-primary opacity-70 transition group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+
+function DashboardActivity({ item }: { item: Transaction }) {
+  const successful = ["approved", "completed", "paid", "success", "successful"].includes(item.status);
+  const debit = ["withdrawal", "withdrawal_fee"].includes(item.type);
+  const timestamp = new Intl.DateTimeFormat("en-NG", {
+    timeZone: "Africa/Lagos",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(item.created_at));
+  return (
+    <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
+      <span className={`grid size-10 shrink-0 place-items-center rounded-full ${successful ? "bg-success/10 text-success" : item.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}>
+        {successful ? <Check className="size-5" /> : <Clock3 className="size-5" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{item.description}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{timestamp} · Africa/Lagos</p>
+      </div>
+      <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+        <p className={`text-sm font-bold ${successful ? "text-success" : "text-foreground"}`}>{debit ? "−" : "+"}{money(item.amount)}</p>
+        <p className="text-xs capitalize text-muted-foreground">{item.status.replaceAll("_", " ")}</p>
+      </div>
     </div>
   );
 }
