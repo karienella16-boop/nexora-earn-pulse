@@ -1,3 +1,5 @@
+import { PinPaymentDetails } from "@/components/pin-payment-details";
+import pinIllustration from "@/assets/nexora-pin-illustration.png.asset.json";
 import { SecurityWarningDialog, playSecurityWarning } from "@/components/security-warning";
 import { LiveChat } from "@/components/live-chat";
 import { VideoTutorials } from "@/components/video-tutorials";
@@ -574,9 +576,9 @@ function AppShell({ page }: { page: string }) {
   return (
     <HideBackContext.Provider value={setHideBack}>
     <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
-    <div className={`min-h-screen bg-background ${page === "dashboard" ? "home-dashboard" : ""}`}>
-      <LiveFeed />
-      <InstallAppBanner />
+    <div className={`min-h-screen bg-background ${page === "dashboard" ? "home-dashboard" : page === "buy-pin" ? "buy-pin-page" : ""}`}>
+      {page !== "buy-pin" && <LiveFeed />}
+      {page !== "buy-pin" && <InstallAppBanner />}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
         <Logo />
         <p className="nav-label mt-8">Workspace</p>
@@ -591,7 +593,7 @@ function AppShell({ page }: { page: string }) {
         <Button variant="ghost" className="absolute bottom-5 left-4 justify-start" onClick={signOut}><LogOut />Sign out</Button>
       </aside>
       <div className="lg:pl-56">
-        <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
+        {page === "buy-pin" ? <header className="pin-header sticky top-0 z-20"><div className="pin-header-brand"><Button asChild variant="ghost" size="icon" className="pin-header-back"><Link to="/dashboard" aria-label="Back to dashboard"><ArrowLeft /></Link></Button><DashboardBrand /></div><Link to="/profile" className="avatar" aria-label="Your profile">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link></header> : <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
           <div className={`flex items-center justify-between px-4 sm:h-14 sm:px-6 ${page === "dashboard" ? "h-12" : "h-14"}`}>
             <div className="flex items-center gap-3">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu"><Menu /></Button>
@@ -605,7 +607,7 @@ function AppShell({ page }: { page: string }) {
               <Link to="/profile" className="avatar">{(profile.first_name || email || "A").slice(0, 1).toUpperCase()}</Link>
             </div>
           </div>
-        </header>
+        </header>}
         {menuOpen && (
           <div className="fixed inset-0 z-40 bg-background/95 p-6 lg:hidden">
             <div className="flex items-center justify-between"><Logo /><Button variant="ghost" size="icon" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X /></Button></div>
@@ -613,8 +615,8 @@ function AppShell({ page }: { page: string }) {
           </div>
         )}
         <BalanceIncreasePopup />
-        <main className={page === "dashboard" ? "dashboard-main py-3 pb-24 sm:py-7 lg:pb-8" : "shell py-5 pb-24 sm:py-7 lg:pb-8"}>
-          {page !== "dashboard" && !hideBack && <BackButton />}
+        <main className={page === "dashboard" ? "dashboard-main py-3 pb-24 sm:py-7 lg:pb-8" : page === "buy-pin" ? "pin-main" : "shell py-5 pb-24 sm:py-7 lg:pb-8"}>
+          {page !== "dashboard" && page !== "buy-pin" && !hideBack && <BackButton />}
           {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}
           {page === "video-tutorials" && <VideoTutorials firstName={profile.first_name} lastName={profile.last_name} email={email} />}
@@ -1242,7 +1244,8 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
   const queryClient = useQueryClient();
   const purchase = useServerFn(submitPinPurchase);
   const signReceipt = useServerFn(getReceiptUrl);
-  const [step, setStep] = useState<"amount" | "pay" | "done">("amount");
+  const [step, setStep] = useState<"pay" | "done">("pay");
+  const pay = usePayMode();
   const [method, setMethod] = useState<PaymentMethod | null>(methods[0] ?? null);
   const attempt = useRef<{ id: string; receipt: File | null; path: string }>({ id: "", receipt: null, path: "" });
   const [viewer, setViewer] = useState<{ url: string; pdf: boolean } | null>(null);
@@ -1295,41 +1298,10 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
         <Button asChild className="mt-6 h-12 w-full"><Link to="/dashboard">Back to dashboard <ArrowRight /></Link></Button>
       </div>
     </div> : <>
-      <PageHeader eyebrow="NEXORA PIN" title="Buy PIN" text="Your PIN serves as your Nexora Code and is issued only after payment confirmation. A separate approved order is still required for withdrawals. This purchase does not fund your wallet." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-        <div className="surface p-6">
-          <p className="field-label">{data.package.name}</p>
-          <p className="mt-3 font-heading text-4xl font-bold">{money(data.package.price)}</p>
-          <p className="mt-2 text-sm text-muted-foreground">This price is set by Nexora Earnings and cannot be changed by members.</p>
-          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-muted-foreground">{data.package.instructions}</p>
-          {!data.package.active && <p className="mt-3 text-sm text-warning">PIN purchases are currently unavailable.</p>}
-          {step === "amount" && <Button disabled={!data.package.active} className="mt-6 h-12 w-full" onClick={() => setStep("pay")}>Continue <ArrowRight /></Button>}
-        </div>
-        {step === "pay" && (
-          <div className="surface space-y-5 p-6">
-            <div>
-              <p className="field-label">Payment method</p>
-              {methods.length ? (
-                <div className="mt-2 space-y-3">
-                  {methods.map((item) => (
-                    <button type="button" key={item.id} onClick={() => setMethod(item)} className={`flex w-full items-center gap-3 rounded-xl border p-4 text-left ${method?.id === item.id ? "border-primary bg-primary/5" : "border-border"}`}>
-                      <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><Landmark /></span>
-                      <span className="flex-1"><span className="block text-sm font-semibold">{item.name}</span><span className="text-xs text-muted-foreground">{item.bank_name || "Configured payment account"}</span></span>
-                      {method?.id === item.id && <Check className="text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              ) : <p className="mt-2 text-sm text-muted-foreground">No active payment account is available right now.</p>}
-              {method && <div className="mt-4"><MethodDetails method={method} /></div>}
-            </div>
-            <div>
-              <p className="field-label">Payment receipt</p>
-              <ReceiptPicker receipt={receipt} onChange={setReceipt} />
-            </div>
-            <Button onClick={submit} disabled={busy || !data.package.active} size="lg" className="h-10 w-full">{busy ? "Submitting…" : "Submit payment"} <ArrowRight /></Button>
-          </div>
-        )}
-      </div>
+      <PinPaymentDetails amount={money(data.package.price)} illustration={pinIllustration.url} methods={methods} method={method}
+        onMethod={(id) => setMethod(methods.find((item) => item.id === id) ?? null)} receipt={receipt} onReceipt={setReceipt}
+        onSubmit={() => void submit()} busy={busy} active={data.package.active} instructions={data.package.instructions}
+        cryptoAddress={pay.crypto ? pay.address : null} />
     </>}
     {history}
     <Dialog open={Boolean(viewer)} onOpenChange={(open) => { if (!open) setViewer(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>PIN purchase receipt</DialogTitle><DialogDescription>Your uploaded payment receipt</DialogDescription></DialogHeader>{viewer?.pdf ? <iframe title="PIN purchase receipt" src={viewer.url} className="h-96 w-full" /> : viewer && <img src={viewer.url} alt="PIN purchase receipt" className="max-h-96 w-full object-contain" />}</DialogContent></Dialog>

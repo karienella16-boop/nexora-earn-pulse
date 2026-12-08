@@ -24,6 +24,7 @@
 - [x] Tighten the dashboard to the reference image's compact proportions, header, wallet, quick actions, featured car and recent activity; preserve real data and existing actions.
 - [x] Isolate Home Dashboard styling and verify original Add Funds layout and payment steps remain unchanged (phone/desktop navigation, Continue, and required-receipt checks).
 ## Buy PIN
+- [x] Match the uploaded Buy PIN payment design, open account details directly, and verify copy, receipt replacement and pending submission without changing other pages.
 - [x] Replace Add Funds wording and button icon without changing dashboard or payment-page proportions.
 - [x] Add private PIN purchases, unique issuance after approval, receipts and purchase history; preserve wallet balances.
 - [x] Add admin package price, PIN inventory, activation/usage and purchase review controls.

@@ -111,6 +111,114 @@
 
 /* Nexora is intentionally dark-first and does not expose a theme toggle. */
 
+/* Reference-driven Buy PIN theme: local tokens never resize other pages. */
+.buy-pin-page {
+  --pin-background: oklch(0.075 0.028 262);
+  --pin-panel: oklch(0.13 0.055 263);
+  --pin-panel-bright: oklch(0.22 0.12 263);
+  --pin-border: oklch(0.43 0.19 263);
+  --pin-electric: oklch(0.59 0.26 263);
+  --pin-cyan: oklch(0.7 0.19 240);
+  --pin-yellow: oklch(0.91 0.18 98);
+  --pin-text: var(--foreground);
+  --pin-muted: oklch(0.79 0.025 263);
+  --pin-gradient: linear-gradient(135deg, var(--pin-panel), var(--pin-background));
+  --pin-button-gradient: linear-gradient(180deg, var(--pin-cyan), var(--pin-electric) 45%);
+  --pin-glow: 0 0 16px color-mix(in oklch, var(--pin-electric) 20%, transparent);
+  background: var(--pin-background);
+}
+.buy-pin-page .pin-main { width: min(100% - 24px, 720px); margin: auto; padding: 12px 0 100px; }
+.buy-pin-page .pin-header { height: 49px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--pin-border); background: var(--pin-background); }
+.buy-pin-page .pin-header-brand { display: flex; align-items: center; gap: 13px; }
+.buy-pin-page .pin-header .avatar { width: 33px; height: 33px; font-size: 17px; }
+.buy-pin-page .pin-header-back { border: 1px solid var(--border); border-radius: 6px; width: 29px; height: 29px; }
+.buy-pin-page .pin-payment-form { display: flex; flex-direction: column; gap: 9px; color: var(--pin-text); }
+.buy-pin-page .pin-banner { position: relative; display: flex; align-items: center; min-height: 96px; overflow: hidden; border: 1px solid var(--pin-border); border-radius: 17px; background: var(--pin-gradient); }
+.buy-pin-page .pin-banner-copy { position: relative; z-index: 1; width: 65%; padding: 14px 16px; }
+.buy-pin-page .pin-banner h1 { font-size: 27px; line-height: 1.15; font-weight: 750; }
+.buy-pin-page .pin-banner p { margin-top: 6px; font-size: 11px; line-height: 1.4; color: var(--pin-muted); }
+.buy-pin-page .pin-illustration { position: absolute; right: -10px; top: 0; width: 44%; height: 100%; object-fit: cover; mix-blend-mode: screen; }
+.buy-pin-page .pin-amount { display: flex; align-items: center; gap: 12px; min-height: 62px; border: 1px solid var(--pin-cyan); border-radius: 17px; padding: 10px 12px; background: var(--pin-gradient); box-shadow: var(--pin-glow); }
+.buy-pin-page .pin-icon { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px; background: var(--pin-panel-bright); color: var(--pin-cyan); }
+.buy-pin-page .pin-icon svg { width: 23px; height: 23px; }
+.buy-pin-page .pin-amount > .pin-icon { width: 39px; height: 39px; }
+.buy-pin-page .pin-amount-copy { flex: 1; min-width: 0; border-left: 1px solid var(--pin-border); padding-left: 12px; }
+.buy-pin-page .pin-amount-copy p { color: var(--pin-muted); font-size: 12px; }
+.buy-pin-page .pin-amount-copy strong { display: block; color: var(--pin-yellow); font-size: 23px; line-height: 1.2; overflow-wrap: anywhere; }
+.buy-pin-page .pin-purchase-badge { display: flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 5px 7px; border: 1px solid color-mix(in oklch, var(--pin-yellow) 45%, transparent); border-radius: 14px; color: var(--pin-yellow); background: color-mix(in oklch, var(--pin-yellow) 12%, var(--pin-background)); font-size: 9px; font-weight: 600; }
+.buy-pin-page .pin-purchase-badge svg { width: 13px; height: 13px; }
+.buy-pin-page .pin-account, .buy-pin-page .pin-instructions { border: 1px solid var(--pin-border); border-radius: 17px; padding: 10px 16px; background: var(--pin-gradient); }
+.buy-pin-page .pin-section-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+.buy-pin-page .pin-section-heading > svg { width: 21px; height: 21px; color: var(--pin-cyan); flex-shrink: 0; }
+.buy-pin-page .pin-section-heading h2 { font-size: 15px; font-weight: 700; }
+.buy-pin-page .pin-heading-shield { margin-left: auto; }
+.buy-pin-page .pin-account-fields { display: grid; gap: 4px; }
+.buy-pin-page .pin-account-row { display: flex; align-items: center; gap: 12px; min-height: 43px; border: 1px solid color-mix(in oklch, var(--pin-border) 40%, transparent); border-radius: 11px; padding: 5px 8px; background: var(--pin-gradient); }
+.buy-pin-page .pin-account-row > div { min-width: 0; flex: 1; }
+.buy-pin-page .pin-account-row p { color: var(--pin-muted); font-size: 11px; }
+.buy-pin-page .pin-account-row strong { display: block; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.buy-pin-page .pin-account-number { min-height: 59px; border-color: var(--pin-cyan); box-shadow: inset var(--pin-glow); }
+.buy-pin-page .pin-account-number strong { font-size: 21px; font-weight: 750; }
+.buy-pin-page .pin-copy-button { height: 33px; border-radius: 10px; padding: 0 9px; font-size: 12px; background: var(--pin-button-gradient); color: var(--primary-foreground); }
+.buy-pin-page .pin-copy-button svg { width: 17px; height: 17px; }
+.buy-pin-page .pin-account-note { font-size: 11px; line-height: 1.5; margin-top: 8px; color: var(--pin-muted); }
+.buy-pin-page .pin-instructions ol { display: grid; gap: 4px; }
+.buy-pin-page .pin-instructions li { display: flex; align-items: flex-start; gap: 9px; color: var(--pin-muted); font-size: 11px; line-height: 1.55; }
+.buy-pin-page .pin-instructions li > span { display: grid; place-items: center; flex-shrink: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--pin-button-gradient); color: var(--primary-foreground); font-weight: 600; }
+.buy-pin-page .pin-instructions strong { color: var(--pin-yellow); }
+.buy-pin-page .pin-receipt-picker { position: relative; display: flex; min-height: 80px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1px dashed var(--pin-cyan); border-radius: 16px; margin: 0 5px; padding: 8px 12px; background: var(--pin-panel); cursor: pointer; }
+.buy-pin-page .pin-receipt-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.buy-pin-page .pin-receipt-picker:focus-within { outline: 2px solid var(--pin-cyan); outline-offset: 2px; }
+.buy-pin-page .pin-receipt-picker > strong { font-size: 13px; }
+.buy-pin-page .pin-receipt-picker > span:last-child { font-size: 11px; color: var(--pin-muted); }
+.buy-pin-page .pin-selected-receipt { display: flex; width: 100%; align-items: center; gap: 12px; }
+.buy-pin-page .pin-selected-receipt > img { width: 65px; height: 70px; border-radius: 5px; object-fit: contain; background: var(--pin-background); }
+.buy-pin-page .pin-selected-receipt > svg { width: 35px; height: 35px; color: var(--pin-cyan); }
+.buy-pin-page .pin-selected-receipt > div { min-width: 0; }
+.buy-pin-page .pin-selected-receipt strong { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.buy-pin-page .pin-selected-receipt span, .buy-pin-page .pin-pdf-preview { font-size: 11px; color: var(--pin-muted); }
+.buy-pin-page .pin-pdf-preview { text-decoration: underline; }
+.buy-pin-page .pin-paid-button { width: calc(100% - 6px); margin: 0 auto; min-height: 41px; border-radius: 16px; background: var(--pin-button-gradient); color: var(--primary-foreground); font-size: 20px; font-weight: 700; box-shadow: var(--pin-glow); }
+.buy-pin-page .pin-paid-button svg { width: 25px; height: 25px; }
+.buy-pin-page .pin-security { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 30px; margin: 0 3px; border: 1px solid var(--pin-border); border-radius: 16px; font-size: 11px; color: var(--pin-muted); background: var(--pin-gradient); }
+.buy-pin-page .pin-security svg { width: 21px; height: 21px; color: var(--success); }
+.buy-pin-page .pin-purchase-terms { font-size: 11px; color: var(--pin-muted); padding: 5px 8px; }
+.buy-pin-page .pin-purchase-terms summary { cursor: pointer; }
+.buy-pin-page .pin-purchase-terms p { margin-top: 8px; line-height: 1.6; white-space: pre-line; }
+.buy-pin-page .pin-unavailable { font-size: 12px; color: var(--warning); padding: 8px 0; }
+.buy-pin-page .pin-method-picker { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11px; color: var(--pin-muted); }
+.buy-pin-page .pin-method-picker select { min-width: 0; flex: 1; border: 1px solid var(--pin-border); border-radius: 6px; background: var(--pin-panel); padding: 6px; color: var(--pin-text); }
+.buy-pin-page .pin-crypto-address { flex-wrap: wrap; }
+.buy-pin-page .pin-crypto-address strong { font-size: 13px; word-break: break-all; }
+@media (min-width: 640px) {
+  .buy-pin-page .pin-main { padding-top: 22px; }
+  .buy-pin-page .pin-header { height: 65px; padding-inline: 28px; }
+  .buy-pin-page .pin-payment-form { gap: 16px; }
+  .buy-pin-page .pin-banner { min-height: 166px; }
+  .buy-pin-page .pin-banner-copy { padding: 24px 28px; }
+  .buy-pin-page .pin-banner h1 { font-size: 40px; }
+  .buy-pin-page .pin-banner p { font-size: 17px; }
+  .buy-pin-page .pin-amount { padding: 18px 24px; gap: 22px; }
+  .buy-pin-page .pin-amount-copy p { font-size: 18px; }
+  .buy-pin-page .pin-amount-copy strong { font-size: 34px; }
+  .buy-pin-page .pin-purchase-badge { font-size: 14px; padding: 8px 14px; }
+  .buy-pin-page .pin-account, .buy-pin-page .pin-instructions { padding: 18px 28px; }
+  .buy-pin-page .pin-section-heading h2 { font-size: 22px; }
+  .buy-pin-page .pin-account-fields { gap: 7px; }
+  .buy-pin-page .pin-account-row { min-height: 68px; padding: 10px 14px; }
+  .buy-pin-page .pin-account-row p { font-size: 16px; }
+  .buy-pin-page .pin-account-row strong { font-size: 21px; }
+  .buy-pin-page .pin-account-number strong { font-size: 32px; }
+  .buy-pin-page .pin-copy-button { height: 46px; padding-inline: 18px; font-size: 17px; }
+  .buy-pin-page .pin-instructions li { font-size: 16px; gap: 14px; }
+  .buy-pin-page .pin-instructions li > span { width: 24px; height: 24px; }
+  .buy-pin-page .pin-receipt-picker { min-height: 124px; }
+  .buy-pin-page .pin-receipt-picker > strong { font-size: 20px; }
+  .buy-pin-page .pin-receipt-picker > span:last-child { font-size: 16px; }
+  .buy-pin-page .pin-paid-button { min-height: 64px; font-size: 28px; }
+  .buy-pin-page .pin-security { min-height: 43px; font-size: 15px; }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

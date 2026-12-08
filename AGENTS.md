@@ -17,3 +17,4 @@
 - Plan reviews (`plan_reviews`) are inserted only by a server function that checks the member's own approved car-plan payment, one per payment; admins hide text but `plan_review_stats` still counts every rating so moderation never changes genuine scores.
 - Scope dashboard selectors beneath `.home-dashboard` and use a separate `.dashboard-main` container; shared `.shell` and payment-page controls must not inherit dashboard sizing.
 - PIN purchases use `pin_packages`, `pin_purchases`, and `purchase_pins`; service-only transactions issue one private PIN after approval, count it as Nexora Code payment (never as an order), and atomically consume it with a withdrawal/debit; purchases never credit wallets and legacy records remain intact.
+- Keep Buy PIN presentation in its own payment-details component and scope its layout tokens/selectors to `.buy-pin-page`; this isolates reference-driven payment styling from the dashboard and other pages.
