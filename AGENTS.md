@@ -24,3 +24,4 @@
 
 - Serialize PIN purchase creation and approval per member in the database; Buy PIN prioritizes approved then pending history, and Overview reuses the existing review controls inside a dialog to preserve its layout.
 - Share authenticated receipt previews between PIN and other admin payment cards; resolve each exact receipt path independently so presentation never mixes members or changes review handlers.
+- Keep payment review cards receipt-first with compact spacing and bounded, uncropped previews; preserve all details and touch-friendly review controls without resizing unrelated admin pages.

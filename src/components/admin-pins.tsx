@@ -63,17 +63,17 @@ export function AdminPins({ purchasesOnly = false }: { purchasesOnly?: boolean }
         <Button disabled={busy || !data} type="submit" className="sm:justify-self-end"><Check />Save package</Button>
       </form>
     </section>}
-    <section className="space-y-4">
-      <h2 className="font-heading text-xl font-semibold">{purchasesOnly ? "Nexora PIN payments" : "PIN purchases"}</h2>
+    <section className="space-y-3">
+      <h2 className="font-heading text-lg font-semibold">{purchasesOnly ? "Nexora PIN payments" : "PIN purchases"}</h2>
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" className="capitalize" variant={item === filter ? "default" : "outline"} onClick={() => setFilter(item)}>{item}</Button>)}</div>
       <Input aria-label="Search PIN purchases" placeholder="Search user email, name or reference" value={search} onChange={(e) => setSearch(e.target.value)} />
       {rows.map((row) => {
         const pin = data?.pins.find((item) => item.purchase_id === row.id);
-        return <article key={row.id} className="surface flex flex-col gap-4 p-4">
+        return <article key={row.id} className="surface flex flex-col gap-3 p-3">
           <AdminPaymentReceipt path={row.receipt_path} onOpen={() => void openReceipt(row.receipt_path)} />
           <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-heading text-base font-semibold">{row.member?.name || "Member"}</h3><p className="text-xs text-muted-foreground">{row.package_name} · Nexora PIN payment</p></div><span className="chip capitalize">{row.status}</span></div>
-          <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+          <dl className="grid gap-x-3 gap-y-1 text-xs leading-5 sm:grid-cols-2">
             <div className="flex gap-2"><dt className="text-muted-foreground">Phone:</dt><dd className="break-all font-medium">{row.member?.phone || "—"}</dd></div>
             <div className="flex gap-2"><dt className="text-muted-foreground">Email:</dt><dd className="break-all font-medium">{row.member?.email || "—"}</dd></div>
             <div className="flex gap-2"><dt className="text-muted-foreground">Amount:</dt><dd className="font-semibold text-primary">{money(row.amount)}</dd></div>
@@ -84,7 +84,7 @@ export function AdminPins({ purchasesOnly = false }: { purchasesOnly?: boolean }
           {row.rejection_reason && <p className="text-sm text-destructive">{row.rejection_reason}</p>}
           {row.status === "pending" && <div className="space-y-2 pt-1">
             <Input aria-label={`Rejection reason for ${row.reference}`} placeholder="Rejection reason (shown to member)" className="h-10" value={reasons[row.id] ?? ""} onChange={(event) => setReasons({ ...reasons, [row.id]: event.target.value })} />
-            <div className="flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => { setVerified(false); setReason(reasons[row.id] ?? ""); setConfirm({ row, decision: "approved" }); }}><Check />Approve</Button><Button variant="destructive" className="flex-1" disabled={busy} onClick={() => { setVerified(false); setReason(reasons[row.id] ?? ""); setConfirm({ row, decision: "rejected" }); }}><X />Reject</Button></div>
+            <div className="flex gap-2"><Button className="h-11 flex-1" disabled={busy} onClick={() => { setVerified(false); setReason(reasons[row.id] ?? ""); setConfirm({ row, decision: "approved" }); }}><Check />Approve</Button><Button variant="destructive" className="h-11 flex-1" disabled={busy} onClick={() => { setVerified(false); setReason(reasons[row.id] ?? ""); setConfirm({ row, decision: "rejected" }); }}><X />Reject</Button></div>
           </div>}
           <Button variant="outline" size="sm" onClick={() => void openReceipt(row.receipt_path)}><ReceiptText />View receipt</Button>
           </div>

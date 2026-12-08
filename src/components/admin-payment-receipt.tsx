@@ -18,7 +18,7 @@ export function AdminPaymentReceipt({ path, onOpen }: { path: string | null; onO
     }
     return () => { alive = false; };
   }, [path, receipt, retry]);
-  const frame = "h-80 w-full overflow-hidden rounded-xl border border-border/70 bg-card";
+  const frame = "h-48 w-full overflow-hidden rounded-lg border border-border/70 bg-card sm:h-56";
   if (!path || error || !url) return <div className={`${frame} grid place-content-center gap-3 text-center text-sm text-muted-foreground`}>
     <p>{!path ? "No receipt" : error ? "Unable to load receipt" : "Loading receipt…"}</p>
     {path && error && <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>Retry receipt</Button>}
