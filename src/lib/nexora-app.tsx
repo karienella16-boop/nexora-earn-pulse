@@ -1,4 +1,6 @@
 import { PinPaymentDetails } from "@/components/pin-payment-details";
+import { PinPaymentSuccess } from "@/components/pin-payment-success";
+import { confirmedPurchasePin } from "@/lib/pin-confirmation";
 import { promotionLayout } from "@/lib/promotion-layout";
 import pinIllustration from "@/assets/nexora-pin-illustration.png.asset.json";
 import { SecurityWarningDialog, playSecurityWarning } from "@/components/security-warning";
@@ -1217,6 +1219,11 @@ function OrderCarPage({ plans, methods, wallet, firstName, onPaymentView }: { pl
 
 function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
   const { data } = useSuspenseQuery(pinHistoryOptions);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const selectedPurchaseId = (location.search as { purchase?: string }).purchase;
+  const selectedPurchase = data.purchases.find((item) => item.id === selectedPurchaseId);
+  const confirmedPin = confirmedPurchasePin(selectedPurchase, data.pins);
   const queryClient = useQueryClient();
   const purchase = useServerFn(submitPinPurchase);
   const signReceipt = useServerFn(getReceiptUrl);
@@ -1242,11 +1249,17 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
       await purchase({ data: { id: attempt.current.id, paymentMethodId: method.id, expectedPrice: data.package.price, receiptPath: attempt.current.path } });
       await queryClient.invalidateQueries({ queryKey: pinHistoryOptions.queryKey });
       setStep("done");
+      await navigate({ to: "/buy-pin", search: { purchase: attempt.current.id } });
       toast.success("PIN purchase saved. Your payment is pending administrator confirmation.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Payment could not be submitted");
     }
     setBusy(false);
+  };
+
+  const openReceipt = async (path: string) => {
+    try { const result = await signReceipt({ data: { path } }); setViewer({ url: result.url, pdf: /\.pdf$/i.test(path) }); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Unable to open receipt"); }
   };
 
   const history = <section className="space-y-3 border-t border-border pt-5">
@@ -1260,13 +1273,13 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
         {pin && item.status === "approved" && <div className="rounded-lg border border-border bg-muted/40 p-3"><p className="break-all font-mono text-sm">{pin.code}</p><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="text-xs capitalize text-muted-foreground">{pin.status}</span><Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(pin.code); toast.success("PIN copied"); } catch { toast.error("Unable to copy. Select your PIN to copy it."); } }}><Copy />Copy PIN</Button>{pin.status === "active" && <Button asChild size="sm"><Link to="/nexora-code"><KeyRound />Use Nexora Code</Link></Button>}</div></div>}
         {item.status === "pending" && <p className="text-xs text-muted-foreground">Your PIN will be issued after payment confirmation.</p>}
         {item.rejection_reason && <p className="text-xs text-destructive">{item.rejection_reason}</p>}
-        <Button size="sm" variant="outline" onClick={async () => { try { const result = await signReceipt({ data: { path: item.receipt_path } }); setViewer({ url: result.url, pdf: /\.pdf$/i.test(item.receipt_path) }); } catch (e) { toast.error(e instanceof Error ? e.message : "Unable to open receipt"); } }}><ReceiptText />View receipt</Button>
+        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => void openReceipt(item.receipt_path)}><ReceiptText />View receipt</Button>{confirmedPurchasePin(item, data.pins) && <Button size="sm" onClick={() => void navigate({ to: "/buy-pin", search: { purchase: item.id } })}><CircleCheck />View confirmation</Button>}</div>
       </article>;
     }) : <p className="py-3 text-sm text-muted-foreground">No PIN purchases yet.</p>}
   </section>;
 
   return <div className="space-y-5">
-    {step === "done" ? <div className="mx-auto max-w-lg">
+    {selectedPurchase && confirmedPin && selectedPurchase.reviewed_at ? <PinPaymentSuccess key={selectedPurchase.id} code={confirmedPin.code} status={confirmedPin.status} amount={money(selectedPurchase.amount)} confirmedAt={selectedPurchase.reviewed_at} onReceipt={() => void openReceipt(selectedPurchase.receipt_path)} onBack={() => { setStep("pay"); void navigate({ to: "/buy-pin", search: {} }); }} /> : selectedPurchase?.status === "rejected" ? <div className="surface p-8 text-center"><X className="mx-auto size-12 text-destructive" /><h1 className="mt-4 font-heading text-2xl font-bold">Payment rejected</h1><p className="mt-3 text-sm text-muted-foreground">{selectedPurchase.rejection_reason || "An administrator could not confirm this payment. No active PIN has been issued."}</p><Button className="mt-5" onClick={() => { setStep("pay"); attempt.current = { id: "", receipt: null, path: "" }; setReceipt(null); void navigate({ to: "/buy-pin", search: {} }); }}>Back to Buy PIN</Button></div> : step === "done" || selectedPurchase ? <div className="mx-auto max-w-lg">
       <div className="surface p-8 text-center">
         <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-warning/10 text-warning"><ReceiptText /></span>
         <h1 className="mt-5 font-heading text-2xl font-bold">Payment verification pending</h1>
@@ -1279,7 +1292,7 @@ function BuyPinPage({ methods }: { methods: PaymentMethod[] }) {
         onSubmit={() => void submit()} busy={busy} active={data.package.active} instructions={data.package.instructions}
         cryptoAddress={pay.crypto ? pay.address : null} />
     </>}
-    {history}
+    {!confirmedPin && history}
     <Dialog open={Boolean(viewer)} onOpenChange={(open) => { if (!open) setViewer(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>PIN purchase receipt</DialogTitle><DialogDescription>Your uploaded payment receipt</DialogDescription></DialogHeader>{viewer?.pdf ? <iframe title="PIN purchase receipt" src={viewer.url} className="h-96 w-full" /> : viewer && <img src={viewer.url} alt="PIN purchase receipt" className="max-h-96 w-full object-contain" />}</DialogContent></Dialog>
   </div>;
 }

@@ -20,3 +20,4 @@
 - Reuse the Buy PIN payment-details component and `.buy-pin-page` scoped theme for confirmed car-order payments with an order-specific name/terms variant; keep submission handlers separate so presentation never mixes PIN and order transactions.
 - Plan-image reads require an active authenticated member and an active plan referencing the exact object, or a server-checked admin role; anonymous and unlinked-image access must stay denied while member signed-image playback remains available.
 - Keep promotion tier labels and ordering in a browser-safe presentation helper; pass original plan records to checkout so layout changes never modify prices, rewards or order identifiers.
+- PIN confirmation reads the selected purchase from authenticated history and requires an approved, reviewed purchase plus its assigned PIN; URL parameters only select records and never grant access or change status.

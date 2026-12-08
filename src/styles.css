@@ -219,6 +219,58 @@
   .buy-pin-page .pin-security { min-height: 43px; font-size: 15px; }
 }
 
+.buy-pin-page .pin-success { --success-glow: 0 0 32px color-mix(in oklch, var(--success) 55%, transparent); display: grid; gap: 14px; }
+.buy-pin-page .pin-success-back { justify-self: start; border-color: var(--pin-border); }
+.buy-pin-page .pin-success-intro { position: relative; text-align: center; padding: 4px 4px 12px; overflow: hidden; }
+.buy-pin-page .pin-success-check { display: grid; place-items: center; width: 84px; height: 84px; margin: 0 auto 18px; border: 3px solid var(--foreground); border-radius: 50%; background: var(--success); color: var(--primary-foreground); box-shadow: var(--success-glow); animation: pin-check-in .6s ease-out; }
+.buy-pin-page .pin-success-check svg { width: 52px; height: 52px; stroke-width: 4; }
+.buy-pin-page .pin-success-intro h1 { font-size: 27px; line-height: 1.2; font-weight: 750; }
+.buy-pin-page .pin-success-intro p { margin-top: 10px; font-size: 14px; line-height: 1.6; }
+.buy-pin-page .pin-success-code, .buy-pin-page .pin-success-details { border: 1px solid var(--pin-cyan); border-radius: 17px; padding: 18px 16px; background: var(--pin-gradient); box-shadow: var(--pin-glow); min-width: 0; }
+.buy-pin-page .pin-success h2 { display: flex; align-items: center; gap: 10px; color: var(--pin-cyan); font-size: 18px; font-weight: 700; }
+.buy-pin-page .pin-success h2 svg { width: 25px; height: 25px; flex-shrink: 0; }
+.buy-pin-page .pin-success-code-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 10px; margin-top: 12px; }
+.buy-pin-page .pin-success-code-row .pin-copy-button { justify-self: end; }
+.buy-pin-page .pin-success-value { display: block; min-width: 0; font-size: 25px; line-height: 1.35; font-weight: 750; padding: 10px; border: 1px solid var(--pin-cyan); border-radius: 8px; box-shadow: var(--pin-glow); overflow-wrap: anywhere; user-select: all; }
+.buy-pin-page .pin-success-status { display: flex; align-items: center; justify-content: center; gap: 6px; width: fit-content; margin: 14px auto 0; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px; background: var(--muted); color: var(--muted-foreground); }
+.buy-pin-page .pin-success-status.is-active { background: color-mix(in oklch, var(--success) 20%, var(--pin-background)); color: var(--success); }
+.buy-pin-page .pin-success-status svg { width: 21px; height: 21px; }
+.buy-pin-page .pin-success-details dl { margin-top: 10px; }
+.buy-pin-page .pin-success-details dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--pin-border); font-size: 12px; }
+.buy-pin-page .pin-success-details dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.buy-pin-page .pin-success-amount { font-size: 19px; color: var(--pin-yellow); }
+.buy-pin-page .pin-success-confirmed { display: flex; justify-content: flex-end; align-items: center; gap: 5px; color: var(--success); }
+.buy-pin-page .pin-success-confirmed svg { width: 18px; height: 18px; }
+.buy-pin-page .pin-success-notice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; border: 1px solid var(--pin-border); border-radius: 16px; padding: 12px 16px; background: var(--pin-gradient); font-size: 12px; }
+.buy-pin-page .pin-success-notice svg { width: 28px; height: 28px; color: var(--pin-cyan); }
+.buy-pin-page .pin-success-actions { display: grid; gap: 12px; }
+.buy-pin-page .pin-success-actions .pin-paid-button { font-size: 18px; min-height: 48px; }
+.buy-pin-page .pin-success-receipt { border: 1px solid var(--pin-cyan); border-radius: 16px; min-height: 45px; font-size: 17px; background: var(--pin-gradient); }
+.buy-pin-page .pin-success-confetti { position: absolute; inset: 0; pointer-events: none; }
+.buy-pin-page .pin-success-confetti i { position: absolute; width: 6px; height: 10px; background: var(--pin-cyan); left: 8%; top: 18%; animation: pin-confetti 2.5s ease-out both; }
+.buy-pin-page .pin-success-confetti i:nth-child(2n) { background: var(--pin-yellow); }
+.buy-pin-page .pin-success-confetti i:nth-child(3n) { left: 88%; top: 25%; animation-delay: .1s; }
+.buy-pin-page .pin-success-confetti i:nth-child(3n + 1) { left: 18%; top: 52%; animation-delay: .2s; }
+.buy-pin-page .pin-success-confetti i:nth-child(4n) { left: 75%; top: 8%; animation-delay: .3s; }
+.buy-pin-page .pin-success-confetti i:nth-child(5n) { left: 40%; top: 5%; animation-delay: .4s; }
+@keyframes pin-check-in { from { transform: scale(.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pin-confetti { from { opacity: 0; transform: translateY(-15px) rotate(0); } 20% { opacity: 1; } to { opacity: 0; transform: translateY(85px) rotate(180deg); } }
+@media (min-width: 640px) {
+  .buy-pin-page .pin-success { gap: 20px; }
+  .buy-pin-page .pin-success-check { width: 110px; height: 110px; }
+  .buy-pin-page .pin-success-intro h1 { font-size: 40px; }
+  .buy-pin-page .pin-success-intro p { font-size: 20px; }
+  .buy-pin-page .pin-success-code, .buy-pin-page .pin-success-details { padding: 22px 28px; }
+  .buy-pin-page .pin-success h2 { font-size: 24px; }
+  .buy-pin-page .pin-success-code-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .buy-pin-page .pin-success-value { font-size: 36px; }
+  .buy-pin-page .pin-success-details dl > div { font-size: 17px; }
+  .buy-pin-page .pin-success-amount { font-size: 27px; }
+  .buy-pin-page .pin-success-status, .buy-pin-page .pin-success-notice { font-size: 16px; }
+  .buy-pin-page .pin-success-actions .pin-paid-button { min-height: 60px; font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .buy-pin-page .pin-success-check, .buy-pin-page .pin-success-confetti i { animation: none; } .buy-pin-page .pin-success-confetti { display: none; } }
+
 @layer base {
   * {
     border-color: var(--color-border);

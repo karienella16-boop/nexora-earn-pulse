@@ -3,6 +3,7 @@ import { NexoraApp } from "@/lib/nexora-app";
 import { pinHistoryOptions } from "@/lib/pins.queries";
 
 export const Route = createFileRoute("/_authenticated/buy-pin")({
+  validateSearch: (search: Record<string, unknown>): { purchase?: string } => typeof search["purchase"] === "string" ? { purchase: search["purchase"] } : {},
   loader: ({ context }) => context.queryClient.ensureQueryData(pinHistoryOptions),
   head: () => ({ meta: [
     { title: "Buy PIN — Nexora Earnings" },
