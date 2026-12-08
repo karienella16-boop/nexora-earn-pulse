@@ -128,24 +128,9 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
         <SummaryCard icon={Clock} label="Pending rewards" value={money(pending.reduce((s, o) => s + Number(o.reward_amount), 0))} />
       </section>
 
-      {/* 3. Rating & trust */}
-      <section className="surface grid gap-4 p-5 sm:grid-cols-[auto_1fr] sm:items-center">
-        <div className="text-center sm:pr-6 sm:text-left">
-          <p className="font-heading text-4xl font-bold">{stats.total ? stats.average.toFixed(1) : "—"}</p>
-          <Stars value={stats.average} />
-          <p className="mt-1 text-xs text-muted-foreground">{stats.total} verified review{stats.total === 1 ? "" : "s"}</p>
-        </div>
-        <div className="text-sm leading-6 text-muted-foreground">
-          <p className="flex items-center gap-2 font-medium text-foreground"><ShieldCheck className="size-4 text-primary" />Verified transaction reviews only</p>
-          <p className="mt-1">Only members whose plan payment was approved can leave a rating, once per order. No reviews are written by Nexora.</p>
-          {reviews[0] && <p className="mt-2 italic">“{reviews[0].message || "Rated " + reviews[0].rating + " stars"}” — {reviews[0].display_name}</p>}
-        </div>
-      </section>
-
       {/* 12. Search & filters + 4. Categories */}
       <section className="space-y-3">
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <label className="relative block"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Search plans" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brand, model or plan" className="h-11 pl-9" /></label>
+        <div className="flex justify-end">
           <select aria-label="Sort plans" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
             <option value="low">Lowest price</option><option value="high">Highest price</option><option value="newest">Newest plans</option><option value="premium">Premium plans</option><option value="featured">Featured plans</option>
           </select>
@@ -233,27 +218,8 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
 
       {/* 11. Order tracking */}
       <section><Heading icon={Clock} title="Order tracking" />
-        {orders.length ? <div className="space-y-3">{orders.slice(0, 10).map((o) => <Tracker key={o.id} o={o} money={money} canReview={o.status === "approved" && !reviewed.has(o.id)} onReview={() => setReviewFor(o)} />)}</div>
+        {orders.length ? <div className="space-y-3">{orders.slice(0, 10).map((o) => <Tracker key={o.id} o={o} money={money} canReview={false} onReview={() => setReviewFor(o)} />)}</div>
           : <p className="surface p-6 text-center text-sm text-muted-foreground">{loaded ? "You have no plan orders yet." : "Loading your orders…"}</p>}
-      </section>
-
-      {/* 10. Reviews */}
-      <section><Heading icon={Star} title="Member reviews" action={toReview[0] ? <Button size="sm" onClick={() => setReviewFor(toReview[0] ?? null)}>Write a review</Button> : undefined} />
-        {reviews.length ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {reviews.map((r) => (
-              <article key={r.id} className="surface p-4">
-                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-                  {r.avatar_url ? <img src={r.avatar_url} alt="" className="size-10 rounded-full object-cover" /> : <span className="avatar">{r.display_name.slice(0, 1).toUpperCase()}</span>}
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold">{r.display_name}</p><p className="flex items-center gap-1 text-[11px] text-success"><BadgeCheck className="size-3" />Verified purchase{r.car_plans?.name ? ` · ${r.car_plans.name}` : ""}</p></div>
-                </div>
-                <div className="mt-2"><Stars value={r.rating} /></div>
-                {r.message && <p className="mt-2 text-sm leading-6 text-muted-foreground">{r.message}</p>}
-                <p className="mt-2 text-[11px] text-muted-foreground">{dateFmt(r.created_at)}</p>
-              </article>
-            ))}
-          </div>
-        ) : <p className="surface p-6 text-center text-sm text-muted-foreground">No verified reviews yet. Members can review a plan once its payment is approved.</p>}
       </section>
 
       <Dialog open={!!details} onOpenChange={(o) => !o && setDetails(null)}>
@@ -273,7 +239,6 @@ export function EarnMarketplace({ plans, availableBalance, firstName, avatarLett
         </DialogContent>
       </Dialog>
 
-      <ReviewDialog order={reviewFor} onClose={() => setReviewFor(null)} onDone={() => { setReviewFor(null); void load(); }} />
     </div>
   );
 }
