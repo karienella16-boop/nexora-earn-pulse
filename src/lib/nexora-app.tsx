@@ -222,10 +222,28 @@ function CryptoDetails({ address }: { address: string }) {
 }
 
 
+/** Sign-up password rule shown before contacting the server. */
+export function passwordProblem(password: string): string | null {
+  if (password.length < 8) return "Your password must be at least 8 characters.";
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) return "Use a stronger password: mix uppercase letters, lowercase letters and numbers.";
+  return null;
+}
+
+function authErrorMessage(error: { message: string; code?: string | undefined; status?: number | undefined }) {
+  const code = error.code ?? "";
+  const msg = error.message.toLowerCase();
+  if (code === "weak_password" || msg.includes("weak") || msg.includes("pwned") || msg.includes("password should")) return "This password is too weak or has appeared in a data leak. Choose a longer, unique password with letters, numbers and symbols.";
+  if (code === "user_already_exists" || msg.includes("already registered")) return "An account with this email already exists. Please sign in instead.";
+  if (code === "invalid_credentials" || msg.includes("invalid login")) return "Incorrect email or password.";
+  if (code === "over_request_rate_limit" || error.status === 429) return "Too many attempts. Please wait a minute and try again.";
+  return error.message || "Something went wrong. Please try again.";
+}
+
 function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isLogin = mode === "login";
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState("");
   const [country, setCountry] = useState("Nigeria");
   const [dialCode, setDialCode] = useState("+234");
   const [checking, setChecking] = useState(true);
@@ -263,45 +281,53 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
-    if (!email.includes("@") || password.length < 8) { toast.error("Enter a valid email and a password of at least 8 characters"); return; }
-    if (!isLogin && password !== String(form.get("confirmPassword") ?? "")) { toast.error("Both passwords must match"); return; }
+    const fail = (message: string) => { setFormError(message); toast.error(message); };
+    setFormError("");
+    if (!email.includes("@")) { fail("Enter a valid email address."); return; }
+    if (!isLogin) {
+      const weak = passwordProblem(password);
+      if (weak) { fail(weak); return; }
+    } else if (password.length < 8) { fail("Your password must be at least 8 characters."); return; }
+    if (!isLogin && password !== String(form.get("confirmPassword") ?? "")) { fail("Both passwords must match."); return; }
     setBusy(true);
-    const result = isLogin
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/dashboard`,
-            data: {
-              first_name: String(form.get("firstName") ?? ""),
-              phone: `${String(form.get("countryCode") ?? "")} ${String(form.get("phone") ?? "")}`.trim(),
-              country: String(form.get("country") ?? ""),
-              dial_code: String(form.get("countryCode") ?? ""),
-              currency: countryByName(String(form.get("country") ?? ""))?.currency ?? "NGN",
+    try {
+      const request = isLogin
+        ? supabase.auth.signInWithPassword({ email, password })
+        : supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: `${window.location.origin}/dashboard`,
+              data: {
+                first_name: String(form.get("firstName") ?? ""),
+                phone: `${String(form.get("countryCode") ?? "")} ${String(form.get("phone") ?? "")}`.trim(),
+                country: String(form.get("country") ?? ""),
+                dial_code: String(form.get("countryCode") ?? ""),
+                currency: countryByName(String(form.get("country") ?? ""))?.currency ?? "NGN",
+              },
             },
-          },
-        });
-    if (isLogin) {
-      // Server-side status check on every login attempt.
-      const blockedStatus = await getBlockedAccountStatus({ data: { email } }).then((r) => r.status).catch(() => null);
-      if (blockedStatus) {
-        await supabase.auth.signOut();
-        setBusy(false);
-        setBlocked(blockedStatus);
+          });
+      const result = await Promise.race([
+        request,
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("timeout")), 25000)),
+      ]);
+      if (result.error) { fail(authErrorMessage(result.error)); return; }
+      if (isLogin) {
+        // Server-side status check on every login attempt.
+        const blockedStatus = await getBlockedAccountStatus({ data: { email } }).then((r) => r.status).catch(() => null);
+        if (blockedStatus) { await supabase.auth.signOut(); setBlocked(blockedStatus); return; }
+        await navigate({ to: "/dashboard" });
         return;
       }
-    }
-    setBusy(false);
-    if (result.error) { toast.error(result.error.message); return; }
-    if (!isLogin) {
       toast.success("Account created. Welcome to Nexora Earnings.");
       // Server re-verifies the account is new before alerting admin devices.
       void announceRegistration().catch(() => undefined);
       await navigate({ to: "/welcome" });
-      return;
+    } catch (error) {
+      fail(error instanceof Error && error.message === "timeout" ? "The request took too long. Check your connection and try again." : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
     }
-    await navigate({ to: "/dashboard" });
   };
   if (blocked) return <AccountBlocked status={blocked} onBack={() => setBlocked(null)} />;
   return (
@@ -362,6 +388,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
                   <span>I agree to the <Link className="text-primary hover:underline" to="/terms">Terms & Conditions</Link> and <Link className="text-primary hover:underline" to="/privacy">Privacy Policy</Link>.</span>
                 </label>
               )}
+              {formError && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{formError}</p>}
               <Button type="submit" disabled={busy} size="lg" className="h-12 w-full shadow-glow">{busy ? "Please wait…" : isLogin ? "Sign in" : "Create account"}<ArrowRight /></Button>
             </form>
             <p className="mt-6 text-center text-sm text-muted-foreground">{isLogin ? "New to Nexora?" : "Already have an account?"} <Link className="font-semibold text-primary hover:underline" to={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Sign in"}</Link></p>
