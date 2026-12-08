@@ -15,3 +15,4 @@
 - Tutorial files upload via resumable TUS (6 MB chunks, stable per-file paths, upsert) and MOVs over 150 MB skip in-browser conversion; single-request uploads and large wasm conversions failed or crashed phones on big videos.
 - Earn marketplace metadata (brand, collection, duration, Featured/New/Premium labels, uploaded photo path) lives on `car_plans`; categories in `plan_collections`; uploaded plan photos sit in private `plan-images` storage and are shown via signed URLs because public buckets are blocked.
 - Plan reviews (`plan_reviews`) are inserted only by a server function that checks the member's own approved car-plan payment, one per payment; admins hide text but `plan_review_stats` still counts every rating so moderation never changes genuine scores.
+- Scope dashboard selectors beneath `.home-dashboard` and use a separate `.dashboard-main` container; shared `.shell` and payment-page controls must not inherit dashboard sizing.

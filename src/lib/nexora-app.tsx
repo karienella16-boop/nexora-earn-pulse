@@ -557,7 +557,7 @@ function AppShell({ page }: { page: string }) {
   return (
     <HideBackContext.Provider value={setHideBack}>
     <PayContext.Provider value={{ country: profile.country ?? "Nigeria", trc20: String(settings["usdt_trc20_address"] ?? "") }}>
-    <div className="min-h-screen bg-background">
+    <div className={`min-h-screen bg-background ${page === "dashboard" ? "home-dashboard" : ""}`}>
       <LiveFeed />
       <InstallAppBanner />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-border/70 bg-secondary/90 px-4 py-5 lg:block">
@@ -596,7 +596,7 @@ function AppShell({ page }: { page: string }) {
           </div>
         )}
         <BalanceIncreasePopup />
-        <main className={`shell pb-24 sm:py-7 lg:pb-8 ${page === "dashboard" ? "dashboard-main py-3" : "py-5"}`}>
+        <main className={page === "dashboard" ? "dashboard-main py-3 pb-24 sm:py-7 lg:pb-8" : "shell py-5 pb-24 sm:py-7 lg:pb-8"}>
           {page !== "dashboard" && !hideBack && <BackButton />}
           {page === "dashboard" && <><Dashboard profile={profile} wallet={wallet} transactions={transactions} payments={payments} plans={plans} />{plans.some((p) => p.category === "promotion") && <section className="mt-6 space-y-3"><SectionHeading title="Promotion Rewards" /><PromotionCards promos={plans.filter((p) => p.category === "promotion")} onOrder={(p) => { void navigate({ to: "/earn", hash: `promo-${p.id}` }); }} /></section>}</>}
           {page === "wallet" && <WalletPage wallet={wallet} transactions={transactions} />}

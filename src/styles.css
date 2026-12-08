@@ -157,35 +157,38 @@
   @keyframes welcome-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .shadow-glow { box-shadow: 0 0 26px oklch(0.58 0.24 259 / 30%); }
   .earn-hero { background: radial-gradient(120% 90% at 100% 0%, oklch(0.58 0.24 259 / 35%), transparent 60%), radial-gradient(80% 60% at 0% 100%, oklch(0.82 0.13 85 / 10%), transparent 60%), var(--color-card); box-shadow: 0 0 60px oklch(0.58 0.24 259 / 18%); }
-  .dashboard-welcome { position: relative; display: flex; height: 4.15rem; align-items: center; overflow: hidden; border: 1px solid oklch(0.5 0.18 258 / 55%); border-radius: .8rem; padding: .4rem .75rem; background: var(--color-secondary); }
-  .dashboard-welcome-car { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: 68% center; }
-  .dashboard-welcome-shade { position: absolute; inset: 0; background: linear-gradient(90deg, oklch(0.09 0.035 255 / 98%) 0%, oklch(0.1 0.04 255 / 90%) 40%, oklch(0.1 0.04 255 / 18%) 78%, transparent 100%); }
-  .dashboard-wallet-card { position: relative; overflow: hidden; border: 1px solid oklch(0.55 0.22 258 / 70%); border-radius: 1rem; padding: .5rem; background: radial-gradient(100% 100% at 100% 0%, oklch(0.5 0.23 258 / 35%), transparent 58%), linear-gradient(145deg, oklch(0.21 0.11 258), oklch(0.11 0.04 255) 68%); box-shadow: 0 18px 50px oklch(0 0 0 / 28%), inset 0 1px oklch(0.8 0.15 240 / 12%); }
-  .dashboard-balance-row { height: 2.5rem; }
-  .dashboard-balance-row > div > p:last-child { font-size: 1.35rem; line-height: 1.5rem; }
-  .dashboard-wallet-button { display: flex; height: 1.6rem; min-height: 0; align-items: center; justify-content: center; gap: .35rem; border-radius: .65rem; padding: .2rem .6rem; font-size: .625rem; font-weight: 700; transition: transform .2s, filter .2s; }
-  .dashboard-wallet-button svg { height: .9rem; width: .9rem; }
-  .dashboard-wallet-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
-  .dashboard-add-funds { background: linear-gradient(120deg, oklch(0.5 0.25 264), var(--color-primary)); color: var(--color-primary-foreground); box-shadow: 0 8px 24px oklch(0.58 0.24 259 / 24%); }
-  .dashboard-withdraw { background: linear-gradient(120deg, oklch(0.88 0.16 92), var(--color-gold)); color: var(--color-gold-foreground); box-shadow: 0 8px 24px oklch(0.82 0.13 85 / 15%); }
-  .dashboard-quick-action { position: relative; display: flex; height: 3.15rem; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border: 1px solid oklch(0.45 0.14 258 / 60%); border-radius: .8rem; padding: .2rem; background: linear-gradient(145deg, oklch(0.16 0.05 255), var(--color-card)); transition: border-color .2s, transform .2s; }
-  .dashboard-quick-action:hover { border-color: var(--color-primary); transform: translateY(-2px); }
-  .dashboard-featured { position: relative; display: flex; height: 5.5rem; align-items: center; overflow: hidden; border: 1px solid oklch(0.5 0.18 258 / 60%); border-radius: .8rem; padding: .4rem .75rem; background: var(--color-secondary); }
-  .dashboard-featured-car { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: 65% center; }
-  .dashboard-featured-shade { position: absolute; inset: 0; background: linear-gradient(90deg, oklch(0.09 0.035 255 / 98%) 0%, oklch(0.1 0.04 255 / 90%) 43%, oklch(0.1 0.04 255 / 25%) 80%, transparent 100%); }
+  /* Home-only sizing: payment and other pages retain the original shared shell. */
+  .home-dashboard .dashboard-main { width: min(100% - 2rem, 1080px); margin-inline: auto; }
+  .home-dashboard .dashboard-welcome { position: relative; display: flex; height: 4.15rem; align-items: center; overflow: hidden; border: 1px solid oklch(0.5 0.18 258 / 55%); border-radius: .8rem; padding: .4rem .75rem; background: var(--color-secondary); }
+  .home-dashboard .dashboard-welcome-car { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: 68% center; }
+  .home-dashboard .dashboard-welcome-shade { position: absolute; inset: 0; background: linear-gradient(90deg, oklch(0.09 0.035 255 / 98%) 0%, oklch(0.1 0.04 255 / 90%) 40%, oklch(0.1 0.04 255 / 18%) 78%, transparent 100%); }
+  .home-dashboard .dashboard-wallet-card { position: relative; overflow: hidden; border: 1px solid oklch(0.55 0.22 258 / 70%); border-radius: 1rem; padding: .5rem; background: radial-gradient(100% 100% at 100% 0%, oklch(0.5 0.23 258 / 35%), transparent 58%), linear-gradient(145deg, oklch(0.21 0.11 258), oklch(0.11 0.04 255) 68%); box-shadow: 0 18px 50px oklch(0 0 0 / 28%), inset 0 1px oklch(0.8 0.15 240 / 12%); }
+  .home-dashboard .dashboard-balance-row { height: 2.5rem; }
+  .home-dashboard .dashboard-balance-row > div > p:last-child { font-size: 1.35rem; line-height: 1.5rem; }
+  .home-dashboard .dashboard-wallet-button { display: flex; height: 1.6rem; min-height: 0; align-items: center; justify-content: center; gap: .35rem; border-radius: .65rem; padding: .2rem .6rem; font-size: .625rem; font-weight: 700; transition: transform .2s, filter .2s; }
+  .home-dashboard .dashboard-wallet-button svg { height: .9rem; width: .9rem; }
+  .home-dashboard .dashboard-wallet-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .home-dashboard .dashboard-add-funds { background: linear-gradient(120deg, oklch(0.5 0.25 264), var(--color-primary)); color: var(--color-primary-foreground); box-shadow: 0 8px 24px oklch(0.58 0.24 259 / 24%); }
+  .home-dashboard .dashboard-withdraw { background: linear-gradient(120deg, oklch(0.88 0.16 92), var(--color-gold)); color: var(--color-gold-foreground); box-shadow: 0 8px 24px oklch(0.82 0.13 85 / 15%); }
+  .home-dashboard .dashboard-quick-action { position: relative; display: flex; height: 3.15rem; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border: 1px solid oklch(0.45 0.14 258 / 60%); border-radius: .8rem; padding: .2rem; background: linear-gradient(145deg, oklch(0.16 0.05 255), var(--color-card)); transition: border-color .2s, transform .2s; }
+  .home-dashboard .dashboard-quick-action:hover { border-color: var(--color-primary); transform: translateY(-2px); }
+  .home-dashboard .dashboard-featured { position: relative; display: flex; height: 5.5rem; align-items: center; overflow: hidden; border: 1px solid oklch(0.5 0.18 258 / 60%); border-radius: .8rem; padding: .4rem .75rem; background: var(--color-secondary); }
+  .home-dashboard .dashboard-featured-car { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: 65% center; }
+  .home-dashboard .dashboard-featured-shade { position: absolute; inset: 0; background: linear-gradient(90deg, oklch(0.09 0.035 255 / 98%) 0%, oklch(0.1 0.04 255 / 90%) 43%, oklch(0.1 0.04 255 / 25%) 80%, transparent 100%); }
   @media (min-width: 640px) {
-    .dashboard-welcome { height: 13rem; border-radius: 1.25rem; padding: 2rem; }
-    .dashboard-wallet-card { border-radius: 1.5rem; padding: 1.75rem; }
-    .dashboard-balance-row { height: auto; }
-    .dashboard-balance-row > div > p:last-child { font-size: 3rem; line-height: 1; }
-    .dashboard-wallet-button { height: 3.75rem; gap: .6rem; border-radius: 1rem; padding: .75rem 1rem; font-size: 1rem; }
-    .dashboard-wallet-button svg { height: 1.25rem; width: 1.25rem; }
-    .dashboard-quick-action { height: 7rem; gap: .65rem; border-radius: 1rem; padding: .85rem .5rem; }
-    .dashboard-featured { height: 18rem; border-radius: 1.25rem; padding: 2rem; }
+    .home-dashboard .dashboard-welcome { height: 13rem; border-radius: 1.25rem; padding: 2rem; }
+    .home-dashboard .dashboard-wallet-card { border-radius: 1.5rem; padding: 1.75rem; }
+    .home-dashboard .dashboard-balance-row { height: auto; }
+    .home-dashboard .dashboard-balance-row > div > p:last-child { font-size: 3rem; line-height: 1; }
+    .home-dashboard .dashboard-wallet-button { height: 3.75rem; gap: .6rem; border-radius: 1rem; padding: .75rem 1rem; font-size: 1rem; }
+    .home-dashboard .dashboard-wallet-button svg { height: 1.25rem; width: 1.25rem; }
+    .home-dashboard .dashboard-quick-action { height: 7rem; gap: .65rem; border-radius: 1rem; padding: .85rem .5rem; }
+    .home-dashboard .dashboard-featured { height: 18rem; border-radius: 1.25rem; padding: 2rem; }
   }
 }
 
-@media (max-width: 639px) { .shell { width: min(100% - 2rem, 1180px); } .dashboard-main { width: min(100% - 1rem, 1180px); } }
+@media (max-width: 640px) { .shell { width: min(100% - 2rem, 1180px); } }
+@media (max-width: 639px) { .home-dashboard .dashboard-main { width: min(100% - 1rem, 1180px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
 /* Payment approval celebration */
