@@ -27,6 +27,6 @@ export function codeOrderEligibility(payments: { kind: string; status: string }[
     codePaymentPending: has("deposit", "pending") || pinPurchases.some((row) => row.status === "pending"),
     orderPaymentApproved,
     orderPaymentPending: has("car_plan", "pending"),
-    withdrawalEnabled: codePaymentApproved && orderPaymentApproved,
+    withdrawalEnabled: codePaymentApproved,
   };
 }

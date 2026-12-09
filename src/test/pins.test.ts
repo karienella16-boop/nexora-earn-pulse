@@ -2,14 +2,10 @@ import { describe, expect, it } from "vitest";
 import { codeOrderEligibility, pinPackageInput, pinPurchaseInput, pinReviewInput } from "@/lib/pins.schema";
 
 describe("PIN purchases", () => {
-  it("counts an approved PIN as Nexora Code but does not enable withdrawal without an approved order", () => {
-    expect(codeOrderEligibility([], [{ status: "approved" }])).toMatchObject({ codePaymentApproved: true, orderPaymentApproved: false, withdrawalEnabled: false });
+  it("enables withdrawal as soon as the PIN payment is approved", () => {
+    expect(codeOrderEligibility([], [{ status: "approved" }])).toMatchObject({ codePaymentApproved: true, withdrawalEnabled: true });
   });
-  it("requires both approved PIN and approved order to enable withdrawal", () => {
-    expect(codeOrderEligibility([{ kind: "car_plan", status: "approved" }], [{ status: "approved" }]).withdrawalEnabled).toBe(true);
-    expect(codeOrderEligibility([{ kind: "car_plan", status: "pending" }], [{ status: "approved" }]).withdrawalEnabled).toBe(false);
-  });
-  it("does not count pending or rejected PIN payments as approved codes", () => {
+  it("keeps withdrawal locked for pending or rejected PIN payments", () => {
     for (const status of ["pending", "rejected"]) expect(codeOrderEligibility([{ kind: "car_plan", status: "approved" }], [{ status }]).withdrawalEnabled).toBe(false);
   });
   it("requires a stable unique purchase identifier for retries", () => {

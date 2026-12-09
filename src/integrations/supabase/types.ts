@@ -1397,6 +1397,10 @@ export type Database = {
           id: string
         }[]
       }
+      credit_pin_purchase: {
+        Args: { _purchase_id: string }
+        Returns: undefined
+      }
       currency_for_dial_code: { Args: { _dial: string }; Returns: string }
       debit_wallet_for_withdrawal: {
         Args: { _amount: number; _user_id: string }

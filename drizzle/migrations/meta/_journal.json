@@ -176,6 +176,13 @@
       "when": 1796737460394,
       "tag": "0024_atomic_order_payment_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796802292711,
+      "tag": "0025_pin_approval_credits_and_unlocks",
+      "breakpoints": true
     }
   ]
 }
