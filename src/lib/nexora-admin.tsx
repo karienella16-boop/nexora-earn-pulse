@@ -85,7 +85,10 @@ export function AdminLogin() {
       setBusy(false);
       return;
     }
-    await navigate({ to: "/admin/dashboard" });
+    // Return to the exact admin page (e.g. a payment opened from an email) that required sign-in.
+    const next = String((new URLSearchParams(window.location.search)).get("next") ?? "");
+    if (next.startsWith("/admin/") && !next.startsWith("/admin/login")) window.location.assign(next);
+    else await navigate({ to: "/admin/dashboard" });
     setBusy(false);
   };
   return (
@@ -119,6 +122,12 @@ export function AdminPage({ section }: { section: string }) {
       setAccess(role ? "allowed" : "denied");
     })();
   }, []);
+  // Signed out (e.g. opening an email link in Gmail): go to sign-in and come back to this exact payment afterwards.
+  useEffect(() => {
+    if (access !== "denied" || typeof window === "undefined") return;
+    const next = `${window.location.pathname}${window.location.search}`;
+    window.location.replace(`/admin/login?next=${encodeURIComponent(next)}`);
+  }, [access]);
 
   if (access === "checking") return <div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">Checking admin access…</div>;
   if (access === "denied") return (
@@ -127,7 +136,7 @@ export function AdminPage({ section }: { section: string }) {
         <ShieldCheck className="mx-auto size-10 text-warning" />
         <h1 className="mt-5 font-heading text-2xl font-bold">Admin access required</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">Sign in with an approved administrator account to continue.</p>
-        <Button onClick={() => navigate({ to: "/admin/login" })} className="mt-6">Return to admin sign in <ArrowRight /></Button>
+        <Button onClick={() => window.location.assign(`/admin/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`)} className="mt-6">Return to admin sign in <ArrowRight /></Button>
       </div>
     </div>
   );
@@ -386,7 +395,8 @@ function AdjustBalanceCard({ userId, memberName, currentBalance, initialDirectio
 function AdminPayments() {
   const location = useLocation();
   const [rows, setRows] = useState<any[]>([]);
-  const [filter, setFilter] = useState(String((location.search as any)?.status ?? "pending"));
+  // A deep-linked payment must stay visible even after it was reviewed, so show every status for it.
+  const [filter, setFilter] = useState((location.search as any)?.payment ? "all" : String((location.search as any)?.status ?? "pending"));
   const [reason, setReason] = useState<Record<string, string>>({});
   const [viewer, setViewer] = useState<{ row: any; url: string } | null>(null);
   const [reviewingId, setReviewingId] = useState("");
