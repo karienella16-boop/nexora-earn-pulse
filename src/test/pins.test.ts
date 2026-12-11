@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 import { codeOrderEligibility, pinPackageInput, pinPurchaseInput, pinReviewInput } from "@/lib/pins.schema";
 
 describe("PIN purchases", () => {
-  it("enables withdrawal as soon as the PIN payment is approved", () => {
-    expect(codeOrderEligibility([], [{ status: "approved" }])).toMatchObject({ codePaymentApproved: true, withdrawalEnabled: true });
+  it("keeps withdrawal locked with an approved PIN but no promotion order", () => {
+    expect(codeOrderEligibility([], [{ status: "approved" }])).toMatchObject({ codePaymentApproved: true, withdrawalEnabled: false });
+  });
+  it("unlocks withdrawal when the PIN and promotion order are both approved", () => {
+    expect(codeOrderEligibility([{ kind: "car_plan", status: "approved" }], [{ status: "approved" }]).withdrawalEnabled).toBe(true);
+  });
+  it("keeps withdrawal locked while the promotion order is pending or rejected", () => {
+    for (const status of ["pending", "rejected"]) expect(codeOrderEligibility([{ kind: "car_plan", status }], [{ status: "approved" }]).withdrawalEnabled).toBe(false);
+  });
+  it("does not count another PIN or withdrawal fee as a promotion order", () => {
+    expect(codeOrderEligibility([{ kind: "deposit", status: "approved" }, { kind: "withdrawal_fee", status: "approved" }], [{ status: "approved" }]).withdrawalEnabled).toBe(false);
   });
   it("keeps withdrawal locked for pending or rejected PIN payments", () => {
     for (const status of ["pending", "rejected"]) expect(codeOrderEligibility([{ kind: "car_plan", status: "approved" }], [{ status }]).withdrawalEnabled).toBe(false);

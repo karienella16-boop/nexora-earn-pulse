@@ -183,6 +183,13 @@
       "when": 1796802292711,
       "tag": "0025_pin_approval_credits_and_unlocks",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796980009204,
+      "tag": "0026_require_confirmed_order_for_pin_withdrawal",
+      "breakpoints": true
     }
   ]
 }

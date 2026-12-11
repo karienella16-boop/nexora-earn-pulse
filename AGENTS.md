@@ -27,3 +27,4 @@
 - Keep payment review cards receipt-first with compact spacing and bounded, uncropped previews; preserve all details and touch-friendly review controls without resizing unrelated admin pages.
 - Submit order payments and receipts atomically with server-checked package snapshots; approval and balance adjustments use database transactions and wallet locks, with one completed ledger component per payment and idempotent repeated review.
 - Refresh member financial records and admin balance lists from the database on an interval and focus without remounting payment forms, so cross-device reviews cannot leave stale balances.
+- Require approved code/PIN payment and approved promotion-order payment in shared withdrawal eligibility and the atomic PIN withdrawal function; check before debiting or consuming a PIN so direct requests cannot bypass the page lock.

@@ -7,6 +7,7 @@
 - [x] Harden real admin Web Push registration, testing, and payment deep links
 - [x] Make payment approval atomic to prevent duplicate credits
 ## Withdrawal eligibility gate
+- [ ] Restore approved-PIN plus confirmed-order access, exact lock message, backend enforcement, and automatic refresh; verify focused tests and signed-in flow.
 - [x] Server-side check: withdrawals only when an approved Nexora code payment AND an approved car/order plan payment both exist.
 - [x] Locked withdrawal screen: "Withdrawal Not Available Yet" + Go to Dashboard button.
 - [x] Admin user view: code payment / order payment / withdrawal status labels.

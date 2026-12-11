@@ -222,7 +222,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       throw new Error("Buy your Nexora code before you can be able to access the withdrawal page");
     }
     if (!eligibility.withdrawalEnabled) {
-      throw new Error("Withdrawal Not Available Yet. Place an order from your Dashboard and wait for it to be approved.");
+      throw new Error("Please place an order before you can access the withdrawal page.");
     }
 
     const submittedCode = data.nexoraCode.trim().toUpperCase();

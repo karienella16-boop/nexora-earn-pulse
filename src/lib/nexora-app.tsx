@@ -1380,7 +1380,9 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, pinPurchases
   useEffect(() => {
     void load();
     const timer = setInterval(() => { void load(); }, 8000);
-    return () => clearInterval(timer);
+    const onFocus = () => { void load(); };
+    window.addEventListener("focus", onFocus);
+    return () => { clearInterval(timer); window.removeEventListener("focus", onFocus); };
   }, []);
 
   const status = latest?.status ?? "";
@@ -1434,13 +1436,12 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, pinPurchases
   }
 
   // 2. Code approved, order not approved yet.
-  if (!eligibility.withdrawalEnabled && !locked && !approved) {
+  if (!eligibility.withdrawalEnabled) {
     return (
       <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center py-6 text-center">
         <div>
           <span className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10"><ShieldCheck className="size-8 text-primary" /></span>
-          <h1 className="mt-5 font-heading text-xl font-bold">Withdrawal is not available yet.</h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">Please go to your Dashboard and place an order so you can start earning and withdraw your balance.</p>
+          <h1 className="mt-5 font-heading text-xl font-bold">Please place an order before you can access the withdrawal page.</h1>
           <Button asChild size="lg" className="mt-6 w-full"><Link to="/dashboard">Go to Dashboard <ArrowRight /></Link></Button>
         </div>
       </div>
