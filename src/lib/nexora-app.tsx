@@ -1505,6 +1505,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, pinPurchases
             <div className="flex justify-between"><span>Withdrawal amount</span><span className="font-semibold text-foreground">{enteredBase > 0 ? money(enteredBase) : "—"}</span></div>
             <div className="flex justify-between"><span>Remaining balance</span><span className="font-semibold text-foreground">{validEntry ? money(eligible - enteredBase) : "—"}</span></div>
             <div className="flex justify-between"><span>Minimum withdrawal</span><span>{money(minWithdrawal)}</span></div>
+            <div className="flex justify-between"><span>Withdrawal approval fee</span><span className="font-semibold text-foreground">{money(feeAmount)}</span></div>
+            <p className="pt-1 text-[11px] leading-4">The approval fee is paid separately by bank transfer after you submit, and is not deducted from your withdrawal amount.</p>
           </div>
         </div>
         <div>
@@ -1526,6 +1528,8 @@ function WithdrawPage({ wallet, codePrice, minWithdrawal, payments, pinPurchases
             <div className="flex justify-between gap-3"><span>Account Name</span><span className="font-semibold text-foreground">{form.accountName}</span></div>
             <div className="flex justify-between gap-3"><span>Account Number</span><span className="font-semibold text-foreground">••••••{form.accountNumber.slice(-4)}</span></div>
             <div className="flex justify-between gap-3"><span>Amount</span><span className="font-semibold text-foreground">{money(enteredBase)}</span></div>
+            <div className="flex justify-between gap-3"><span>Withdrawal approval fee</span><span className="font-semibold text-foreground">{money(feeAmount)}</span></div>
+            <div className="flex justify-between gap-3"><span>You receive</span><span className="font-semibold text-foreground">{money(enteredBase)}</span></div>
           </div>
           <div className="mt-2 flex gap-2">
             <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setConfirmOpen(false)}>Cancel</Button>
