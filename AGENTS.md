@@ -22,9 +22,9 @@
 - Keep promotion tier labels in the browser-safe presentation helper and sort all available packages together by ascending price in a single list without category filters or duplicate collections; pass original records to checkout so presentation never changes financial values or identifiers.
 - PIN confirmation reads the selected purchase from authenticated history and requires an approved, reviewed purchase plus its assigned PIN; URL parameters only select records and never grant access or change status.
 
-- Serialize PIN purchase creation and approval per member in the database; Buy PIN prioritizes approved then pending history, and Overview reuses the existing review controls inside a dialog to preserve its layout.
+- Serialize PIN purchase creation and approval per member in the database; Buy PIN prioritizes approved then pending history; the admin Dashboard has no review popup and its Pending payments card opens the Payments page.
 - Share authenticated receipt previews between PIN and other admin payment cards; resolve each exact receipt path independently so presentation never mixes members or changes review handlers.
-- Keep payment review cards receipt-first with compact spacing and bounded, uncropped previews; preserve all details and touch-friendly review controls without resizing unrelated admin pages.
+- Admin keeps its first look: original menu, Dashboard grid and payment cards (thumbnail receipt, `p-4`, `text-sm`); PIN purchases render as the same cards inside the one Payments list under its single status filter, because the owner rejected admin redesigns.
 - Submit order payments and receipts atomically with server-checked package snapshots; approval and balance adjustments use database transactions and wallet locks, with one completed ledger component per payment and idempotent repeated review.
 - Refresh member financial records and admin balance lists from the database on an interval and focus without remounting payment forms, so cross-device reviews cannot leave stale balances.
 - Require approved code/PIN payment and approved promotion-order payment in shared withdrawal eligibility and the atomic PIN withdrawal function; check before debiting or consuming a PIN so direct requests cannot bypass the page lock.

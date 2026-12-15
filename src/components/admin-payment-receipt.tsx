@@ -18,16 +18,16 @@ export function AdminPaymentReceipt({ path, onOpen }: { path: string | null; onO
     }
     return () => { alive = false; };
   }, [path, receipt, retry]);
-  const frame = "h-48 w-full overflow-hidden rounded-lg border border-border/70 bg-card sm:h-56";
-  if (!path || error || !url) return <div className={`${frame} grid place-content-center gap-3 text-center text-sm text-muted-foreground`}>
-    <p>{!path ? "No receipt" : error ? "Unable to load receipt" : "Loading receipt…"}</p>
-    {path && error && <Button variant="outline" onClick={() => setRetry((value) => value + 1)}>Retry receipt</Button>}
+  const frame = "h-40 w-full shrink-0 overflow-hidden rounded-xl border border-border/70 bg-card sm:h-28 sm:w-28";
+  if (!path) return <div className="grid h-28 w-full shrink-0 place-items-center rounded-xl border border-dashed border-border text-xs text-muted-foreground sm:w-28">No receipt</div>;
+  if (error || !url) return <div className={`${frame} grid place-content-center gap-2 text-center text-xs text-muted-foreground`}>
+    <p>{error ? "Unable to load receipt" : "Loading…"}</p>
+    {error && <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>Retry</Button>}
   </div>;
-  if (/\.pdf$/i.test(path)) return <div className="space-y-2">
-    <iframe title="Payment receipt preview" src={url} className={frame} />
-    <Button variant="outline" className="w-full" onClick={onOpen}>Open receipt</Button>
-  </div>;
-  return <Button variant="ghost" aria-label="Open receipt" onClick={onOpen} className={`${frame} block p-0`}>
-    <img src={url} alt="Payment receipt uploaded by the member" className="h-full w-full object-contain" onError={() => setError(true)} />
-  </Button>;
+  if (/\.pdf$/i.test(path)) return <button type="button" onClick={onOpen} className={`${frame} grid place-items-center text-xs text-primary`} aria-label="Open receipt">Open PDF receipt</button>;
+  return (
+    <button type="button" onClick={onOpen} className={frame} aria-label="Open receipt">
+      <img src={url} alt="Payment receipt" className="h-full w-full object-cover" onError={() => setError(true)} />
+    </button>
+  );
 }

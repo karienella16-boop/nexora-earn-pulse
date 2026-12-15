@@ -44,8 +44,6 @@ import { AdminLiveChat } from "@/components/admin-live-chat";
 import { AdminVideoTutorials } from "@/components/admin-video-tutorials";
 import { AdminPins } from "@/components/admin-pins";
 import { AdminPaymentReceipt } from "@/components/admin-payment-receipt";
-import { Video } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isHomeScreenApp, isIos, permissionState, registerAdminPush } from "@/lib/push-client";
 
 const adminNav = [
@@ -54,9 +52,7 @@ const adminNav = [
   ["Payments", "/admin/payments", CircleDollarSign],
   ["Withdrawals", "/admin/withdrawals", WalletCards],
   ["Nexora code", "/admin/nexora-code", KeyRound],
-  ["PINs", "/admin/pins", KeyRound],
   ["Support", "/admin/support", Ticket],
-  ["Video Tutorials", "/admin/video-tutorials", Video],
   ["Audit", "/admin/audit-logs", FileClock],
   ["Notifications", "/admin/notifications", Bell],
   ["Settings", "/admin/settings", Settings],
@@ -170,7 +166,7 @@ export function AdminPage({ section }: { section: string }) {
         </div>
       </header>
       <main>
-        <div className={`shell ${section === "payments" ? "space-y-4 py-4" : "space-y-6 py-7"}`}>
+        <div className="shell space-y-6 py-7">
           {section !== "dashboard" && (
             <button type="button" onClick={() => { if (typeof window !== "undefined" && window.history.length > 1) window.history.back(); else void navigate({ to: "/admin/dashboard" }); }} className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"><ArrowLeft className="size-4" />Back</button>
           )}
@@ -202,7 +198,6 @@ function Empty({ text }: { text: string }) { return <p className="p-10 text-cent
 function AdminDashboard() {
   const navigate = useNavigate();
   const [stats, setStats] = useState<Record<string, number> | null>(null);
-  const [pendingOpen, setPendingOpen] = useState(false);
   useEffect(() => { const load = () => { void adminOverview().then((data) => setStats(data as Record<string, number>)).catch(() => toast.error("Unable to load statistics")); }; load(); const timer = setInterval(load, 5000); window.addEventListener("focus", load); return () => { clearInterval(timer); window.removeEventListener("focus", load); }; }, []);
   const cards: [string, string, typeof Users, string, Record<string, string>, boolean?][] = [
     ["Total users", "totalUsers", Users, "/admin/users", { status: "all" }],
@@ -219,12 +214,12 @@ function AdminDashboard() {
     ["Total admins", "totalAdmins", ShieldCheck, "/admin/users", { status: "all" }],
   ];
   return (
-    <><div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
       {cards.map(([label, key, Icon, path, search, isMoney]) => (
         <button
           type="button"
           key={key}
-          onClick={() => key === "pendingPayments" ? setPendingOpen(true) : void navigate({ to: path, search } as any)}
+          onClick={() => void navigate({ to: path, search } as any)}
           className="rounded-2xl border border-primary/25 bg-[linear-gradient(150deg,oklch(0.155_0.045_257),oklch(0.105_0.025_253))] p-4 text-left shadow-glow transition hover:border-primary/60 hover:brightness-110 active:scale-[0.98]"
         >
           <div className="flex items-center gap-2">
@@ -236,7 +231,6 @@ function AdminDashboard() {
         </button>
       ))}
     </div>
-    <Dialog open={pendingOpen} onOpenChange={setPendingOpen}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>Pending Payments</DialogTitle><DialogDescription>Review member payments and uploaded receipts.</DialogDescription></DialogHeader><AdminPins purchasesOnly /><Button asChild variant="outline"><Link to="/admin/payments" search={{ status: "pending" }}>View all payments <ArrowRight /></Link></Button></DialogContent></Dialog></>
   );
 }
 
@@ -406,6 +400,7 @@ function AdminPayments() {
   useEffect(() => { void load(filter); const timer = setInterval(() => void load(filter), 8000); return () => clearInterval(timer); }, [filter, load]);
   const [confirm, setConfirm] = useState<{ row: any; decision: "approved" | "rejected" } | null>(null);
   const [verified, setVerified] = useState(false);
+  const [pinCount, setPinCount] = useState(0);
   const doReview = async (row: any, decision: "approved" | "rejected") => {
     const id = row.id;
     if (reviewingId) return;
@@ -442,23 +437,22 @@ function AdminPayments() {
     if (target.receipt_path) void openReceipt(target);
   }, [deepLinkId, rows, opened, openReceipt]);
   return (
-    <div className="space-y-3">
-      <AdminPins purchasesOnly />
-      <h2 className="border-t border-border pt-4 font-heading text-lg font-semibold">Order & other payments</h2>
+    <div className="space-y-5">
       <div className="flex flex-wrap gap-2">{["pending", "approved", "rejected", "all"].map((item) => <Button key={item} size="sm" variant={filter === item ? "default" : "outline"} onClick={() => setFilter(item)} className="capitalize">{item}</Button>)}</div>
       <div className="grid gap-3">
+            <AdminPins embedded filter={filter} onCount={setPinCount} />
             {rows.map((row) => (
-              <div key={row.id} className="surface flex flex-col gap-3 p-3">
+              <div key={row.id} className="surface flex flex-col gap-4 p-4 sm:flex-row">
                 <AdminPaymentReceipt path={row.receipt_path} onOpen={() => void openReceipt(row)} />
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="break-words font-heading text-base font-semibold">{row.member?.full_name || row.member?.first_name || "Unnamed member"}</p>
+                      <p className="truncate font-heading text-base font-semibold">{row.member?.full_name || row.member?.first_name || "Unnamed member"}</p>
                       <p className="text-xs text-muted-foreground">{row.kind === "withdrawal_fee" ? "Withdrawal approval fee" : (row.plan_name ?? (row.kind === "deposit" ? "Nexora Code payment" : "Car plan"))}</p>
                     </div>
                     <span className="chip capitalize">{row.status}</span>
                   </div>
-                  <dl className="grid gap-x-3 gap-y-1 text-xs leading-5 sm:grid-cols-2">
+                  <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
                     <div className="flex gap-2"><dt className="text-muted-foreground">Phone:</dt><dd className="break-all font-medium">{row.member?.phone || "—"}</dd></div>
                     <div className="flex gap-2"><dt className="text-muted-foreground">Email:</dt><dd className="break-all font-medium">{row.member?.email || "—"}</dd></div>
                     <div className="flex gap-2"><dt className="text-muted-foreground">Amount:</dt><dd className="font-semibold text-primary">{money(row.amount)}</dd></div>
@@ -467,11 +461,11 @@ function AdminPayments() {
                     {Number(row.reward_amount) > 0 && <div className="flex gap-2"><dt className="text-muted-foreground">Reward:</dt><dd>{money(row.reward_amount)}</dd></div>}
                   </dl>
                   {row.status !== "rejected" && (
-                    <div className="flex flex-col gap-2 pt-1">
-                      <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason (shown to member)" className="h-10" />
+                    <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                      <Input value={reason[row.id] ?? ""} onChange={(event) => setReason({ ...reason, [row.id]: event.target.value })} placeholder="Rejection reason (shown to member)" className="h-10 sm:max-w-xs" />
                       <div className="flex gap-2">
-                        {row.status === "pending" && <Button className="h-11 flex-1" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}><CircleCheck /> {reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
-                        <Button variant="destructive" className="h-11 flex-1" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}><CircleX /> Reject</Button>
+                        {row.status === "pending" && <Button className="flex-1 sm:flex-none" disabled={reviewingId === row.id} onClick={() => void review(row.id, "approved")}><CircleCheck /> {reviewingId === row.id ? "Saving…" : "Approve"}</Button>}
+                        <Button variant="destructive" className="flex-1 sm:flex-none" disabled={reviewingId === row.id} onClick={() => void review(row.id, "rejected")}><CircleX /> Reject</Button>
                       </div>
                     </div>
                   )}
@@ -479,7 +473,7 @@ function AdminPayments() {
               </div>
             ))}
       </div>
-      {!rows.length && <Panel><Empty text="No payments in this view." /></Panel>}
+      {!rows.length && !pinCount && <Panel><Empty text="No payments in this view." /></Panel>}
       {viewer && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/85 p-4 backdrop-blur" onClick={() => setViewer(null)}>
           <div className="surface max-h-[90vh] w-full max-w-xl overflow-y-auto p-5" onClick={(event) => event.stopPropagation()}>
