@@ -12,8 +12,31 @@ import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import "../lib/translate-guard";
+import { installTranslateGuard } from "../lib/translate-guard";
 import { supabase } from "@/integrations/supabase/client";
+
+// Called here, not from the guard file itself: the production build drops files that are
+// only imported for their side effects, which left the live site without the guard.
+if (typeof window !== "undefined") installTranslateGuard();
+
+const STALE_CODE_ERROR = /dynamically imported module|Importing a module script failed|error loading dynamically imported/i;
+const STALE_RELOAD_KEY = "nexora-stale-reload-at";
+
+// After a new version is published, a tab still open on the old one asks for page files
+// that no longer exist. Reload once to pick up the current version instead of showing the error page.
+function reloadIfStaleCode(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!STALE_CODE_ERROR.test(message)) return false;
+  try {
+    const last = Number(window.sessionStorage.getItem(STALE_RELOAD_KEY) ?? "0");
+    if (Date.now() - last < 60_000) return false;
+    window.sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
 
 function NotFoundComponent() {
   return (
@@ -41,6 +64,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    if (reloadIfStaleCode(error)) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -89,6 +113,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
       { name: "google", content: "notranslate" },
+      // Chrome on iPhone otherwise rewrites phone numbers, dates and emails on the page into its own links.
+      { name: "chrome", content: "nointentdetection" },
+      { name: "format-detection", content: "telephone=no, date=no, address=no, email=no, unit=no" },
       { name: "theme-color", content: "#05070d" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },

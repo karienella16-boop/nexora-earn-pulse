@@ -19,5 +19,3 @@ export function installTranslateGuard() {
     return originalInsert.call(this, node, reference) as T;
   };
 }
-
-if (typeof window !== "undefined") installTranslateGuard();
